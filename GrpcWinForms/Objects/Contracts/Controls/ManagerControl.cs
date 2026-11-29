@@ -5,7 +5,7 @@ using GrpcCommonNet.Library.Employee;
 using GrpcCommonNet.Library.User;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Objects.Contragents.Forms;
-using GrpcWinForms.Objects.Users;
+using GrpcWinForms.Objects.Users.Forms;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

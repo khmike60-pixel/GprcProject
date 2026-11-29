@@ -92,6 +92,7 @@ public class UserServiceImpl : UserServices.UserServicesBase
             {
                 Id = 0,
                 UserAccess = request.UserAccess,
+                Contragent = new Contragent { Id = request.ContragentId},
                 UserIsBlocked = request.UserIsBlocked,
                 UserLogin = request.UserLogin,
                 UserPassword = request.UserPassword,
@@ -118,7 +119,7 @@ public class UserServiceImpl : UserServices.UserServicesBase
             User user = new User()
             {
                 Id = request.Id,
-                Contragent = new Contragent() { CountryId = request.ContragentId },
+                Contragent = new Contragent() { Id = request.ContragentId },
                 UserAccess = request.UserAccess,
                 UserIsBlocked = request.UserIsBlocked,
                 UserLogin = request.UserLogin,

@@ -28,6 +28,9 @@
         /// </summary>
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(UserForm));
+            GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
             buttonCancel = new Button();
             buttonOk = new Button();
             labelContragent = new Label();
@@ -35,14 +38,14 @@
             labelShortName = new Label();
             textBoxLogin = new TextBox();
             textBoxShortName = new TextBox();
-            lookupContragent = new C1.Win.Input.C1DropDownControl();
             textBoxPassword = new TextBox();
             textBoxSymbol = new TextBox();
             labelPassword = new Label();
             labelSymbol = new Label();
             labelIsBlocked = new Label();
             checkBoxIsBlocked = new CheckBox();
-            ((System.ComponentModel.ISupportInitialize)lookupContragent).BeginInit();
+            companyDropDown = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
+            ((System.ComponentModel.ISupportInitialize)companyDropDown).BeginInit();
             SuspendLayout();
             // 
             // buttonCancel
@@ -112,20 +115,11 @@
             textBoxShortName.Size = new Size(149, 23);
             textBoxShortName.TabIndex = 8;
             // 
-            // lookupContragent
-            // 
-            lookupContragent.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            lookupContragent.ButtonsSettings.ModalButton.Visible = true;
-            lookupContragent.Location = new Point(102, 9);
-            lookupContragent.Name = "lookupContragent";
-            lookupContragent.Size = new Size(274, 23);
-            lookupContragent.TabIndex = 2;
-            // 
             // textBoxPassword
             // 
             textBoxPassword.Location = new Point(102, 96);
             textBoxPassword.Name = "textBoxPassword";
-            textBoxPassword.PasswordChar = '*';
+            textBoxPassword.UseSystemPasswordChar = true;
             textBoxPassword.Size = new Size(113, 23);
             textBoxPassword.TabIndex = 6;
             // 
@@ -175,11 +169,37 @@
             checkBoxIsBlocked.TabIndex = 12;
             checkBoxIsBlocked.UseVisualStyleBackColor = true;
             // 
+            // companyDropDown
+            // 
+            companyDropDown.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            companyDropDown.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("companyDropDown.ButtonsSettings.CustomButton.Icon"));
+            companyDropDown.ButtonsSettings.CustomButton.Visible = true;
+            companyDropDown.ButtonsSettings.ModalButton.Visible = true;
+            companyDropDown.DropDownAlign = C1.Framework.DropDownAlignment.Left;
+            companyDropDown.DropDownWidth = 300;
+            companyDropDown.GetDataSourceFunc = null;
+            companyDropDown.Location = new Point(102, 9);
+            companyDropDown.Name = "companyDropDown";
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            companyDropDown.SelectedCompany = contragent1;
+            companyDropDown.Size = new Size(273, 23);
+            companyDropDown.TabIndex = 2;
+            companyDropDown.Value = "";
+            // 
             // UserForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(387, 194);
+            Controls.Add(companyDropDown);
             Controls.Add(textBoxSymbol);
             Controls.Add(textBoxLogin);
             Controls.Add(labelSymbol);
@@ -187,7 +207,6 @@
             Controls.Add(checkBoxIsBlocked);
             Controls.Add(textBoxShortName);
             Controls.Add(labelLogin);
-            Controls.Add(lookupContragent);
             Controls.Add(labelShortName);
             Controls.Add(buttonOk);
             Controls.Add(textBoxPassword);
@@ -201,7 +220,7 @@
             StartPosition = FormStartPosition.CenterParent;
             Text = "Пользователь";
             Load += UserForm_Load;
-            ((System.ComponentModel.ISupportInitialize)lookupContragent).EndInit();
+            ((System.ComponentModel.ISupportInitialize)companyDropDown).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -215,12 +234,12 @@
         private Label labelShortName;
         private TextBox textBoxLogin;
         private TextBox textBoxShortName;
-        private C1.Win.Input.C1DropDownControl lookupContragent;
         private Label labelPassword;
         private TextBox textBoxPassword;
         private Label labelSymbol;
         private TextBox textBoxSymbol;
         private Label labelIsBlocked;
         private CheckBox checkBoxIsBlocked;
+        private Contragents.Components.CompanyDropDown companyDropDown;
     }
 }

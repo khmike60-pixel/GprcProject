@@ -1,0 +1,23 @@
+using GrpcWinForms.Objects.Users.Views;
+
+namespace GrpcWinForms.Objects.Users.Presenters
+{
+    /// <summary>
+    /// Запуск асинхронных обработчиков событий view. Необработанное исключение в async void
+    /// завершило бы приложение, поэтому оно перехватывается и показывается пользователю.
+    /// </summary>
+    internal static class SafeAsync
+    {
+        public static async void Run(IUserDialogs dialogs, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                dialogs.ShowMessage("Непредвиденная ошибка: " + ex.Message, "Ошибка");
+            }
+        }
+    }
+}

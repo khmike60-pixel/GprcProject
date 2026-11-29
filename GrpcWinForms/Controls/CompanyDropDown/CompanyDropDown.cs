@@ -63,7 +63,73 @@ namespace GrpcWinForms.Objects.Contragents.Components
             }
         }
 
-        // Метод внутри компонента, который запрашивает данные
+        private const int DebounceMs = 250;
+        private int loadRequestId;
+        private Task pendingTask = Task.CompletedTask;
+
+        // Асинхронный источник данных. Предпочтительнее синхронного GetDataSourceFunc:
+        // не блокирует интерфейс, запросы при вводе текста группируются (debounce), устаревшие ответы отбрасываются.
+        private Func<string, Task<BindingList<Company>>>? _getDataSourceFuncAsync;
+
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<string, Task<BindingList<Company>>>? GetDataSourceFuncAsync
+        {
+            get => _getDataSourceFuncAsync;
+            set
+            {
+                _getDataSourceFuncAsync = value;
+                if (value != null && Control != null)
+                    pendingTask = RefreshGridAsync(Text ?? string.Empty, debounce: false);
+            }
+        }
+
+        /// <summary>Завершение текущей асинхронной загрузки/проверки (например, после потери фокуса).</summary>
+        public Task WhenIdleAsync() => pendingTask;
+
+        /// <summary>Задаёт выбранного контрагента (вызывается из выпадающей формы).</summary>
+        internal void SetSelectedItem(Company company)
+        {
+            selectedItem = company;
+            Text = company.Name;
+        }
+
+        /// <summary>
+        /// Загружает список через асинхронный источник и применяет его к таблице.
+        /// Возвращает null, если запрос устарел (после него запущен другой) или завершился ошибкой.
+        /// </summary>
+        private async Task<BindingList<Company>?> RefreshGridAsync(string filterText, bool debounce)
+        {
+            var loader = _getDataSourceFuncAsync;
+            if (loader == null || Control is not CompanyDropDownForm dropDownForm)
+                return null;
+
+            int requestId = ++loadRequestId;
+            try
+            {
+                if (debounce)
+                {
+                    await Task.Delay(DebounceMs);
+                    if (requestId != loadRequestId || IsDisposed)
+                        return null;
+                }
+
+                BindingList<Company> result = await loader(filterText);
+                if (requestId != loadRequestId || IsDisposed)
+                    return null;
+
+                dropDownForm.Contragents = result;
+                dropDownForm.smart1.DataSource = result;
+                return result;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"CompanyDropDown: ошибка загрузки списка: {ex}");
+                return null;
+            }
+        }
+
+        // Метод внутри компонента, который запрашивает данные (синхронный источник)
         private BindingList<Company> UpdateGridData(string filterText)
         {
             BindingList<Company> result = new BindingList<Company>();
@@ -100,6 +166,12 @@ namespace GrpcWinForms.Objects.Contragents.Components
 
         private void CompanyDropDown_TextChanged(object sender, EventArgs e)
         {
+            if (_getDataSourceFuncAsync != null)
+            {
+                pendingTask = RefreshGridAsync(Text, debounce: true);
+                return;
+            }
+
             SmartLib.SmartGrid grid = ((CompanyDropDownForm)Control).smart1;
             grid.DataSource = UpdateGridData(Text);
         }
@@ -113,37 +185,61 @@ namespace GrpcWinForms.Objects.Contragents.Components
 
         private void CompanyDropDown_Leave(object sender, EventArgs e)
         {
-            CompanyDropDownForm userControl = ((CompanyDropDownForm)Control);
-            
-            if (Text == "") return;
-            if (userControl.ContragentSelected == null || userControl.ContragentSelected.Id != 0)
-            {
-                BindingList<Company> _contragents = UpdateGridData(Text);
-                if (_contragents.Count == 1)
-                {
-                    userControl.ContragentSelected = _contragents[0];
-                    selectedItem = _contragents[0];
-                    Text = selectedItem.Name;
-                    return;
-                }
-            }
-            Control? parent = this.Parent;
-            while (parent != null)
-            {
-                if (parent is Form f)
-                    break;
-                parent = parent.Parent;
-            }
-            Form errForm = parent as Form;
-            if (errForm == null) return;
-            errForm.Activate();
+            pendingTask = ResolveOnLeaveAsync();
+        }
 
-            MessageBox.Show(errForm, String.Join(Environment.NewLine, 
-                "Такой контрагент не найден!",
-                "Строка будет ощищена."));
-            this.Text = "";
-            //errForm.ActiveControl = this;
-            //this.Focus();
+        /// <summary>
+        /// При потере фокуса сопоставляет введённый текст с контрагентом:
+        /// единственное совпадение подставляется, иначе показывается сообщение и строка очищается.
+        /// </summary>
+        private async Task ResolveOnLeaveAsync()
+        {
+            try
+            {
+                if (Text == "" || Control is not CompanyDropDownForm userControl) return;
+
+                // Контрагент уже выбран из списка — повторная проверка не нужна
+                if (selectedItem.Id != 0 && selectedItem.Name == Text) return;
+
+                if (userControl.ContragentSelected == null || userControl.ContragentSelected.Id != 0)
+                {
+                    string text = Text;
+                    BindingList<Company>? found = _getDataSourceFuncAsync != null
+                        ? await RefreshGridAsync(text, debounce: false)
+                        : UpdateGridData(text);
+
+                    // null — запрос устарел или завершился ошибкой; текст изменили пока шёл запрос
+                    if (found == null || IsDisposed || Text != text) return;
+
+                    if (found.Count == 1)
+                    {
+                        userControl.ContragentSelected = found[0];
+                        selectedItem = found[0];
+                        Text = selectedItem.Name;
+                        return;
+                    }
+                }
+
+                Control? parent = this.Parent;
+                while (parent != null)
+                {
+                    if (parent is Form f)
+                        break;
+                    parent = parent.Parent;
+                }
+                Form? errForm = parent as Form;
+                if (errForm == null) return;
+                errForm.Activate();
+
+                MessageBox.Show(errForm, String.Join(Environment.NewLine,
+                    "Такой контрагент не найден!",
+                    "Строка будет очищена."));
+                this.Text = "";
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"CompanyDropDown: ошибка проверки при потере фокуса: {ex}");
+            }
         }
 
         private void CompanyDropDown_KeyPress(object sender, KeyPressEventArgs e)

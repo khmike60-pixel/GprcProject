@@ -270,6 +270,7 @@
             toolStripButtonAppRefresh.Name = "toolStripButtonAppRefresh";
             toolStripButtonAppRefresh.Size = new Size(89, 28);
             toolStripButtonAppRefresh.Text = "Обновить";
+            toolStripButtonAppRefresh.Click += toolStripButtonAppRefresh_Click;
             // 
             // toolStripSeparator1
             // 
@@ -401,7 +402,7 @@
             Controls.Add(panel1);
             Name = "UsersAppForm";
             Text = "Приложения пользователей";
-            Load += UsersForm_Load;
+            Load += UsersAppForm_Load;
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1ComboBoxIsBlocked).EndInit();

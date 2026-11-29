@@ -44,7 +44,10 @@ namespace GrpcWinForms.Objects.Contragents.Components
 
                 C1DropDownControl parent = (C1DropDownControl)((C1.Win.Input.DropDownForm)this.Parent).DropDownOwner;
 
-                parent.Text = contragentSelected.Name;
+                if (parent is CompanyDropDown dropDown)
+                    dropDown.SetSelectedItem(contragentSelected);
+                else
+                    parent.Text = contragentSelected.Name;
 
                 CloseForm();
             }

@@ -1,90 +1,185 @@
-﻿using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls;
 using GrpcWinForms.Models;
+using GrpcWinForms.Objects.Applications;
 using GrpcWinForms.Objects.Users.Presenters;
 using GrpcWinForms.Objects.Users.Views;
-using System;
 using System.ComponentModel;
-using System.Linq;
-using System.Windows.Forms;
+using Application = GrpcCommonNet.Library.Common.Application;
 
 namespace GrpcWinForms.Objects.Users.Forms
 {
     public partial class UsersAppForm : Form, IUsersAppView
     {
         private readonly UsersAppPresenter presenter;
-        private BindingList<User> users;
-        private BindingList<ApplicationUser> applications;
+        private BindingList<User> users = new();
+        private BindingList<ApplicationUser> applications = new();
 
-        // Поля загрузчиков — Designer может не содержать их, поэтому объявляем здесь
-        private Loader loaderUsers = new Loader();
-        private Loader loaderApps = new Loader();
+        // Индикаторы загрузки
+        private readonly Loader loaderUsers = new Loader();
+        private readonly Loader loaderApps = new Loader();
 
-        // Локальные события для презентера
-        private event EventHandler ViewLoaded;
-        private event EventHandler UsersSelectionChanged;
-        private event EventHandler RefreshUsersRequested;
+        // События для презентера
+        public event EventHandler? ViewLoaded;
+        public event EventHandler? UsersSelectionChanged;
+        public event EventHandler? RefreshUsersRequested;
+        public event EventHandler? RefreshAppsRequested;
 
-        private event EventHandler CreateUserRequested;
-        private event EventHandler EditUserRequested;
-        private event EventHandler DeleteUserRequested;
+        public event EventHandler? CreateUserRequested;
+        public event EventHandler? EditUserRequested;
+        public event EventHandler? DeleteUserRequested;
 
-        // События для работы с приложениями (Designer ссылается на методы с такими именами)
-        private event EventHandler AppNewRequested;
-        private event EventHandler AppDeleteRequested;
+        public event EventHandler? AppNewRequested;
+        public event EventHandler? AppDeleteRequested;
 
         public UsersAppForm()
         {
             InitializeComponent();
             presenter = new UsersAppPresenter(this);
 
-            // Настройка loader'ов как в оригинале
             loaderUsers.Parent = smartGridUsers1;
             loaderApps.Parent = smartGridApps1;
             loaderApps.Location = new System.Drawing.Point(0, 0);
             loaderUsers.Size = smartGridUsers1.Size;
             loaderApps.Size = smartGridApps1.Size;
+
+            // Поиск по Enter в полях фильтра
+            textAbbrev.KeyDown += FilterTextBox_KeyDown;
+            textBoxApp.KeyDown += FilterTextBox_KeyDown;
         }
 
-        // IUsersAppView impl
-        BindingList<User> IUsersAppView.Users { set { users = value; smartGridUsers1.DataSource = users; } }
-        BindingList<ApplicationUser> IUsersAppView.Applications { set { applications = value; smartGridApps1.DataSource = applications; } }
+        #region IUsersAppView: данные
+
+        BindingList<User> IUsersAppView.Users
+        {
+            set
+            {
+                smartGridUsers1.SelectedRows?.Clear();
+                users = value;
+                smartGridUsers1.DataSource = users;
+            }
+        }
+
+        BindingList<ApplicationUser> IUsersAppView.Applications
+        {
+            set
+            {
+                smartGridApps1.SelectedRows?.Clear();
+                applications = value;
+                smartGridApps1.DataSource = applications;
+            }
+        }
+
+        string IUsersAppView.LoginFilter => textAbbrev.Text;
+
+        string IUsersAppView.ApplicationFilter => textBoxApp.Text;
+
+        bool? IUsersAppView.IsBlockedFilter => c1ComboBoxIsBlocked.Text switch
+        {
+            "Активные" => false,
+            "Блокированы" => true,
+            _ => null
+        };
+
+        #endregion
+
+        #region IUsersAppView: выбор
+
+        User? IUsersAppView.CurrentSelectedUser => GetCurrentItem<User>(smartGridUsers1);
+
+        ApplicationUser? IUsersAppView.CurrentSelectedApplicationUser => GetCurrentItem<ApplicationUser>(smartGridApps1);
+
+        IList<User> IUsersAppView.CheckedUsers => GetCheckedItems<User>(smartGridUsers1);
+
+        IList<ApplicationUser> IUsersAppView.CheckedApplicationUsers => GetCheckedItems<ApplicationUser>(smartGridApps1);
+
+        void IUsersAppView.InsertUserBeforeCurrent(User user) => smartGridUsers1.InsertBeforeCurrent(users, user);
+
+        void IUsersAppView.ReplaceUser(User oldUser, User newUser) => smartGridUsers1.ReplaceItem(users, oldUser, newUser);
+
+        private static T? GetCurrentItem<T>(SmartLib.SmartGrid grid) where T : class
+        {
+            int row = grid.Row;
+            if (row < grid.Rows.Fixed || row >= grid.Rows.Count) return null;
+            return grid.Rows[row].DataSource as T;
+        }
+
+        /// <summary>Элементы, строки которых отмечены в первой колонке грида.</summary>
+        private static List<T> GetCheckedItems<T>(SmartLib.SmartGrid grid) where T : class
+        {
+            var result = new List<T>();
+            if (grid.SelectedRows == null) return result;
+
+            foreach (int row in grid.SelectedRows)
+            {
+                if (row < grid.Rows.Fixed || row >= grid.Rows.Count) continue;
+                if (grid.Rows[row].DataSource is T item)
+                    result.Add(item);
+            }
+            return result;
+        }
+
+        #endregion
+
+        #region IUsersAppView: диалоги и сообщения
+
+        User? IUserDialogs.EditUser(User user, bool isNew)
+        {
+            // Редактируем копию, чтобы отмена не меняла данные в гриде
+            using var form = new UserForm { IsNew = isNew, User = user.Clone() };
+            return form.ShowDialog(this) == DialogResult.OK ? form.User : null;
+        }
+
+        IList<Application> IUsersAppView.ChooseApplications()
+        {
+            using var form = new ApplicationsForm { IsChoiceMode = true };
+            if (form.ShowDialog(this) != DialogResult.OK)
+                return new List<Application>();
+
+            List<Application>? marked = form.SelectedApps;
+            if (marked != null && marked.Count > 0)
+                return marked;
+
+            Application? current = form.SelectedApplication;
+            return current == null ? new List<Application>() : new List<Application> { current };
+        }
+
+        void IUserDialogs.ShowMessage(string text, string caption) => MessageBox.Show(text, caption);
+
+        bool IUserDialogs.Confirm(string text, string caption) =>
+            MessageBox.Show(text, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
         void IUsersAppView.ShowUsersLoader() => loaderUsers.ShowLoader();
         void IUsersAppView.HideUsersLoader() => loaderUsers.HideLoader();
         void IUsersAppView.ShowAppsLoader() => loaderApps.ShowLoader();
         void IUsersAppView.HideAppsLoader() => loaderApps.HideLoader();
 
-        // Явные реализации событий интерфейса — презентер подпишется на локальные события
-        event EventHandler IUsersAppView.ViewLoaded { add => ViewLoaded += value; remove => ViewLoaded -= value; }
-        event EventHandler IUsersAppView.UsersSelectionChanged { add => UsersSelectionChanged += value; remove => UsersSelectionChanged -= value; }
-        event EventHandler IUsersAppView.RefreshUsersRequested { add => RefreshUsersRequested += value; remove => RefreshUsersRequested -= value; }
+        #endregion
 
-        event EventHandler IUsersAppView.CreateUserRequested { add => CreateUserRequested += value; remove => CreateUserRequested -= value; }
-        event EventHandler IUsersAppView.EditUserRequested { add => EditUserRequested += value; remove => EditUserRequested -= value; }
-        event EventHandler IUsersAppView.DeleteUserRequested { add => DeleteUserRequested += value; remove => DeleteUserRequested -= value; }
+        #region Обработчики событий формы
 
-        User IUsersAppView.CurrentSelectedUser
-        {
-            get
-            {
-                if (smartGridUsers1.Row < smartGridUsers1.Rows.Fixed) return null;
-                return smartGridUsers1.Rows[smartGridUsers1.Row].DataSource as User;
-            }
-        }
-
-        ApplicationUser IUsersAppView.CurrentSelectedApplicationUser
-        {
-            get
-            {
-                if (smartGridApps1.Row < smartGridApps1.Rows.Fixed) return null;
-                return smartGridApps1.Rows[smartGridApps1.Row].DataSource as ApplicationUser;
-            }
-        }
-
-        private void UsersForm_Load(object sender, EventArgs e)
+        private void UsersAppForm_Load(object sender, EventArgs e)
         {
             ViewLoaded?.Invoke(this, EventArgs.Empty);
+
             c1ComboBoxIsBlocked.SelectedText = "Все";
+            // Подписываемся после начальной установки, чтобы не запускать лишнее обновление
+            c1ComboBoxIsBlocked.TextChanged += c1ComboBoxIsBlocked_TextChanged;
+        }
+
+        private void FilterTextBox_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter) return;
+
+            e.SuppressKeyPress = true;
+            RefreshUsersRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void c1ComboBoxIsBlocked_TextChanged(object? sender, EventArgs e)
+        {
+            // Обновляем только когда выбран один из пунктов списка, а не при вводе произвольного текста
+            if (c1ComboBoxIsBlocked.Text is "Все" or "Активные" or "Блокированы")
+                RefreshUsersRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void smartGridUsers_AfterSelChange(object sender, C1.Win.FlexGrid.RangeEventArgs e)
@@ -112,7 +207,11 @@ namespace GrpcWinForms.Objects.Users.Forms
             DeleteUserRequested?.Invoke(this, EventArgs.Empty);
         }
 
-        // Designer ссылается на эти обработчики — добавлены для компиляции и делегирования логике презентера/вью
+        private void toolStripButtonAppRefresh_Click(object sender, EventArgs e)
+        {
+            RefreshAppsRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         private void toolStripButtonAppNew_Click(object sender, EventArgs e)
         {
             AppNewRequested?.Invoke(this, EventArgs.Empty);
@@ -123,10 +222,11 @@ namespace GrpcWinForms.Objects.Users.Forms
             AppDeleteRequested?.Invoke(this, EventArgs.Empty);
         }
 
-        // Unbound value handlers — view-логика оставлена
+        // Unbound value handlers — view-логика
         private void smartGridUsers_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            User user = smartGridUsers1.Rows[e.Row].DataSource as User;
+            if (smartGridUsers1.Rows[e.Row].DataSource is not User user) return;
+
             switch (smartGridUsers1.Cols[e.Col].Name)
             {
                 case "colContragentName":
@@ -146,9 +246,11 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         private void smartGridApps_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            ApplicationUser relApp = smartGridApps1.Rows[e.Row].DataSource as ApplicationUser;
-            var app = relApp?.Application;
+            if (smartGridApps1.Rows[e.Row].DataSource is not ApplicationUser relApp) return;
+
+            Application? app = relApp.Application;
             if (app == null) return;
+
             switch (smartGridApps1.Cols[e.Col].Name)
             {
                 case "colAppId":
@@ -165,5 +267,7 @@ namespace GrpcWinForms.Objects.Users.Forms
                     break;
             }
         }
+
+        #endregion
     }
 }

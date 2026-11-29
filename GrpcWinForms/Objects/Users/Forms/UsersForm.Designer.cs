@@ -1,4 +1,4 @@
-﻿namespace GrpcWinForms.Objects.Users
+﻿namespace GrpcWinForms.Objects.Users.Forms
 {
     partial class UsersForm
     {
@@ -108,6 +108,7 @@
             toolStripButtonNew.Name = "toolStripButtonNew";
             toolStripButtonNew.Size = new Size(28, 28);
             toolStripButtonNew.Text = "Новый";
+            toolStripButtonNew.Click += toolStripButtonNew_Click;
             // 
             // toolStripButtonDouble
             // 
@@ -127,6 +128,7 @@
             toolStripButtonEdit.Name = "toolStripButtonEdit";
             toolStripButtonEdit.Size = new Size(28, 28);
             toolStripButtonEdit.Text = "Редактировать";
+            toolStripButtonEdit.Click += toolStripButtonEdit_Click;
             // 
             // toolStripButtonDelete
             // 
@@ -136,6 +138,7 @@
             toolStripButtonDelete.Name = "toolStripButtonDelete";
             toolStripButtonDelete.Size = new Size(28, 28);
             toolStripButtonDelete.Text = "Удалить";
+            toolStripButtonDelete.Click += toolStripButtonDelete_Click;
             // 
             // toolStripButtonRefresh
             // 
