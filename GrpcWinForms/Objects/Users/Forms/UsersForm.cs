@@ -71,6 +71,8 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         void IUsersView.ReplaceUser(User oldUser, User newUser) => smartGrid.ReplaceItem(users, oldUser, newUser);
 
+        void IUsersView.RemoveUsers(IEnumerable<User> removed) => smartGrid.RemoveItems(users, removed);
+
         void IUsersView.CloseWithResult(DialogResult result) { DialogResult = result; Close(); }
 
         #endregion

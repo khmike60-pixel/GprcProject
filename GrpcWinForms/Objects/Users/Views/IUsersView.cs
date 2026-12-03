@@ -20,6 +20,9 @@ namespace GrpcWinForms.Objects.Users.Views
         /// <summary>Заменяет данные пользователя в гриде, обновляя только его строку.</summary>
         void ReplaceUser(User oldUser, User newUser);
 
+        /// <summary>Убирает удалённых пользователей из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
+        void RemoveUsers(IEnumerable<User> users);
+
         void CloseWithResult(System.Windows.Forms.DialogResult result);
 
         event EventHandler? ViewLoaded;

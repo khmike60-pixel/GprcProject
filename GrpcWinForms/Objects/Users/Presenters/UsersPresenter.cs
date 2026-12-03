@@ -79,8 +79,9 @@ namespace GrpcWinForms.Objects.Users.Presenters
             if (users.Count == 0 && view.CurrentSelectedUser != null)
                 users.Add(view.CurrentSelectedUser);
 
-            if (await userCrud.DeleteAsync(users))
-                await RefreshUsersAsync();
+            IList<User> deleted = await userCrud.DeleteAsync(users);
+            if (deleted.Count > 0)
+                view.RemoveUsers(deleted);
         }
     }
 }

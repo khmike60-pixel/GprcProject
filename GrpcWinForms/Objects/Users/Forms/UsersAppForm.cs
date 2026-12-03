@@ -97,6 +97,11 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         void IUsersAppView.ReplaceUser(User oldUser, User newUser) => smartGridUsers1.ReplaceItem(users, oldUser, newUser);
 
+        void IUsersAppView.RemoveUsers(IEnumerable<User> removed) => smartGridUsers1.RemoveItems(users, removed);
+
+        void IUsersAppView.RemoveApplicationUsers(IEnumerable<ApplicationUser> removed) =>
+            smartGridApps1.RemoveItems(applications, removed);
+
         private static T? GetCurrentItem<T>(SmartLib.SmartGrid grid) where T : class
         {
             int row = grid.Row;

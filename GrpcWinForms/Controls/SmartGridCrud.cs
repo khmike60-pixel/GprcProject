@@ -104,6 +104,65 @@ namespace GrpcWinForms.Controls
             }
         }
 
+        /// <summary>
+        /// Удаляет записи из списка (и тем самым строки из грида) без полной перезагрузки данных.
+        /// Отметки оставшихся записей сохраняются. Текущая запись остаётся текущей;
+        /// если она удалена — текущей становится строка на том же месте (ближайшая после неё).
+        /// </summary>
+        public static void RemoveItems<T>(this SmartLib.SmartGrid grid, BindingList<T> list, IEnumerable<T> items)
+            where T : class
+        {
+            ArgumentNullException.ThrowIfNull(grid);
+            ArgumentNullException.ThrowIfNull(list);
+            ArgumentNullException.ThrowIfNull(items);
+
+            // Сравниваем по ссылке: у записей protobuf равенство значений, а нужны именно удалённые объекты.
+            var toRemove = new HashSet<T>(items, ReferenceEqualityComparer.Instance);
+            if (toRemove.Count == 0) return;
+
+            T? current = GetCurrentItem<T>(grid);
+            int currentRow = grid.Row;
+            List<T> markedItems = GetMarkedItems<T>(grid);
+
+            grid.BeginUpdate();
+            try
+            {
+                for (int i = list.Count - 1; i >= 0; i--)
+                {
+                    if (toRemove.Contains(list[i]))
+                        list.RemoveAt(i);
+                }
+
+                // Номера строк после удаления сдвинулись: отметки оставшихся записей восстанавливаем по объектам,
+                // отметки удалённых отбрасываем.
+                if (grid.SelectedRows != null)
+                {
+                    List<int> rows = markedItems
+                        .Where(m => !toRemove.Contains(m))
+                        .Select(m => FindRow(grid, m))
+                        .Where(r => r >= 0)
+                        .ToList();
+
+                    grid.SelectedRows.Clear();
+                    if (rows.Count > 0)
+                        grid.SelectedRows.AddRange(rows);
+                }
+
+                int newCurrentRow = current != null && !toRemove.Contains(current)
+                    ? FindRow(grid, current)
+                    : -1;
+                if (newCurrentRow < 0 && grid.Rows.Count > grid.Rows.Fixed)
+                    newCurrentRow = Math.Clamp(currentRow, grid.Rows.Fixed, grid.Rows.Count - 1);
+
+                if (newCurrentRow >= 0 && newCurrentRow != grid.Row)
+                    grid.Row = newCurrentRow;
+            }
+            finally
+            {
+                grid.EndUpdate();
+            }
+        }
+
         private static T? GetCurrentItem<T>(SmartLib.SmartGrid grid) where T : class
         {
             int row = grid.Row;

@@ -82,18 +82,11 @@ namespace GrpcWinForms.Objects.Users.Repositories
                 "Ошибка при обновлении пользователя");
         }
 
-        public async Task DeleteUserAsync(int userId)
-        {
-            var request = new DeleteUserRequest { Id = userId };
-
-            DeleteUserResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.User.DeleteUserAsync(request).ResponseAsync);
-
-            response.Result.EnsureOk(
-                "Удалить пользователя не удалось.",
-                "Ошибка при удалении пользователя");
-        }
-
+        /// <summary>
+        /// Единственный метод удаления пользователей: одного удаляем тем же вызовом, списком из одного элемента.
+        /// Если часть записей удалить не удалось, исключение не выбрасывается, а возвращается список неудалённых.
+        /// </summary>
+        /// <returns>Идентификаторы пользователей, которых удалить не удалось (пустой список — удалены все).</returns>
         public async Task<List<int>> DeleteUsersAsync(IEnumerable<int> userIds)
         {
             var request = new DeleteIdsUserRequest();
@@ -102,11 +95,18 @@ namespace GrpcWinForms.Objects.Users.Repositories
             UndeleteIdsUserResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.User.DeleteIdsUserAsync(request).ResponseAsync);
 
-            response.Result.EnsureOk(
-                "Удалить пользователей не удалось.",
-                "Ошибка при удалении пользователей");
+            List<int> undeletedIds = response.UndeletedIds.ToList();
 
-            return response.UndeletedIds.ToList();
+            // Частичное удаление — не ошибка вызова: возвращаем список неудалённых,
+            // а исключение бросаем только если сервер вернул ошибку без списка неудалённых.
+            if (undeletedIds.Count == 0)
+            {
+                response.Result.EnsureOk(
+                    "Удалить пользователей не удалось.",
+                    "Ошибка при удалении пользователей");
+            }
+
+            return undeletedIds;
         }
     }
 }

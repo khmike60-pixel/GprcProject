@@ -75,48 +75,50 @@ namespace GrpcWinForms.Objects.Users.Presenters
             return saved;
         }
 
+        /// <summary>
+        /// Удаляет пользователей одним методом репозитория (один пользователь — список из одного элемента).
+        /// </summary>
         /// <returns>
-        /// true — удаление выполнялось (список нужно обновить, даже если часть записей не удалена);
-        /// false — пользователь ничего не выбрал или отказался.
+        /// Удалённые пользователи — их нужно убрать из грида без полной перезагрузки.
+        /// Пустой список — ничего не удалено (не выбрано, отказ, ошибка или не удалено ничего из выбранного).
         /// </returns>
-        public async Task<bool> DeleteAsync(IList<User> users)
+        public async Task<IList<User>> DeleteAsync(IList<User> users)
         {
+            var deleted = new List<User>();
+
             if (users.Count == 0)
             {
                 dialogs.ShowMessage("Выберите пользователя.", "Удаление");
-                return false;
+                return deleted;
             }
 
             string question = users.Count == 1
                 ? $"Удалить пользователя «{users[0].UserLogin}»?"
                 : $"Удалить выбранных пользователей ({users.Count})?";
-            if (!dialogs.Confirm(question, "Удаление")) return false;
+            if (!dialogs.Confirm(question, "Удаление")) return deleted;
 
             try
             {
-                if (users.Count == 1)
+                List<int> undeletedIds = await repository.DeleteUsersAsync(users.Select(u => u.Id));
+                var undeleted = new HashSet<int>(undeletedIds);
+
+                List<User> notDeleted = users.Where(u => undeleted.Contains(u.Id)).ToList();
+                deleted.AddRange(users.Where(u => !undeleted.Contains(u.Id)));
+
+                if (notDeleted.Count > 0)
                 {
-                    await repository.DeleteUserAsync(users[0].Id);
-                }
-                else
-                {
-                    List<int> undeletedIds = await repository.DeleteUsersAsync(users.Select(u => u.Id));
-                    if (undeletedIds.Count > 0)
-                    {
-                        string logins = string.Join(", ",
-                            users.Where(u => undeletedIds.Contains(u.Id)).Select(u => u.UserLogin));
-                        dialogs.ShowMessage(
-                            $"Не удалось удалить пользователей: {undeletedIds.Count} из {users.Count}.\n{logins}",
-                            "Внимание");
-                    }
+                    string logins = string.Join(", ", notDeleted.Select(u => u.UserLogin));
+                    dialogs.ShowMessage(
+                        $"Не все данные были удалены: не удалено {notDeleted.Count} из {users.Count}.\n{logins}",
+                        "Удаление");
                 }
             }
             catch (Exception ex)
             {
-                dialogs.ShowMessage("Ошибка при удалении пользователя: " + ex.Message, "Ошибка");
+                dialogs.ShowMessage("Ошибка при удалении пользователей: " + ex.Message, "Ошибка");
             }
 
-            return true;
+            return deleted;
         }
     }
 }

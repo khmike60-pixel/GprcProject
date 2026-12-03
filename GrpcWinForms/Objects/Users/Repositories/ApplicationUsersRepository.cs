@@ -42,18 +42,6 @@ namespace GrpcWinForms.Objects.Users.Repositories
             return response.ApplicationUsers.ToList();
         }
 
-        public async Task DeleteApplicationUserAsync(int applicationUserId)
-        {
-            var request = new DeleteApplicationUserRequest { Id = applicationUserId };
-
-            DeleteApplicationUserResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.ApplicationUser.DeleteApplicationUserAsync(request).ResponseAsync);
-
-            response.Result.EnsureOk(
-                "Удалить приложение у пользователя не удалось.",
-                "Ошибка при удалении приложения у пользователя");
-        }
-
         public async Task<List<int>> DeleteApplicationUsersAsync(IEnumerable<int> applicationUserIds)
         {
             var request = new DeleteIdsApplicationUserRequest();
@@ -62,11 +50,17 @@ namespace GrpcWinForms.Objects.Users.Repositories
             UndeleteIdsApplicationUserResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.ApplicationUser.DeleteIdsApplicationUserAsync(request).ResponseAsync);
 
-            response.Result.EnsureOk(
-                "Удалить приложения у пользователя не удалось.",
-                "Ошибка при удалении приложений у пользователя");
+            List<int> undeletedIds = response.UndeletedApplicationUserIds.ToList();
 
-            return response.UndeletedApplicationUserIds.ToList();
+            // Частичное удаление — не ошибка вызова: возвращаем список неудалённых.
+            if (undeletedIds.Count == 0)
+            {
+                response.Result.EnsureOk(
+                    "Удалить приложения у пользователя не удалось.",
+                    "Ошибка при удалении приложений у пользователя");
+            }
+
+            return undeletedIds;
         }
     }
 }

@@ -152,8 +152,17 @@ namespace GrpcWinForms.Objects.Users.Presenters
             if (users.Count == 0 && view.CurrentSelectedUser != null)
                 users.Add(view.CurrentSelectedUser);
 
-            if (await userCrud.DeleteAsync(users))
-                await RefreshUsersAsync();
+            IList<User> deleted = await userCrud.DeleteAsync(users);
+            if (deleted.Count == 0) return;
+
+            User? current = view.CurrentSelectedUser;
+            bool currentDeleted = current != null && deleted.Any(d => ReferenceEquals(d, current));
+
+            view.RemoveUsers(deleted);
+
+            // Текущей стала другая запись: обновляем только её приложения.
+            if (currentDeleted)
+                await RefreshAppsAsync();
         }
 
         #endregion
@@ -227,22 +236,25 @@ namespace GrpcWinForms.Objects.Users.Presenters
                     : $"Удалить выбранные приложения ({links.Count}) у пользователя «{user.UserLogin}»?";
                 if (!view.Confirm(question, "Удаление")) return;
 
-                if (links.Count == 1)
+                // Удаляем всегда одним методом: одну связь — списком из одного элемента.
+                List<int> undeletedIds = await appUsersRepository.DeleteApplicationUsersAsync(links.Select(l => l.Id));
+                var undeleted = new HashSet<int>(undeletedIds);
+
+                List<ApplicationUser> deleted = links.Where(l => !undeleted.Contains(l.Id)).ToList();
+                int notDeletedCount = links.Count - deleted.Count;
+
+                if (deleted.Count > 0)
                 {
-                    await appUsersRepository.DeleteApplicationUserAsync(links[0].Id);
-                }
-                else
-                {
-                    List<int> undeletedIds = await appUsersRepository.DeleteApplicationUsersAsync(links.Select(l => l.Id));
-                    if (undeletedIds.Count > 0)
-                    {
-                        view.ShowMessage(
-                            $"Не удалось удалить приложений: {undeletedIds.Count} из {links.Count}.",
-                            "Внимание");
-                    }
+                    view.RemoveApplicationUsers(deleted);
+                    currentApplicationUsers.RemoveAll(au => deleted.Any(d => ReferenceEquals(d, au)));
                 }
 
-                await RefreshAppsAsync();
+                if (notDeletedCount > 0)
+                {
+                    view.ShowMessage(
+                        $"Не все данные были удалены: не удалено {notDeletedCount} из {links.Count}.",
+                        "Удаление");
+                }
             }
             catch (Exception ex)
             {

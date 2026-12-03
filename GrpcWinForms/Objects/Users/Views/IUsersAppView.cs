@@ -29,6 +29,12 @@ namespace GrpcWinForms.Objects.Users.Views
         /// <summary>Заменяет данные пользователя в гриде, обновляя только его строку.</summary>
         void ReplaceUser(User oldUser, User newUser);
 
+        /// <summary>Убирает удалённых пользователей из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
+        void RemoveUsers(IEnumerable<User> users);
+
+        /// <summary>Убирает удалённые связи «пользователь — приложение» из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
+        void RemoveApplicationUsers(IEnumerable<ApplicationUser> applicationUsers);
+
         // Диалоги (редактирование пользователя, сообщения и подтверждения — в IUserDialogs)
         /// <summary>Показывает список приложений для выбора. Пустой список — ничего не выбрано.</summary>
         IList<Application> ChooseApplications();

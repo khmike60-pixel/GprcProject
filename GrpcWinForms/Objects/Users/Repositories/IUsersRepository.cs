@@ -18,9 +18,11 @@ namespace GrpcWinForms.Objects.Users.Repositories
         /// <remarks>Пустой пароль означает «пароль не менять».</remarks>
         Task UpdateUserAsync(User user);
 
-        Task DeleteUserAsync(int userId);
-
-        /// <returns>Идентификаторы пользователей, которых удалить не удалось.</returns>
+        /// <summary>
+        /// Единственный метод удаления пользователей (одного удаляем списком из одного элемента).
+        /// Частичное удаление не выбрасывает исключение: возвращается список неудалённых.
+        /// </summary>
+        /// <returns>Идентификаторы пользователей, которых удалить не удалось (пустой список — удалены все).</returns>
         Task<List<int>> DeleteUsersAsync(IEnumerable<int> userIds);
     }
 }

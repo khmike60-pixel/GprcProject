@@ -13,9 +13,11 @@ namespace GrpcWinForms.Objects.Users.Repositories
         /// <returns>Созданные связи.</returns>
         Task<List<ApplicationUser>> AddApplicationsAsync(int userId, IEnumerable<int> applicationIds);
 
-        Task DeleteApplicationUserAsync(int applicationUserId);
-
-        /// <returns>Идентификаторы связей, которые удалить не удалось.</returns>
+        /// <summary>
+        /// Единственный метод удаления связей (одну удаляем списком из одного элемента).
+        /// Частичное удаление не выбрасывает исключение: возвращается список неудалённых.
+        /// </summary>
+        /// <returns>Идентификаторы связей, которые удалить не удалось (пустой список — удалены все).</returns>
         Task<List<int>> DeleteApplicationUsersAsync(IEnumerable<int> applicationUserIds);
     }
 }
