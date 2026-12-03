@@ -112,7 +112,7 @@
             // ApproveRole
             // 
             ApproveRole.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            ApproveRole.Image = (Image)resources.GetObject("ApproveRole.Image");
+            ApproveRole.Image = Properties.Resources.icons8_task_completed_50;
             ApproveRole.ImageTransparentColor = Color.Magenta;
             ApproveRole.Name = "ApproveRole";
             ApproveRole.Size = new Size(28, 28);
@@ -122,7 +122,7 @@
             // CheckRole
             // 
             CheckRole.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            CheckRole.Image = (Image)resources.GetObject("CheckRole.Image");
+            CheckRole.Image = Properties.Resources.icons8_checklist_50_2;
             CheckRole.ImageTransparentColor = Color.Magenta;
             CheckRole.Name = "CheckRole";
             CheckRole.Size = new Size(28, 28);
@@ -191,11 +191,11 @@
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Text = "Права роли";
             // 
-            // _roleRightsGrid
+            // roleRightsGrid
             // 
             _roleRightsGrid.Dock = DockStyle.Fill;
             _roleRightsGrid.Location = new Point(0, 0);
-            _roleRightsGrid.Name = "_roleRightsGrid";
+            _roleRightsGrid.Name = "roleRightsGrid";
             _roleRightsGrid.Size = new Size(599, 429);
             _roleRightsGrid.TabIndex = 0;
             // 
@@ -230,8 +230,9 @@
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel1;
         private SmartLib.SmartGrid RolesGrid;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel2;
-        private Components.RoleRightsGrid _roleRightsGrid;
+        //private Components.RoleRightsGrid _roleRightsGrid;
         private ToolStripButton ApproveRole;
         private ToolStripButton CheckRole;
+        private Components.RoleRightsGrid _roleRightsGrid;
     }
 }

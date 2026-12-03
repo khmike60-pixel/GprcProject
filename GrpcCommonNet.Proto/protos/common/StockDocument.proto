@@ -1,0 +1,48 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "GrpcCommonNet.Library.Common";
+
+import "google/protobuf/timestamp.proto";
+import "protos/common/documenttype.proto";
+import "protos/common/general.proto";
+import "protos/common/location.proto";
+import "protos/common/contragent.proto";
+import "protos/common/product.proto";
+import "protos/common/unit.proto";
+import "protos/common/currency.proto";
+
+package Common;
+
+
+message StockDocumentStatus {
+	int32 id = 1;
+	Common.DocumentType type = 2;
+	string status = 3;
+}
+
+// Строка складского документа StockDocumentLine
+message StockDocumentLine {
+	int32 id = 1;
+	int32 stock_document_id = 2;
+	Common.Product product = 3;
+	Common.Unit unit = 4;
+	Common.DecimalValue quantity = 5;
+	Common.DecimalValue price = 6;
+	Common.DecimalValue sum = 7;
+	google.protobuf.Timestamp date_operation = 8;
+	Common.Currency currency = 9;
+}
+
+// Складской документ StockDocument
+message StockDocument {
+	int32 id = 1;
+	Common.DocumentType type = 2;
+	string number = 3;
+	google.protobuf.Timestamp date = 4;
+	google.protobuf.Timestamp date_operation = 5;
+	Common.Location location_from = 6;
+	Common.Location location_to = 7;
+	Common.Contragent contragent_from = 8;
+	Common.Contragent contragent_to = 9;
+
+}

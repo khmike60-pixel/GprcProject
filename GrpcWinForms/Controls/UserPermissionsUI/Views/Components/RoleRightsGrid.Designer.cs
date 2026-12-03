@@ -33,12 +33,13 @@
             C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             toolStrip1 = new ToolStrip();
-            AddObjectRight = new ToolStripButton();
-            DeleteObjectRight = new ToolStripButton();
             RefreshRightObjects = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
             _rightsGrid = new SmartLib.SmartGrid(components);
             _rightValuesCombo = new C1.Win.Input.C1ComboBox();
+            toolStripSplitButton1 = new ToolStripSplitButton();
+            всеToolStripMenuItem = new ToolStripMenuItem();
+            толькоДоступныеToolStripMenuItem = new ToolStripMenuItem();
             toolStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)_rightsGrid).BeginInit();
             ((System.ComponentModel.ISupportInitialize)_rightValuesCombo).BeginInit();
@@ -47,32 +48,12 @@
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { AddObjectRight, DeleteObjectRight, RefreshRightObjects, toolStripSeparator1 });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripSplitButton1, RefreshRightObjects, toolStripSeparator1 });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(596, 31);
             toolStrip1.TabIndex = 5;
             toolStrip1.Text = "toolStrip1";
-            // 
-            // AddObjectRight
-            // 
-            AddObjectRight.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            AddObjectRight.Image = Properties.Resources.icons8_документ_50;
-            AddObjectRight.ImageTransparentColor = Color.Magenta;
-            AddObjectRight.Name = "AddObjectRight";
-            AddObjectRight.Size = new Size(28, 28);
-            AddObjectRight.Tag = "{\"name\": \"LocalRightObjects\"}";
-            AddObjectRight.Text = "Новый";
-            // 
-            // DeleteObjectRight
-            // 
-            DeleteObjectRight.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            DeleteObjectRight.Image = Properties.Resources.icons8_удалить_файл_50;
-            DeleteObjectRight.ImageTransparentColor = Color.Magenta;
-            DeleteObjectRight.Name = "DeleteObjectRight";
-            DeleteObjectRight.Size = new Size(28, 28);
-            DeleteObjectRight.Tag = "{\"name\": \"LocalRightObjects\"}";
-            DeleteObjectRight.Text = "Удалить";
             // 
             // RefreshRightObjects
             // 
@@ -114,11 +95,33 @@
             // 
             // _rightValuesCombo
             // 
-            _rightValuesCombo.Location = new Point(269, 84);
+            _rightValuesCombo.Location = new Point(325, 84);
             _rightValuesCombo.Name = "_rightValuesCombo";
             _rightValuesCombo.Size = new Size(100, 23);
             _rightValuesCombo.TabIndex = 7;
             _rightValuesCombo.Value = "";
+            // 
+            // toolStripSplitButton1
+            // 
+            toolStripSplitButton1.AutoSize = false;
+            toolStripSplitButton1.DropDownItems.AddRange(new ToolStripItem[] { всеToolStripMenuItem, толькоДоступныеToolStripMenuItem });
+            toolStripSplitButton1.Image = Properties.Resources.icons8_показать_32;
+            toolStripSplitButton1.ImageTransparentColor = Color.Magenta;
+            toolStripSplitButton1.Name = "toolStripSplitButton1";
+            toolStripSplitButton1.Size = new Size(100, 28);
+            toolStripSplitButton1.Text = "Все";
+            // 
+            // всеToolStripMenuItem
+            // 
+            всеToolStripMenuItem.Name = "всеToolStripMenuItem";
+            всеToolStripMenuItem.Size = new Size(180, 22);
+            всеToolStripMenuItem.Text = "Все";
+            // 
+            // толькоДоступныеToolStripMenuItem
+            // 
+            толькоДоступныеToolStripMenuItem.Name = "толькоДоступныеToolStripMenuItem";
+            толькоДоступныеToolStripMenuItem.Size = new Size(180, 22);
+            толькоДоступныеToolStripMenuItem.Text = "Только доступные";
             // 
             // RoleRightsGrid
             // 
@@ -140,11 +143,12 @@
         #endregion
 
         private ToolStrip toolStrip1;
-        private ToolStripButton AddObjectRight;
-        private ToolStripButton DeleteObjectRight;
         private ToolStripButton RefreshRightObjects;
         private ToolStripSeparator toolStripSeparator1;
         private SmartLib.SmartGrid _rightsGrid;
         private C1.Win.Input.C1ComboBox _rightValuesCombo;
+        private ToolStripSplitButton toolStripSplitButton1;
+        private ToolStripMenuItem всеToolStripMenuItem;
+        private ToolStripMenuItem толькоДоступныеToolStripMenuItem;
     }
 }

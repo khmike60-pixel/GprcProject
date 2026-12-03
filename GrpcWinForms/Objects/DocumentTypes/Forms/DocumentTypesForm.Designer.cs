@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DocumentTypesForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
+            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
             panel1 = new Panel();
             textBoxContractTypeName = new TextBox();
             labelName = new Label();
@@ -46,6 +46,8 @@
             toolStripSeparator1 = new ToolStripSeparator();
             toolStripButtonLevels = new ToolStripSplitButton();
             toolStripButtonPath = new ToolStripButton();
+            toolStripSeparator2 = new ToolStripSeparator();
+            toolStripButtonStatuses = new ToolStripButton();
             panel1.SuspendLayout();
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridDocumentTypes).BeginInit();
@@ -98,11 +100,11 @@
             gridDocumentTypes.ColumnInfo = resources.GetString("gridDocumentTypes.ColumnInfo");
             gridDocumentTypes.Dock = DockStyle.Fill;
             gridDocumentTypes.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 1;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            gridDocumentTypes.Footers.Descriptions.Add(footerDescription1);
+            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition2.Caption = "Всего: ";
+            aggregateDefinition2.Column = 1;
+            footerDescription2.Aggregates.Add(aggregateDefinition2);
+            gridDocumentTypes.Footers.Descriptions.Add(footerDescription2);
             gridDocumentTypes.Footers.Fixed = true;
             gridDocumentTypes.IdName = null;
             gridDocumentTypes.Location = new Point(0, 31);
@@ -123,7 +125,7 @@
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath, toolStripSeparator2, toolStripButtonStatuses });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(800, 31);
@@ -205,6 +207,20 @@
             toolStripButtonPath.Text = "Только текущая ветка";
             toolStripButtonPath.Click += toolStripButtonPath_Click;
             // 
+            // toolStripSeparator2
+            // 
+            toolStripSeparator2.Name = "toolStripSeparator2";
+            toolStripSeparator2.Size = new Size(6, 31);
+            // 
+            // toolStripButtonStatuses
+            // 
+            toolStripButtonStatuses.Image = (Image)resources.GetObject("toolStripButtonStatuses.Image");
+            toolStripButtonStatuses.ImageTransparentColor = Color.Magenta;
+            toolStripButtonStatuses.Name = "toolStripButtonStatuses";
+            toolStripButtonStatuses.Size = new Size(80, 28);
+            toolStripButtonStatuses.Text = "Статусы";
+            toolStripButtonStatuses.Click += toolStripButtonStatuses_Click;
+            // 
             // DocumentTypesForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -241,5 +257,7 @@
         private ToolStripSplitButton toolStripButtonLevels;
         private ToolStripButton toolStripButtonPath;
         private SmartLib.SmartGrid gridDocumentTypes;
+        private ToolStripSeparator toolStripSeparator2;
+        private ToolStripButton toolStripButtonStatuses;
     }
 }

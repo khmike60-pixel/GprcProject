@@ -572,24 +572,25 @@ namespace GrpcWinForms.Forms
             // LocalSubjectsToolStripMenuItem
             // 
             LocalSubjectsToolStripMenuItem.Name = "LocalSubjectsToolStripMenuItem";
-            LocalSubjectsToolStripMenuItem.Size = new Size(167, 22);
+            LocalSubjectsToolStripMenuItem.Size = new Size(180, 22);
             LocalSubjectsToolStripMenuItem.Text = "Субъекты прав";
             // 
             // toolStripMenuItem10
             // 
             toolStripMenuItem10.Name = "toolStripMenuItem10";
-            toolStripMenuItem10.Size = new Size(164, 6);
+            toolStripMenuItem10.Size = new Size(177, 6);
             // 
             // LocalRolesToolStripMenuItem
             // 
             LocalRolesToolStripMenuItem.Name = "LocalRolesToolStripMenuItem";
-            LocalRolesToolStripMenuItem.Size = new Size(167, 22);
+            LocalRolesToolStripMenuItem.Size = new Size(180, 22);
             LocalRolesToolStripMenuItem.Text = "Локальные роли";
+            LocalRolesToolStripMenuItem.Click += LocalRolesToolStripMenuItem_Click;
             // 
             // LocalObjectsToolStripMenuItem
             // 
             LocalObjectsToolStripMenuItem.Name = "LocalObjectsToolStripMenuItem";
-            LocalObjectsToolStripMenuItem.Size = new Size(167, 22);
+            LocalObjectsToolStripMenuItem.Size = new Size(180, 22);
             LocalObjectsToolStripMenuItem.Text = "Объекты прав";
             LocalObjectsToolStripMenuItem.Click += LocalObjectsToolStripMenuItem_Click;
             // 

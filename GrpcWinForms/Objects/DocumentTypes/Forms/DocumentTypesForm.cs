@@ -414,5 +414,13 @@ namespace GrpcWinForms.Objects.DocumentTypes.Forms
                     gridDocumentTypes[e.Row, e.Col] = null;
             }
         }
+
+        private void toolStripButtonStatuses_Click(object sender, EventArgs e)
+        {
+            using (var form = new DocumentStatusesForm())
+            {
+                form.ShowDialog(this);
+            }
+        }
     }
 }

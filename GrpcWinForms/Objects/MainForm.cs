@@ -58,6 +58,39 @@ namespace GrpcWinForms.Forms
             GlobalConfig.SubjectId = MainClass.User.Id;
         }
 
+        private async void MainForm_Load(object sender, EventArgs e)
+        {
+            try
+            {
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.Enabled = true;
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalDataBase = "cwatis";
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.GlobalDataBase = "global_db";
+
+                GetSubjectsRequest request = new GetSubjectsRequest() { DbName = GlobalConfig.LocalDataBase };
+
+                GetSubjectsResponse response = new();
+
+                // Локальный субъект
+                response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Permission.GetSubjectsAsync(request));
+                var localSubject = response.Subject;
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalSubjectId = response.Subject.Id;
+
+                // Глобальный субъект
+                request.DbName = GlobalConfig.GlobalDataBase;
+                response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Permission.GetSubjectsAsync(request));
+                var globalSubject = response.Subject;
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.GlobalSubjectId = response.Subject.Id;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Субъект не найден");
+            }
+
+        }
+
+
         private void CurrenciesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
@@ -343,37 +376,15 @@ namespace GrpcWinForms.Forms
 
         }
 
-        private async void MainForm_Load(object sender, EventArgs e)
+        
+        private void LocalRolesToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            try
+            foreach (Form child in MdiChildren)
             {
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.Enabled = true;
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalDataBase = "cwatis";
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.GlobalDataBase = "global_db";
-
-                GetSubjectsRequest request = new GetSubjectsRequest() { DbName = GlobalConfig.LocalDataBase };
-
-                GetSubjectsResponse response = new();
-
-                // Локальный субъект
-                response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.GetSubjectsAsync(request));
-                var localSubject = response.Subject;
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalSubjectId = response.Subject.Id;
-
-                // Глобальный субъект
-                request.DbName = GlobalConfig.GlobalDataBase;
-                response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.GetSubjectsAsync(request));
-                var globalSubject = response.Subject;
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.GlobalSubjectId = response.Subject.Id;
+                if (child is RolesManagerForm) { child.Activate(); return; }
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Субъект не найден");
-            }
-
+            var f = new RolesManagerForm("LocalRightRoles") { MdiParent = this };
+            f.ShowWithPermission();
         }
-
     }
 }
