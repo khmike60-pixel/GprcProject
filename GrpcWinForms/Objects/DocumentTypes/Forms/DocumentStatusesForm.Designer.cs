@@ -30,10 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DocumentStatusesForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             panel2 = new Panel();
-            gridDocumentTypes = new SmartLib.SmartGrid(components);
+            grid = new SmartLib.SmartGrid(components);
             toolStrip1 = new ToolStrip();
             toolStripButtonNew = new ToolStripButton();
             toolStripButtonDouble = new ToolStripButton();
@@ -41,56 +39,65 @@
             toolStripButtonDelete = new ToolStripButton();
             toolStripButtonRefresh = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
+            c1Ribbon1 = new C1.Win.Ribbon.C1Ribbon();
+            ribbonApplicationMenu1 = new C1.Win.Ribbon.RibbonApplicationMenu();
+            ribbonQat1 = new C1.Win.Ribbon.RibbonQat();
+            ribbonConfigToolBar1 = new C1.Win.Ribbon.RibbonConfigToolBar();
+            ribbonTopToolBar1 = new C1.Win.Ribbon.RibbonTopToolBar();
+            ribbonBottomToolBar1 = new C1.Win.Ribbon.RibbonBottomToolBar();
+            ribbonTab1 = new C1.Win.Ribbon.RibbonTab();
+            ribbonGroup1 = new C1.Win.Ribbon.RibbonGroup();
+            ribbonToolBar1 = new C1.Win.Ribbon.RibbonToolBar();
+            New = new C1.Win.Ribbon.RibbonButton();
+            Edit = new C1.Win.Ribbon.RibbonButton();
+            Delete = new C1.Win.Ribbon.RibbonButton();
             panel2.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)gridDocumentTypes).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)grid).BeginInit();
             toolStrip1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)c1Ribbon1).BeginInit();
             SuspendLayout();
             // 
             // panel2
             // 
-            panel2.Controls.Add(gridDocumentTypes);
+            panel2.Controls.Add(c1Ribbon1);
+            panel2.Controls.Add(grid);
             panel2.Controls.Add(toolStrip1);
             panel2.Dock = DockStyle.Fill;
             panel2.Location = new Point(0, 0);
             panel2.Name = "panel2";
-            panel2.Size = new Size(541, 450);
+            panel2.Size = new Size(995, 450);
             panel2.TabIndex = 3;
             // 
-            // gridDocumentTypes
+            // grid
             // 
-            gridDocumentTypes.AllowEditing = false;
-            gridDocumentTypes.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
-            gridDocumentTypes.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
-            gridDocumentTypes.AllowNodeMove = false;
-            gridDocumentTypes.AutoGenerateColumns = false;
-            gridDocumentTypes.ColumnInfo = resources.GetString("gridDocumentTypes.ColumnInfo");
-            gridDocumentTypes.Dock = DockStyle.Fill;
-            gridDocumentTypes.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 2;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            gridDocumentTypes.Footers.Descriptions.Add(footerDescription1);
-            gridDocumentTypes.Footers.Fixed = true;
-            gridDocumentTypes.IdName = null;
-            gridDocumentTypes.Location = new Point(0, 31);
-            gridDocumentTypes.Name = "gridDocumentTypes";
-            gridDocumentTypes.Rows.Count = 51;
-            gridDocumentTypes.SelectedRows = (List<int>)resources.GetObject("gridDocumentTypes.SelectedRows");
-            gridDocumentTypes.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            gridDocumentTypes.Size = new Size(541, 419);
-            gridDocumentTypes.SortingType = SmartLib.SortingType.Descending;
-            gridDocumentTypes.StyleInfo = resources.GetString("gridDocumentTypes.StyleInfo");
-            gridDocumentTypes.TabIndex = 3;
-            gridDocumentTypes.Tree.Column = 1;
+            grid.AllowDragging = C1.Win.FlexGrid.AllowDraggingEnum.None;
+            grid.AllowEditing = false;
+            grid.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            grid.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            grid.AllowNodeMove = false;
+            grid.AllowResizing = C1.Win.FlexGrid.AllowResizingEnum.Both;
+            grid.AutoGenerateColumns = false;
+            grid.ColumnInfo = resources.GetString("grid.ColumnInfo");
+            grid.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
+            grid.Footers.Fixed = true;
+            grid.IdName = null;
+            grid.Location = new Point(0, 228);
+            grid.Name = "grid";
+            grid.SelectedRows = (List<int>)resources.GetObject("grid.SelectedRows");
+            grid.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
+            grid.Size = new Size(367, 222);
+            grid.SortingType = SmartLib.SortingType.Descending;
+            grid.StyleInfo = resources.GetString("grid.StyleInfo");
+            grid.TabIndex = 3;
             // 
             // toolStrip1
             // 
+            toolStrip1.Dock = DockStyle.None;
             toolStrip1.ImageScalingSize = new Size(24, 24);
             toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1 });
-            toolStrip1.Location = new Point(0, 0);
+            toolStrip1.Location = new Point(9, 79);
             toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(541, 31);
+            toolStrip1.Size = new Size(219, 31);
             toolStrip1.TabIndex = 1;
             toolStrip1.Text = "toolStrip1";
             // 
@@ -145,26 +152,99 @@
             toolStripSeparator1.Name = "toolStripSeparator1";
             toolStripSeparator1.Size = new Size(6, 31);
             // 
+            // c1Ribbon1
+            // 
+            c1Ribbon1.ApplicationMenuHolder = ribbonApplicationMenu1;
+            c1Ribbon1.BottomToolBarHolder = ribbonBottomToolBar1;
+            c1Ribbon1.ConfigToolBarHolder = ribbonConfigToolBar1;
+            c1Ribbon1.Location = new Point(0, 0);
+            c1Ribbon1.Name = "c1Ribbon1";
+            c1Ribbon1.QatHolder = ribbonQat1;
+            c1Ribbon1.Size = new Size(995, 161);
+            c1Ribbon1.Tabs.Add(ribbonTab1);
+            c1Ribbon1.TopToolBarHolder = ribbonTopToolBar1;
+            // 
+            // ribbonApplicationMenu1
+            // 
+            ribbonApplicationMenu1.Name = "ribbonApplicationMenu1";
+            // 
+            // ribbonQat1
+            // 
+            ribbonQat1.Name = "ribbonQat1";
+            // 
+            // ribbonConfigToolBar1
+            // 
+            ribbonConfigToolBar1.Name = "ribbonConfigToolBar1";
+            // 
+            // ribbonTopToolBar1
+            // 
+            ribbonTopToolBar1.Name = "ribbonTopToolBar1";
+            // 
+            // ribbonBottomToolBar1
+            // 
+            ribbonBottomToolBar1.Name = "ribbonBottomToolBar1";
+            // 
+            // ribbonTab1
+            // 
+            ribbonTab1.Groups.Add(ribbonGroup1);
+            ribbonTab1.Name = "ribbonTab1";
+            ribbonTab1.Text = "Редактирование";
+            // 
+            // ribbonGroup1
+            // 
+            ribbonGroup1.Items.Add(ribbonToolBar1);
+            ribbonGroup1.Items.Add(New);
+            ribbonGroup1.Items.Add(Edit);
+            ribbonGroup1.Items.Add(Delete);
+            ribbonGroup1.Name = "ribbonGroup1";
+            ribbonGroup1.Text = "Редактрование";
+            // 
+            // ribbonToolBar1
+            // 
+            ribbonToolBar1.Name = "ribbonToolBar1";
+            // 
+            // New
+            // 
+            New.IconSet.Add(new C1.Framework.C1BitmapIcon("DefaultImage", new Size(16, 16), Color.Transparent, "DefaultImage", -1));
+            New.IconSet.Add(new C1.Framework.C1BitmapIcon("BlankPage", new Size(32, 32), Color.Transparent, "Preset_LargeImages", -1));
+            New.Name = "New";
+            New.Text = "New";
+            // 
+            // Edit
+            // 
+            Edit.IconSet.Add(new C1.Framework.C1BitmapIcon("DefaultImage", new Size(16, 16), Color.Transparent, "DefaultImage", -1));
+            Edit.IconSet.Add(new C1.Framework.C1BitmapIcon("Edit", new Size(32, 32), Color.Transparent, "Preset_LargeImages", -1));
+            Edit.Name = "Edit";
+            Edit.Text = "Edit";
+            // 
+            // Delete
+            // 
+            Delete.IconSet.Add(new C1.Framework.C1BitmapIcon("DefaultImage", new Size(16, 16), Color.Transparent, "DefaultImage", -1));
+            Delete.IconSet.Add(new C1.Framework.C1BitmapIcon("Delete", new Size(32, 32), Color.Transparent, "Preset_LargeImages", -1));
+            Delete.Name = "Delete";
+            Delete.Text = "Delete";
+            // 
             // DocumentStatusesForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(541, 450);
+            ClientSize = new Size(995, 450);
             Controls.Add(panel2);
             Name = "DocumentStatusesForm";
             Text = "Статусы ";
             panel2.ResumeLayout(false);
             panel2.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)gridDocumentTypes).EndInit();
+            ((System.ComponentModel.ISupportInitialize)grid).EndInit();
             toolStrip1.ResumeLayout(false);
             toolStrip1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)c1Ribbon1).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
 
         private Panel panel2;
-        private SmartLib.SmartGrid gridDocumentTypes;
+        private SmartLib.SmartGrid grid;
         private ToolStrip toolStrip1;
         private ToolStripButton toolStripButtonNew;
         private ToolStripButton toolStripButtonDouble;
@@ -172,5 +252,17 @@
         private ToolStripButton toolStripButtonDelete;
         private ToolStripButton toolStripButtonRefresh;
         private ToolStripSeparator toolStripSeparator1;
+        private C1.Win.Ribbon.C1Ribbon c1Ribbon1;
+        private C1.Win.Ribbon.RibbonApplicationMenu ribbonApplicationMenu1;
+        private C1.Win.Ribbon.RibbonBottomToolBar ribbonBottomToolBar1;
+        private C1.Win.Ribbon.RibbonConfigToolBar ribbonConfigToolBar1;
+        private C1.Win.Ribbon.RibbonQat ribbonQat1;
+        private C1.Win.Ribbon.RibbonTab ribbonTab1;
+        private C1.Win.Ribbon.RibbonGroup ribbonGroup1;
+        private C1.Win.Ribbon.RibbonTopToolBar ribbonTopToolBar1;
+        private C1.Win.Ribbon.RibbonToolBar ribbonToolBar1;
+        private C1.Win.Ribbon.RibbonButton New;
+        private C1.Win.Ribbon.RibbonButton Edit;
+        private C1.Win.Ribbon.RibbonButton Delete;
     }
 }
