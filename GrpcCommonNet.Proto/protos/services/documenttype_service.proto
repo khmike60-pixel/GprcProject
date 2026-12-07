@@ -61,7 +61,8 @@ message DeleteIdsDocumentTypeRequest {
 
 message UndeletedIdsDocumentTypeResponse {
 	Common.Result result = 1;
-	repeated int32 undeleted_ids = 2;
+	repeated int32 undeleted_ids = 2;				// Не удалённые id (для совместимости; те же, что в undeleted)
+	repeated Common.UndeletedItem undeleted = 3;	// Не удалённые id с причиной
 }
 
 message MoveDocumentTypeRequest {

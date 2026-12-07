@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using Google.Protobuf.WellKnownTypes;
+using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.DocumentType;
 using GrpcCommonNet.Library.Product;
 using GrpcCommonNet.Proto.Utils;
@@ -38,12 +39,10 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("id", id);   
                 using var rdr = await cmd.ExecuteReaderAsync();
 
-                DocumentType docType = new DocumentType();
+                // Нет записи — null: сервис отвечает NotFound
                 if (await rdr.ReadAsync())
-                {
-                    docType = FillDocType(rdr);
-                }
-                return docType;
+                    return FillDocType(rdr);
+                return null;
             }
             catch (Exception ex)
             {
@@ -60,7 +59,7 @@ namespace GrpcCommonNet.Service.Repository
                 List<DocumentType> docTypes = new List<DocumentType>();
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocumentType_GetBranch",conn);
+                using var cmd = new MySqlCommand("cwatis.DocType_GetBranch",conn);
                 cmd.CommandType = System.Data.CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("Code", head);
 
@@ -79,70 +78,44 @@ namespace GrpcCommonNet.Service.Repository
 
         }
 
+        /// <summary>
+        /// Создание типа через cwatis.DocType_Create: одна транзакция, пути ids/Parents заполняет процедура.
+        /// Код и признак подтипа для подтипа вида проставляет триггер trg_documenttypes_bi.
+        /// Предопределённые типы создаёт только установщик, поэтому флаги всегда 0.
+        /// </summary>
         public async Task<DocumentType> CreateDocumentTypeAsync(DocumentType documentType)
         {
             try
             {
-                DocumentType docType = new DocumentType();
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = $@"
-                    INSERT into cwatis.documenttypes (
-                        DocumentType_Name,
-                        ParentId,
-                        DocumentType_Code, 
-                        DocumentType_Form, 
-                        KindId,  
-                        ContractCurrencyType_Id,
-                        rfr_countryCurr_Id,
-                        ViewMaster, ViewDetail,
-                        DocumentType_IsDefault, 
-                        Approved_UserId,
-                        Approved_By, 
-                        Approved_Date)
-                    Values (
-                        @DocumentType_Name,
-                        @ParentId,
-                        @DocumentType_Code, 
-                        @DocumentType_Form, 
-                        @KindId,  
-                        @ContractCurrencyType_Id,
-                        @rfr_countryCurr_Id,
-                        @ViewMaster, @ViewDetail,
-                        @DocumentType_IsDefault, 
-                        @Approved_UserId,
-                        @Approved_By, 
-                        @Approved_Date
-                    );
-                    select t.*, p.DocumentType_Name as ParentName
-                    from cwatis.DocumentTypes t 
-                        left join cwatis.DocumentTypes p on p.DocumentType_Id = t.ParentId
-                    where t.DocumentType_Id = LAST_INSERT_ID();
-                ";
+                using var cmd = new MySqlCommand("cwatis.DocType_Create", conn);
+                cmd.CommandType = System.Data.CommandType.StoredProcedure;
 
-                cmd.Parameters.AddWithValue("DocumentType_Name", documentType.Name);
-                cmd.Parameters.AddWithValue("ParentId", documentType.Parent.Id == 0? null: documentType.Parent.Id);
-                cmd.Parameters.AddWithValue("DocumentType_Code", documentType.Code);
-                cmd.Parameters.AddWithValue("DocumentType_Form", documentType.Form);
-                cmd.Parameters.AddWithValue("KindId", documentType.KindId == 0? null: documentType.KindId);
-                cmd.Parameters.AddWithValue("ContractCurrencyType_Id", documentType.CurrencyType);
-                //cmd.Parameters.AddWithValue("DocumentType_Data", documentType.Data);
-                cmd.Parameters.AddWithValue("rfr_countryCurr_Id", documentType.CountryCurrencyId == 0? null : documentType.CountryCurrencyId);
-                cmd.Parameters.AddWithValue("ViewMaster", documentType.ViewMaster);
-                cmd.Parameters.AddWithValue("ViewDetail", documentType.ViewDetail);
-                cmd.Parameters.AddWithValue("DocumentType_IsDefault", documentType.IsDefault);
-                cmd.Parameters.AddWithValue("Approved_UserId", documentType.Approved == null? null : documentType.Approved.Id == 0? null : documentType.Approved.Id);
-                cmd.Parameters.AddWithValue("Approved_By", documentType.Approved == null ? null : documentType.Approved.Symbol);
-                cmd.Parameters.AddWithValue("Approved_Date", documentType.Approved == null ? null : documentType.Approved.Date);
+                cmd.Parameters.AddWithValue("p_parent_id", DbNullIfZero(documentType.Parent?.Id ?? 0));
+                cmd.Parameters.AddWithValue("p_name", documentType.Name);
+                cmd.Parameters.AddWithValue("p_code", DbNullIfEmpty(documentType.Code));
+                cmd.Parameters.AddWithValue("p_is_predefined", 0);
+                cmd.Parameters.AddWithValue("p_allow_subtypes", 0);
+                cmd.Parameters.AddWithValue("p_form", DbNullIfEmpty(documentType.Form));
+                cmd.Parameters.AddWithValue("p_kind_id", DbNullIfZero(documentType.KindId));
+                cmd.Parameters.AddWithValue("p_contract_currency_type", DbNullIfZero(documentType.CurrencyType));
+                cmd.Parameters.AddWithValue("p_country_currency_id", DbNullIfZero(documentType.CountryCurrencyId));
+                cmd.Parameters.AddWithValue("p_data", StructToDb(documentType.Data));
+                cmd.Parameters.AddWithValue("p_view_master", DbNullIfEmpty(documentType.ViewMaster));
+                cmd.Parameters.AddWithValue("p_view_detail", DbNullIfEmpty(documentType.ViewDetail));
+                cmd.Parameters.AddWithValue("p_is_default", documentType.IsDefault);
+                cmd.Parameters.AddWithValue("p_is_contract", documentType.IsContract);
+                cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
+                cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
+                cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
+                var pId = cmd.Parameters.Add("p_id", MySqlDbType.Int32);
+                pId.Direction = System.Data.ParameterDirection.Output;
 
+                // Процедура возвращает созданный тип в том же виде, что GetByIdAsync (t.*, ParentName)
                 using var rdr = await cmd.ExecuteReaderAsync();
-
                 if (await rdr.ReadAsync())
-                {
-                    docType = FillDocType(rdr);
-                    return docType;
-                }
+                    return FillDocType(rdr);
             }
             catch (Exception ex)
             {
@@ -152,59 +125,40 @@ namespace GrpcCommonNet.Service.Repository
             return null;
         }
 
+        /// <summary>
+        /// Изменение типа через cwatis.DocType_Update: одна транзакция; при смене названия
+        /// процедура пересчитывает Parents у всего поддерева.
+        /// Не меняет родителя (для этого MoveDocumentTypeAsync), код (задаёт установщик)
+        /// и флаги IsPredefined / AllowSubtypes — эти поля из запроса игнорируются.
+        /// </summary>
         public async Task<DocumentType> UpdateDocumentTypeAsync(DocumentType documentType)
         {
             try
             {
-                DocumentType docType = new DocumentType();
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = $@"
-                    UPDATE cwatis.documenttypes t
-                    SET 
-                        t.DocumentType_Name = @DocumentType_Name,
-                        t.ParentId = @ParentId,
-                        t.DocumentType_Code = @DocumentType_Code, 
-                        t.DocumentType_Form = @DocumentType_Form, 
-                        t.KindId = @KindId,  
-                        t.ContractCurrencyType_Id = @ContractCurrencyType_Id,
-                        t.rfr_countryCurr_Id = @rfr_countryCurr_Id,
-                        t.ViewMaster = @ViewMaster, ViewDetail = @ViewDetail,
-                        t.DocumentType_IsDefault = @DocumentType_IsDefault, 
-                        t.Approved_UserId = @Approved_UserId,
-                        t.Approved_By = @Approved_By, 
-                        t.Approved_Date = @Approved_Date
-                    where t.DocumentType_Id = @DocumentType_Id;
-                    select t.*, p.DocumentType_Name as ParentName
-                    from cwatis.DocumentTypes t 
-                        left join cwatis.DocumentTypes p on p.DocumentType_Id = t.ParentId
-                    where t.DocumentType_Id = @DocumentType_Id;
-                ";
+                using var cmd = new MySqlCommand("cwatis.DocType_Update", conn);
+                cmd.CommandType = System.Data.CommandType.StoredProcedure;
 
-                cmd.Parameters.AddWithValue("DocumentType_Id", documentType.Id);
-                cmd.Parameters.AddWithValue("DocumentType_Name", documentType.Name);
-                cmd.Parameters.AddWithValue("ParentId", documentType.Parent.Id == 0? null: documentType.Parent.Id);
-                cmd.Parameters.AddWithValue("DocumentType_Code", documentType.Code);
-                cmd.Parameters.AddWithValue("DocumentType_Form", documentType.Form);
-                cmd.Parameters.AddWithValue("KindId", documentType.KindId == 0? null : documentType.KindId);
-                cmd.Parameters.AddWithValue("ContractCurrencyType_Id", documentType.CurrencyType == 0 ? null : documentType.CurrencyType);
-                cmd.Parameters.AddWithValue("DocumentType_Data", documentType.Data);
-                cmd.Parameters.AddWithValue("rfr_countryCurr_Id", documentType.CountryCurrencyId == 0 ? null : documentType.CountryCurrencyId);
-                cmd.Parameters.AddWithValue("ViewMaster", documentType.ViewMaster);
-                cmd.Parameters.AddWithValue("ViewDetail", documentType.ViewDetail);
-                cmd.Parameters.AddWithValue("DocumentType_IsDefault", documentType.IsDefault);
-                cmd.Parameters.AddWithValue("Approved_UserId", documentType.Approved == null? null : documentType.Approved.Id);
-                cmd.Parameters.AddWithValue("Approved_By", documentType.Approved == null ? null : documentType.Approved.Symbol);
-                cmd.Parameters.AddWithValue("Approved_Date", documentType.Approved == null ? null : documentType.Approved.Date);
+                cmd.Parameters.AddWithValue("p_id", documentType.Id);
+                cmd.Parameters.AddWithValue("p_name", documentType.Name);
+                cmd.Parameters.AddWithValue("p_form", DbNullIfEmpty(documentType.Form));
+                cmd.Parameters.AddWithValue("p_kind_id", DbNullIfZero(documentType.KindId));
+                cmd.Parameters.AddWithValue("p_contract_currency_type", DbNullIfZero(documentType.CurrencyType));
+                cmd.Parameters.AddWithValue("p_country_currency_id", DbNullIfZero(documentType.CountryCurrencyId));
+                cmd.Parameters.AddWithValue("p_data", StructToDb(documentType.Data));
+                cmd.Parameters.AddWithValue("p_view_master", DbNullIfEmpty(documentType.ViewMaster));
+                cmd.Parameters.AddWithValue("p_view_detail", DbNullIfEmpty(documentType.ViewDetail));
+                cmd.Parameters.AddWithValue("p_is_default", documentType.IsDefault);
+                cmd.Parameters.AddWithValue("p_is_contract", documentType.IsContract);
+                cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
+                cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
+                cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
 
+                // Процедура возвращает тип в том же виде, что GetByIdAsync (t.*, ParentName)
                 using var rdr = await cmd.ExecuteReaderAsync();
-
                 if (await rdr.ReadAsync())
-                {
-                    docType = FillDocType(rdr);
-                    return docType;
-                }
+                    return FillDocType(rdr);
             }
             catch (Exception ex)
             {
@@ -214,6 +168,11 @@ namespace GrpcCommonNet.Service.Repository
             return null;
         }
 
+        /// <summary>
+        /// Перенос типа со всем поддеревом через cwatis.DocType_Move: процедура проверяет цикл
+        /// и пересчитывает ids/Parents поддерева; правила видов проверяет триггер trg_documenttypes_bu.
+        /// newParentId = 0 — перенос в корень.
+        /// </summary>
         public async Task<DocumentType> MoveDocumentTypeAsync(int id, int newParentId)
         {
             try
@@ -222,24 +181,18 @@ namespace GrpcCommonNet.Service.Repository
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = $@"
-                    UPDATE cwatis.documenttypes t
-                    SET 
-                        t.ParentId = @NewParentId
-                    where t.DocumentType_Id = @DocumentType_Id;
+                    CALL cwatis.DocType_Move(@DocumentType_Id, @NewParentId);
                     select t.*, p.DocumentType_Name as ParentName
-                    from cwatis.DocumentTypes t 
-                        left join cwatis.DocumentTypes p on p.DocumentType_Id = t.ParentId
+                    from cwatis.documenttypes t 
+                        left join cwatis.documenttypes p on p.DocumentType_Id = t.ParentId
                     where t.DocumentType_Id = @DocumentType_Id;
                 ";
                 cmd.Parameters.AddWithValue("DocumentType_Id", id);
-                cmd.Parameters.AddWithValue("NewParentId", newParentId);
-                var rdr = await cmd.ExecuteReaderAsync();
+                cmd.Parameters.AddWithValue("NewParentId", DbNullIfZero(newParentId));
+                using var rdr = await cmd.ExecuteReaderAsync();
                 if (await rdr.ReadAsync())
-                {
-                    DocumentType docType = FillDocType(rdr);
-                    return docType;
-                }
-                else return null;
+                    return FillDocType(rdr);
+                return null;
             }
             catch (Exception ex)
             {
@@ -248,65 +201,71 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        /// <summary>
+        /// Удаление типа через cwatis.DocType_Delete.
+        /// false — записи нет. Запреты (есть потомки, предопределённый тип, ссылки из документов)
+        /// приходят исключением с текстом из БД.
+        /// </summary>
         public async Task<bool> DeleteByIdAsync(int id)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = @"DELETE FROM cwatis.documenttypes t WHERE t.DocumentType_Id = @Id";
-                cmd.Parameters.AddWithValue("@Id", id);
-                var rowsAffected = await cmd.ExecuteNonQueryAsync();
-                return rowsAffected > 0;
+                return await DeleteOneAsync(conn, id);
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в DeleteByIdAsync: " + ex.Message);
+                _logger.LogError(ex, "Error in DeleteByIdAsync: " + ex.Message);
+                throw;
             }
-
         }
 
-        public async Task<List<int>> DeleteIdsAsync(IEnumerable<int> ids)
+        /// <summary>
+        /// Групповое удаление: каждый id — отдельный вызов cwatis.DocType_Delete.
+        /// Если в списке есть и родитель, и потомок, порядок не важен: не удалившиеся записи
+        /// повторяются, пока есть прогресс. Возвращает не удалённые id с причиной.
+        /// </summary>
+        public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
         {
             try
             {
-                var deleted = new List<int>();
+                var pending = ids.Distinct().ToList();
+                var reasons = new Dictionary<int, string>();
+                if (pending.Count == 0) return new List<UndeletedItem>();
+
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                // Build parameters
-                var idx = 0;
-                var parts = new List<string>();
-                foreach (var id in ids)
+
+                bool progress = true;
+                while (progress && pending.Count > 0)
                 {
-                    var pname = "@id" + idx++;
-                    parts.Add(pname);
-                    cmd.Parameters.AddWithValue(pname, id);
-                }
-                if (parts.Count == 0) return deleted;
-                cmd.CommandText =
-                   $"DELETE IGNORE FROM cwatis.documenttypes t WHERE t.DocumentType_Id IN ({string.Join(',', parts)}); " +
-                   $"SELECT GROUP_CONCAT(t.DocumentType_Id) FROM cwatis.documenttypes t WHERE t.DocumentType_Id IN ({string.Join(',', parts)}); ";
-
-                var rdr = await cmd.ExecuteReaderAsync();
-
-                var listAffected = rdr.Read() ? rdr.GetValue(0) : String.Empty;
-
-                string[] numberStrings = { };
-                List<int> Affected = new List<int>();
-
-                if (listAffected != null && !listAffected.ToString().Equals(String.Empty))
-                {
-                    numberStrings = ((string)listAffected).Split(',');
-                    Affected = numberStrings.Select(s => int.Parse(s.Trim())).ToList();
+                    progress = false;
+                    foreach (var id in pending.ToList())
+                    {
+                        try
+                        {
+                            // Удалён или уже отсутствует — в список не удалённых не попадает (как раньше)
+                            bool deleted = await DeleteOneAsync(conn, id);
+                            pending.Remove(id);
+                            reasons.Remove(id);
+                            if (deleted) progress = true;
+                        }
+                        catch (MySqlException ex)
+                        {
+                            reasons[id] = ex.Message;
+                        }
+                    }
                 }
 
-                return Affected;
+                return pending
+                    .Select(id => new UndeletedItem { Id = id, Reason = reasons.TryGetValue(id, out var r) ? r : "" })
+                    .ToList();
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в DeleteIdsAsync: " + ex.Message);
+                _logger.LogError(ex, "Error in DeleteIdsAsync: " + ex.Message);
+                throw;
             }
         }
 
@@ -335,10 +294,58 @@ namespace GrpcCommonNet.Service.Repository
             docType.Data = _data;
             docType.IsDefault = rdr["DocumentType_IsDefault"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_IsDefault"]);
             docType.IsContract = rdr["IsContract"] == DBNull.Value ? false : Convert.ToBoolean(rdr["IsContract"]);
+            docType.KindId = rdr["KindId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["KindId"]);
+            docType.IsPredefined = rdr["DocumentType_IsPredefined"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_IsPredefined"]);
+            docType.AllowSubtypes = rdr["DocumentType_AllowSubtypes"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_AllowSubtypes"]);
+
+            // Утверждение: заполняется, если есть хоть одно из полей, иначе Update затрёт его
+            if (rdr["Approved_UserId"] != DBNull.Value || rdr["Approved_By"] != DBNull.Value || rdr["Approved_Date"] != DBNull.Value)
+            {
+                docType.Approved = new Checked
+                {
+                    Id = rdr["Approved_UserId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Approved_UserId"]),
+                    Symbol = rdr["Approved_By"] == DBNull.Value ? "" : rdr["Approved_By"].ToString() ?? "",
+                    Date = rdr["Approved_Date"] == DBNull.Value
+                        ? null
+                        : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr["Approved_Date"]), DateTimeKind.Local).ToUniversalTime())
+                };
+            }
 
             return docType;
 
         }
+
+        // Удаление одного типа на открытом соединении. false — записи нет.
+        private static async Task<bool> DeleteOneAsync(MySqlConnection conn, int id)
+        {
+            using (var check = conn.CreateCommand())
+            {
+                check.CommandText = "SELECT COUNT(*) FROM cwatis.documenttypes WHERE DocumentType_Id = @Id";
+                check.Parameters.AddWithValue("@Id", id);
+                if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
+                    return false;
+            }
+
+            using var cmd = new MySqlCommand("cwatis.DocType_Delete", conn);
+            cmd.CommandType = System.Data.CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("p_id", id);
+            await cmd.ExecuteNonQueryAsync();
+            return true;
+        }
+
+        // 0 — нет ссылки: в БД пишется NULL
+        private static object DbNullIfZero(int value) => value == 0 ? DBNull.Value : value;
+
+        // Пустая строка — NULL
+        private static object DbNullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value;
+
+        // Struct → JSON-строка; пустая структура — NULL
+        private static object StructToDb(Struct? value) =>
+            value == null || value.Fields.Count == 0 ? DBNull.Value : value.ToString();
+
+        // Timestamp (UTC) → местное время, как в ContractRepository
+        private static object TimestampToDb(Timestamp? value) =>
+            value == null ? DBNull.Value : value.ToDateTime().ToLocalTime();
 
         #endregion
     }

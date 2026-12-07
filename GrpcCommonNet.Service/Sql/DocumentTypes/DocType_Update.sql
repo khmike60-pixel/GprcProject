@@ -1,0 +1,68 @@
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Update`(
+  IN p_id                      INT,
+  IN p_name                    VARCHAR(500),
+  IN p_form                    VARCHAR(255),
+  IN p_kind_id                 INT,
+  IN p_contract_currency_type  TINYINT,
+  IN p_country_currency_id     INT,
+  IN p_data                    JSON,
+  IN p_view_master             VARCHAR(256),
+  IN p_view_detail             VARCHAR(256),
+  IN p_is_default              TINYINT,
+  IN p_is_contract             TINYINT,
+  IN p_approved_user_id        INT,
+  IN p_approved_by             VARCHAR(5),
+  IN p_approved_date           DATETIME)
+BEGIN
+-- =====================================================================
+-- Изменение атрибутов типа документа одной транзакцией.
+-- НЕ меняет: ParentId (перенос — DocType_Move), DocumentType_Code
+-- (задаёт установщик), флаги IsPredefined / AllowSubtypes.
+-- При смене названия пересчитывает Parents у всего поддерева.
+-- Ссылочные параметры со значением 0 и пустые строки записываются как NULL.
+-- Результат: одна строка — тип (t.*, ParentName).
+-- Зависит от: DocType__RebuildSubtree
+-- Используется: DocumentTypeRepository.UpdateDocumentTypeAsync
+-- =====================================================================
+  DECLARE v_old_name VARCHAR(500);
+  DECLARE v_found    INT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
+
+  IF COALESCE(TRIM(p_name), '') = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите наименование типа документа';
+  END IF;
+
+  START TRANSACTION;
+  SELECT COUNT(*), MAX(DocumentType_Name) INTO v_found, v_old_name
+    FROM cwatis.documenttypes WHERE DocumentType_Id = p_id FOR UPDATE;
+  IF v_found = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа не найден';
+  END IF;
+
+  UPDATE cwatis.documenttypes
+     SET DocumentType_Name       = TRIM(p_name),
+         DocumentType_Form       = NULLIF(TRIM(p_form), ''),
+         KindId                  = NULLIF(p_kind_id, 0),
+         ContractCurrencyType_Id = NULLIF(p_contract_currency_type, 0),
+         rfr_countryCurr_Id      = NULLIF(p_country_currency_id, 0),
+         DocumentType_Data       = p_data,
+         ViewMaster              = NULLIF(TRIM(p_view_master), ''),
+         ViewDetail              = NULLIF(TRIM(p_view_detail), ''),
+         DocumentType_IsDefault  = COALESCE(p_is_default, 0),
+         IsContract              = COALESCE(p_is_contract, 0),
+         Approved_UserId         = NULLIF(p_approved_user_id, 0),
+         Approved_By             = NULLIF(TRIM(p_approved_by), ''),
+         Approved_Date           = p_approved_date
+   WHERE DocumentType_Id = p_id;
+
+  -- новое название — пересчитать Parents у узла и всех потомков
+  IF NOT (TRIM(p_name) <=> v_old_name) THEN
+    CALL cwatis.DocType__RebuildSubtree(p_id);
+  END IF;
+  COMMIT;
+
+  SELECT t.*, p.DocumentType_Name AS ParentName
+    FROM cwatis.documenttypes t
+    LEFT JOIN cwatis.documenttypes p ON p.DocumentType_Id = t.ParentId
+   WHERE t.DocumentType_Id = p_id;
+END

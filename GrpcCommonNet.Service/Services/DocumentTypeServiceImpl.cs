@@ -43,7 +43,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
                 response.Result = new Result { Status = Status.Ok };
                 return response;
             }
-            else return new DocumentTypeResponse { Result = new Result { Status = Status.NotFound } };
+            else return new DocumentTypeResponse { Result = new Result { Status = Status.NotFound, Message = "Тип документа не найден" } };
         }
         catch (Exception ex)
         {
@@ -63,6 +63,9 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
             List<DocumentType> documentTypes = await _repo.GetBranchAsync(request.Head);
             if (documentTypes == null) 
                 return new ListDocumentTypeResponse { Result = new Result { Status = Status.NotFound } };
+            // Неизвестный код: процедура возвращает пустой список
+            if (documentTypes.Count == 0 && !string.IsNullOrWhiteSpace(request.Head))
+                return new ListDocumentTypeResponse { Result = new Result { Status = Status.NotFound, Message = "Тип документа с таким кодом не найден" } };
             response.DocumentTypes.AddRange(documentTypes);
             response.Result = new Result { Status = Status.Ok };
             return response;
@@ -169,14 +172,16 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
             var ok = await _repo.DeleteByIdAsync(request.Id);
             resp = new DeleteDocumentTypeResponse
             {
-                Result = ok ? new Result { Status = Status.Ok } : new Result { Status = Status.NotFound }
+                Result = ok
+                    ? new Result { Status = Status.Ok }
+                    : new Result { Status = Status.NotFound, Message = "Тип документа не найден" }
             };
             return resp;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new DeleteDocumentTypeResponse { Result = new Result { Status = Status.BadRequest } };
+            return new DeleteDocumentTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -187,15 +192,16 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
         try
         {
             UndeletedIdsDocumentTypeResponse resp = new UndeletedIdsDocumentTypeResponse();
-            var ids = await _repo.DeleteIdsAsync(request.Ids);
-            resp.UndeletedIds.AddRange(ids);
+            var undeleted = await _repo.DeleteIdsAsync(request.Ids);
+            resp.Undeleted.AddRange(undeleted);
+            resp.UndeletedIds.AddRange(undeleted.Select(u => u.Id));   // для совместимости со старыми клиентами
             resp.Result = new Result { Status = Status.Ok };
             return resp;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new UndeletedIdsDocumentTypeResponse { Result = new Result { Status = Status.BadRequest } };
+            return new UndeletedIdsDocumentTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 }
