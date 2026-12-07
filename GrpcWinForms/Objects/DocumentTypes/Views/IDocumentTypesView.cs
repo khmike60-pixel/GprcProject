@@ -1,43 +1,53 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Windows.Forms;
+﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Objects.DocumentTypes.Models;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views
 {
-    public interface IDocumentTypesView
+    public interface IDocumentTypesView : IDocumentTypeDialogs
     {
-        // Фильтры / состояние UI
+        /// <summary>Код типа, ветку которого показывать. Пустой — весь справочник.</summary>
         string HeadCode { get; }
+
+        /// <summary>Форма открыта для выбора типа (двойной клик выбирает и закрывает форму).</summary>
         bool DialogMode { get; }
 
-        // Положение / выделение в гриде
-        int Row { get; }
-        int RowSel { get; }
-        IList<int> SelectedRows { get; }
+        /// <summary>Выбранный тип в режиме выбора.</summary>
+        DocumentType? SelectedItem { get; set; }
 
-        // Управление обновлением UI
-        void BeginUpdate();
-        void EndUpdate();
+        /// <summary>Тип в текущей строке грида (null — строки нет).</summary>
+        TreeDocumentType? CurrentItem { get; }
 
-        // Построить дерево (данные уже подготовлены Presenter-ом)
-        void BuildTree(IEnumerable<object> treeData);
+        /// <summary>Типы, строки которых отмечены в гриде.</summary>
+        IList<TreeDocumentType> CheckedItems { get; }
 
-        // Методы для работы с уровнями/разворачиванием
-        int GetDepth();
-        void ExpandByLevel(int level);
-        void ConfigureLevels(int maxLevel); // View сам создаёт меню пунктов уровней
+        void ShowLoading(bool loading);
 
-        // Операции со строкой/узлом (Presenter просит View обновить UI)
-        object GetSelectedTreeItem(); // возвращает TreeDocumentType (или null), но тип kept as object to avoid assembly coupling
-        DialogResult ShowDocumentTypeDialog(Form form);
-        void ReplaceCurrentNode(object documentType); // documentType - GrpcCommonNet.Library.DocumentType.DocumentType
-        void InsertChildNode(object documentType);
-        void RemoveCurrentNode();
-        void RemoveNodesByIds(IEnumerable<int> ids);
+        /// <summary>Перестраивает дерево полностью.</summary>
+        void ShowTree(IList<TreeDocumentType> items);
 
-        // Утилиты
-        void ShowMessage(string text, string caption = "", MessageBoxButtons buttons = MessageBoxButtons.OK);
-        void CloseWithResult(object selectedDocumentType); // когда DialogMode и выбор сделан
+        /// <summary>Добавляет узел первым потомком текущего. false — текущего узла нет.</summary>
+        bool InsertChildOfCurrent(TreeDocumentType item);
+
+        /// <summary>Заменяет данные текущего узла.</summary>
+        void ReplaceCurrent(TreeDocumentType item);
+
+        /// <summary>Убирает узлы из дерева без перезагрузки.</summary>
+        void RemoveItems(IEnumerable<int> ids);
+
+        void ShowStatuses(TreeDocumentType documentType);
+
+        void CloseWithResult(System.Windows.Forms.DialogResult result);
+
+        event EventHandler? ViewLoaded;
+        event EventHandler? RefreshRequested;
+        event EventHandler? ItemDoubleClicked;
+
+        event EventHandler? CreateRequested;
+        event EventHandler? EditRequested;
+        event EventHandler? DeleteRequested;
+        event EventHandler? StatusesRequested;
+
+        /// <summary>Пользователь перенёс узел в гриде.</summary>
+        event EventHandler<DocumentTypeMovedEventArgs>? NodeMoved;
     }
 }

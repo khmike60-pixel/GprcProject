@@ -1,292 +1,209 @@
-﻿using GrpcWinForms.Objects.DocumentTypes.Views;
-using GrpcWinForms.Models;
-using GrpcWinForms.GrpcUtils;
+﻿using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.DocumentType;
-using Google.Protobuf.WellKnownTypes;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 using GrpcWinForms.Objects.DocumentTypes.Models;
+using GrpcWinForms.Objects.DocumentTypes.Repositories;
+using GrpcWinForms.Objects.DocumentTypes.Views;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Presenters
 {
     public class DocumentTypesPresenter
     {
-        private readonly IDocumentTypesView _view;
+        private readonly IDocumentTypesView view;
+        private readonly IDocumentTypesRepository repository;
 
         public DocumentTypesPresenter(IDocumentTypesView view)
+            : this(view, new DocumentTypesRepository())
         {
-            _view = view ?? throw new ArgumentNullException(nameof(view));
+        }
+
+        public DocumentTypesPresenter(IDocumentTypesView view, IDocumentTypesRepository repository)
+        {
+            this.view = view ?? throw new ArgumentNullException(nameof(view));
+            this.repository = repository ?? throw new ArgumentNullException(nameof(repository));
+
+            this.view.ViewLoaded += (s, e) => SafeAsync.Run(this.view, RefreshAsync);
+            this.view.RefreshRequested += (s, e) => SafeAsync.Run(this.view, RefreshAsync);
+            this.view.ItemDoubleClicked += OnItemDoubleClicked;
+
+            this.view.CreateRequested += (s, e) => SafeAsync.Run(this.view, CreateAsync);
+            this.view.EditRequested += (s, e) => SafeAsync.Run(this.view, EditAsync);
+            this.view.DeleteRequested += (s, e) => SafeAsync.Run(this.view, DeleteAsync);
+            this.view.NodeMoved += (s, e) => SafeAsync.Run(this.view, () => MoveAsync(e.Id, e.NewParentId));
+            this.view.StatusesRequested += OnStatusesRequested;
         }
 
         public async Task RefreshAsync()
         {
-            _view.BeginUpdate();
+            view.ShowLoading(true);
             try
             {
-                var request = new DocumentTypeFilterRequest()
-                {
-                    Head = string.IsNullOrEmpty(_view.HeadCode) ? string.Empty : _view.HeadCode,
-                    FieldMask = new FieldMask()
-                };
-                request.FieldMask.Paths.AddRange(new[] {
-                    "id", "parent", "ids", "parents", "name", "code", "form", "currency_type", "data",
-                    "country_currency_id", "view_master", "view_detail", "is_default", "approved", "kind_id", "is_contract"
-                });
-
-                ListDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.GetBranchDocumentTypesAsync(request).ResponseAsync);
-
-                var treeItems = new List<object>();
-                foreach (var item in response.DocumentTypes)
-                {
-                    // Используем тот же DTO TreeDocumentType что и View ожидает (сериализуем в object чтобы избежать жесткой зависимости)
-                    var tree = new TreeDocumentType()
-                    {
-                        Id = Convert.ToInt32(item.Id),
-                        Name = item.Name,
-                        Code = item.Code,
-                        Form = item.Form,
-                        ParentId = item.Code == _view.HeadCode ? 0 : item.Parent.Id,
-                        Parent = item.Parent,
-                        ParentIds = item.Ids,
-                        ParentNames = item.Parents,
-                        KindId = Convert.ToInt32(item.KindId),
-                        IsDefault = item.IsDefault,
-                        IsContract = item.IsContract,
-                        Data = item.Data,
-                        ViewMaster = item.ViewMaster,
-                        ViewDetail = item.ViewDetail
-                    };
-                    treeItems.Add(tree);
-                }
-
-                _view.BuildTree(treeItems);
-
-                // сконфигурируем уровни разворачивания
-                int maxLevel = _view.GetDepth();
-                _view.ConfigureLevels(maxLevel);
+                List<DocumentType> types = await repository.GetBranchAsync(view.HeadCode, DocumentTypeFieldMasks.Full);
+                view.ShowTree(types.Select(TreeDocumentType.From).ToList());
             }
             catch (Exception ex)
             {
-                _view.ShowMessage("Ошибка при получении данных: " + ex.Message, "Ошибка");
+                view.ShowMessage("Ошибка при получении данных: " + ex.Message, "Ошибка");
             }
             finally
             {
-                _view.EndUpdate();
+                view.ShowLoading(false);
             }
         }
 
-        public async Task NewAsync()
+        /// <summary>Новый тип создаётся потомком текущего (или в корне, если текущего нет).</summary>
+        private async Task CreateAsync()
         {
-            // Получаем текущий выбранный узел, чтобы определить родителя
-            var selected = _view.GetSelectedTreeItem() as TreeDocumentType;
-            var form = new GrpcWinForms.Objects.DocumentTypes.Forms.DocumentTypeForm()
+            TreeDocumentType? parent = view.CurrentItem;
+            var draft = new DocumentType
             {
-                EditMode = true,
-                DocumentType = new DocumentType()
-                {
-                    Name = "Новый тип документа",
-                    Parent = selected == null ? null : new GrpcCommonNet.Library.Common.Tree { Id = selected.Id, Name = selected.Name }
-                }
+                Name = "Новый тип документа",
+                Parent = parent == null ? new Tree() : new Tree { Id = parent.Id, Name = parent.Name }
             };
 
-
-            if (_view.ShowDocumentTypeDialog(form) != DialogResult.OK) return;
-
-            try
+            // Если сервер вернул ошибку, форма открывается снова с введёнными данными
+            while (true)
             {
-                var request = new CreateDocumentTypeRequest() { DocumentType = form.DocumentType };
-                var response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.CreateDocumentTypeAsync(request).ResponseAsync);
+                DocumentType? edited = view.EditDocumentType(draft, isNew: true);
+                if (edited == null) return;
 
-                if (response.Result.Status != Status.Ok || response.DocumentType == null)
+                try
                 {
-                    _view.ShowMessage("Добавить данные не удалось.", "Ошибка");
+                    DocumentType created = await repository.CreateAsync(edited);
+                    if (!view.InsertChildOfCurrent(TreeDocumentType.From(created)))
+                        await RefreshAsync();
                     return;
                 }
-
-                _view.InsertChildNode(response.DocumentType);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowMessage("Ошибка при создании: " + ex.Message, "Ошибка");
+                catch (Exception ex)
+                {
+                    view.ShowMessage(ex.Message, "Ошибка");
+                    draft = edited;
+                }
             }
         }
 
-        public async Task EditAsync()
+        private async Task EditAsync()
         {
-            var selectedTree = _view.GetSelectedTreeItem() as TreeDocumentType;
-            if (selectedTree == null) return;
-
-            try
+            TreeDocumentType? current = view.CurrentItem;
+            if (current == null)
             {
-                var requestById = new DocumentTypeRequest() { Id = selectedTree.Id };
-                var responseById = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.GetDocumentTypeAsync(requestById).ResponseAsync);
-
-                using var form = new GrpcWinForms.Objects.DocumentTypes.Forms.DocumentTypeForm()
-                {
-                    EditMode = true,
-                    DocumentType = responseById.DocumentType
-                };
-
-                if (_view.ShowDocumentTypeDialog(form) != DialogResult.OK) return;
-
-                var updateRequest = new UpdateDocumentTypeRequest() { DocumentType = form.DocumentType };
-                var updateResponse = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.UpdateDocumentTypeAsync(updateRequest).ResponseAsync);
-
-                if (updateResponse.Result.Status != Status.Ok || updateResponse.DocumentType == null)
-                {
-                    _view.ShowMessage("Изменить данные не удалось.", "Ошибка");
-                    return;
-                }
-
-                _view.ReplaceCurrentNode(updateResponse.DocumentType);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowMessage("Ошибка при обновлении: " + ex.Message, "Ошибка");
-            }
-        }
-
-        public async Task DeleteAsync()
-        {
-            try
-            {
-                if (_view.SelectedRows == null || _view.SelectedRows.Count == 0)
-                {
-                    var dr = MessageBox.Show("Удалить текущую строку данных?", "Удаление", MessageBoxButtons.OKCancel);
-                    if (dr != DialogResult.OK) return;
-
-                    // ожидаем, что View знает как взять Id текущей строки при RemoveCurrentNode
-                    // Presenter сначала вызывает удаление по GRPC, затем просит View удалить узел
-                    var current = _view.GetSelectedTreeItem() as TreeDocumentType;
-                    if (current == null) return;
-
-                    var request = new DeleteDocumentTypeRequest { Id = current.Id };
-                    var response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.DocumentType.DeleteDocumentTypeAsync(request).ResponseAsync);
-
-                    if (response.Result.Status == Status.Ok)
-                    {
-                        _view.RemoveCurrentNode();
-                    }
-                    else
-                    {
-                        _view.ShowMessage("Ошибка при удалении: \nВероятно есть зависимые данные.\n" + response.Result.Message, "Ошибка");
-                    }
-                }
-                else
-                {
-                    var dr = MessageBox.Show($"Вы отметили {_view.SelectedRows.Count} строк.\nУдалить отмеченные строки?", "Удаление", MessageBoxButtons.OKCancel);
-                    if (dr != DialogResult.OK) return;
-
-                    var ids = new List<int>();
-                    foreach (var idx in _view.SelectedRows)
-                    {
-                        var treeItem = GetTreeItemByRowIndex(idx) as TreeDocumentType;
-                        if (treeItem != null) ids.Add(treeItem.Id);
-                    }
-
-                    var request = new DeleteIdsDocumentTypeRequest();
-                    request.Ids.AddRange(ids);
-
-                    var response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.DocumentType.DeleteIdsDocumentTypeAsync(request).ResponseAsync);
-
-                    if (response.Result.Status != Status.Ok)
-                    {
-                        _view.ShowMessage("Ошибка при удалении: " + response.Result.Message, "Ошибка");
-                        // Выход; можно обновить полностью список указывая на необходимость Refresh
-                        return;
-                    }
-
-                    // Удаляем узлы, которые успешно удалены
-                    var undeleted = response.UndeletedIds;
-                    var removed = ids.Except(undeleted).ToList();
-                    _view.RemoveNodesByIds(removed);
-
-                    if (undeleted.Count > 0)
-                    {
-                        _view.ShowMessage("Данные, которые не удалось удалить.\nНеудалённые строки остались выделенными.", "Внимание");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                _view.ShowMessage("Ошибка при удалении: " + ex.Message, "Ошибка");
-            }
-        }
-
-        // Перемещение узла (вызывается, когда View сообщает о Before/After move)
-        public async Task<bool> MoveNodeAsync(int currentId, int newParentId)
-        {
-            try
-            {
-                var request = new MoveDocumentTypeRequest()
-                {
-                    Id = currentId,
-                    NewParentId = newParentId
-                };
-
-                var response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.MoveDocumentTypeAsync(request).ResponseAsync);
-
-                if (response.Result.Status != Status.Ok)
-                {
-                    _view.ShowMessage("Ошибка при перемещении: " + response.Result.Message, "Ошибка");
-                    return false;
-                }
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _view.ShowMessage("Ошибка при перемещении: " + ex.Message, "Ошибка");
-                return false;
-            }
-        }
-
-        public void OnItemDoubleClicked()
-        {
-            if (!_view.DialogMode) return;
-
-            var selected = _view.GetSelectedTreeItem() as DocumentType;
-            if (selected == null)
-            {
-                // Возможно selected представлен как TreeDocumentType (минимальные поля)
-                var tree = _view.GetSelectedTreeItem() as TreeDocumentType;
-                if (tree == null) return;
-                if (string.IsNullOrEmpty(tree.Form))
-                {
-                    _view.ShowMessage("Данный тип выбрать нельзя.", "Предупреждение");
-                    return;
-                }
-
-                var dt = new DocumentType()
-                {
-                    Id = tree.Id,
-                    Name = tree.Name,
-                    Form = tree.Form
-                };
-                _view.CloseWithResult(dt);
+                view.ShowMessage("Выберите тип документа.", "Редактирование");
                 return;
             }
 
-            _view.CloseWithResult(selected);
+            // Берём полную актуальную запись с сервера
+            DocumentType draft = await repository.GetAsync(current.Id);
+
+            while (true)
+            {
+                DocumentType? edited = view.EditDocumentType(draft, isNew: false);
+                if (edited == null) return;
+
+                try
+                {
+                    DocumentType saved = await repository.UpdateAsync(edited);
+                    view.ReplaceCurrent(TreeDocumentType.From(saved));
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    view.ShowMessage(ex.Message, "Ошибка");
+                    draft = edited;
+                }
+            }
         }
 
-        private object GetTreeItemByRowIndex(int rowIndex)
+        /// <summary>Удаляет отмеченные строки, а если отметок нет — текущую.</summary>
+        private async Task DeleteAsync()
         {
-            // Если View не предоставляет прямого доступа, Presenter пытается получить через GetSelectedTreeItem — но здесь View-метод ожидает номер строки
-            // Для простоты Presenter оставляет эту мелкую работу View: View может игнорировать некорректные индексы
-            return null;
+            List<TreeDocumentType> items = view.CheckedItems.ToList();
+            if (items.Count == 0 && view.CurrentItem != null)
+                items.Add(view.CurrentItem);
+
+            if (items.Count == 0)
+            {
+                view.ShowMessage("Выберите тип документа.", "Удаление");
+                return;
+            }
+
+            string question = items.Count == 1
+                ? $"Удалить тип документа «{items[0].Name}»?"
+                : $"Удалить выбранные типы документов ({items.Count})?";
+            if (!view.Confirm(question, "Удаление")) return;
+
+            try
+            {
+                List<UndeletedItem> undeleted = await repository.DeleteAsync(items.Select(i => i.Id));
+                var undeletedIds = new HashSet<int>(undeleted.Select(u => u.Id));
+
+                view.RemoveItems(items.Where(i => !undeletedIds.Contains(i.Id)).Select(i => i.Id));
+
+                if (undeleted.Count > 0)
+                {
+                    var names = items.ToDictionary(i => i.Id, i => i.Name);
+                    string details = string.Join(Environment.NewLine, undeleted.Select(u =>
+                        $"«{(names.TryGetValue(u.Id, out var name) ? name : u.Id.ToString())}»: {u.Reason}"));
+                    view.ShowMessage(
+                        $"Не удалено {undeleted.Count} из {items.Count}:{Environment.NewLine}{details}",
+                        "Удаление");
+                }
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при удалении: " + ex.Message, "Ошибка");
+            }
+        }
+
+        /// <summary>
+        /// Узел уже перенесён в гриде. Если сервер отказал, показываем причину и перечитываем дерево.
+        /// </summary>
+        private async Task MoveAsync(int id, int newParentId)
+        {
+            try
+            {
+                await repository.MoveAsync(id, newParentId);
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при перемещении: " + ex.Message, "Ошибка");
+                await RefreshAsync();
+            }
+        }
+
+        private void OnItemDoubleClicked(object? sender, EventArgs e)
+        {
+            if (!view.DialogMode) return;
+
+            TreeDocumentType? current = view.CurrentItem;
+            if (current == null) return;
+
+            // Выбрать можно только тип, для которого есть форма документа
+            if (string.IsNullOrEmpty(current.Form))
+            {
+                view.ShowMessage("Данный тип выбрать нельзя.", "Предупреждение");
+                return;
+            }
+
+            view.SelectedItem = new DocumentType
+            {
+                Id = current.Id,
+                Code = current.Code ?? string.Empty,
+                Name = current.Name ?? string.Empty,
+                Form = current.Form,
+                Data = current.Data ?? new Struct()
+            };
+            view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
+        }
+
+        private void OnStatusesRequested(object? sender, EventArgs e)
+        {
+            TreeDocumentType? current = view.CurrentItem;
+            if (current == null)
+            {
+                view.ShowMessage("Выберите тип документа.", "Статусы");
+                return;
+            }
+
+            view.ShowStatuses(current);
         }
     }
 }

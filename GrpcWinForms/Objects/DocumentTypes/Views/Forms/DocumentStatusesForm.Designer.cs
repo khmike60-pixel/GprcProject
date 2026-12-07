@@ -1,0 +1,177 @@
+﻿namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
+{
+    partial class DocumentStatusesForm
+    {
+        /// <summary>
+        /// Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        /// Required method for Designer support - do not modify
+        /// the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            components = new System.ComponentModel.Container();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DocumentStatusesForm));
+            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
+            panel2 = new Panel();
+            grid = new SmartLib.SmartGrid(components);
+            toolStrip1 = new ToolStrip();
+            btnNew = new ToolStripButton();
+            btnDuplicate = new ToolStripButton();
+            btnEdit = new ToolStripButton();
+            btnDelete = new ToolStripButton();
+            btnRefresh = new ToolStripButton();
+            toolStripSeparator1 = new ToolStripSeparator();
+            panel2.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)grid).BeginInit();
+            toolStrip1.SuspendLayout();
+            SuspendLayout();
+            // 
+            // panel2
+            // 
+            panel2.Controls.Add(grid);
+            panel2.Controls.Add(toolStrip1);
+            panel2.Dock = DockStyle.Fill;
+            panel2.Location = new Point(0, 0);
+            panel2.Name = "panel2";
+            panel2.Size = new Size(545, 450);
+            panel2.TabIndex = 3;
+            // 
+            // grid
+            // 
+            grid.AllowDragging = C1.Win.FlexGrid.AllowDraggingEnum.None;
+            grid.AllowEditing = false;
+            grid.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            grid.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            grid.AllowNodeMove = false;
+            grid.AllowResizing = C1.Win.FlexGrid.AllowResizingEnum.Both;
+            grid.AutoGenerateColumns = false;
+            grid.ColumnInfo = resources.GetString("grid.ColumnInfo");
+            grid.Dock = DockStyle.Fill;
+            grid.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Итого: ";
+            aggregateDefinition1.Column = 2;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            grid.Footers.Descriptions.Add(footerDescription1);
+            grid.Footers.Fixed = true;
+            grid.IdName = null;
+            grid.Location = new Point(0, 31);
+            grid.Name = "grid";
+            grid.Rows.Count = 51;
+            grid.SelectedRows = (List<int>)resources.GetObject("grid.SelectedRows");
+            grid.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
+            grid.Size = new Size(545, 419);
+            grid.SortingType = SmartLib.SortingType.Descending;
+            grid.StyleInfo = resources.GetString("grid.StyleInfo");
+            grid.TabIndex = 3;
+            // 
+            // toolStrip1
+            // 
+            toolStrip1.ImageScalingSize = new Size(24, 24);
+            toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDuplicate, btnEdit, btnDelete, btnRefresh, toolStripSeparator1 });
+            toolStrip1.Location = new Point(0, 0);
+            toolStrip1.Name = "toolStrip1";
+            toolStrip1.Size = new Size(545, 31);
+            toolStrip1.TabIndex = 1;
+            toolStrip1.Text = "toolStrip1";
+            // 
+            // btnNew
+            // 
+            btnNew.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnNew.Image = Properties.Resources.icons8_документ_50;
+            btnNew.ImageTransparentColor = Color.Magenta;
+            btnNew.Name = "btnNew";
+            btnNew.Size = new Size(28, 28);
+            btnNew.Text = "Новый";
+            // 
+            // btnDuplicate
+            // 
+            btnDuplicate.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnDuplicate.Enabled = false;
+            btnDuplicate.Image = Properties.Resources.icons8_скопировать_50;
+            btnDuplicate.ImageTransparentColor = Color.Magenta;
+            btnDuplicate.Name = "btnDuplicate";
+            btnDuplicate.Size = new Size(28, 28);
+            btnDuplicate.Text = "Дублировать";
+            // 
+            // btnEdit
+            // 
+            btnEdit.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnEdit.Image = Properties.Resources.icons8_редактирование_файла_50;
+            btnEdit.ImageTransparentColor = Color.Magenta;
+            btnEdit.Name = "btnEdit";
+            btnEdit.Size = new Size(28, 28);
+            btnEdit.Text = "Редактировать";
+            // 
+            // btnDelete
+            // 
+            btnDelete.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnDelete.Image = Properties.Resources.icons8_удалить_файл_50;
+            btnDelete.ImageTransparentColor = Color.Magenta;
+            btnDelete.Name = "btnDelete";
+            btnDelete.Size = new Size(28, 28);
+            btnDelete.Text = "Удалить";
+            // 
+            // btnRefresh
+            // 
+            btnRefresh.Alignment = ToolStripItemAlignment.Right;
+            btnRefresh.Image = Properties.Resources.icons8_refresh_50;
+            btnRefresh.ImageTransparentColor = Color.Magenta;
+            btnRefresh.Name = "btnRefresh";
+            btnRefresh.Size = new Size(89, 28);
+            btnRefresh.Text = "Обновить";
+            // 
+            // toolStripSeparator1
+            // 
+            toolStripSeparator1.Name = "toolStripSeparator1";
+            toolStripSeparator1.Size = new Size(6, 31);
+            // 
+            // DocumentStatusesForm
+            // 
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(545, 450);
+            Controls.Add(panel2);
+            Name = "DocumentStatusesForm";
+            Text = "Статусы ";
+            panel2.ResumeLayout(false);
+            panel2.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)grid).EndInit();
+            toolStrip1.ResumeLayout(false);
+            toolStrip1.PerformLayout();
+            ResumeLayout(false);
+        }
+
+        #endregion
+
+        private Panel panel2;
+        private SmartLib.SmartGrid grid;
+        private ToolStrip toolStrip1;
+        private ToolStripButton btnNew;
+        private ToolStripButton btnDuplicate;
+        private ToolStripButton btnEdit;
+        private ToolStripButton btnDelete;
+        private ToolStripButton btnRefresh;
+        private ToolStripSeparator toolStripSeparator1;
+    }
+}

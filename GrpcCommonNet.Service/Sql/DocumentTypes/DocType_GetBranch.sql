@@ -4,8 +4,7 @@ BEGIN
 -- Ветка типа документа по коду: все предки узла, сам узел и все потомки.
 --   * Code пустой или NULL — весь справочник.
 --   * Код не найден — пустой результат.
---   * Код не уникален (подтипы наследуют код вида) — берётся
---     предопределённый узел, при равенстве — с меньшим Id.
+--   * Код не уникален — берётся узел с меньшим Id.
 --   * Ветка строится по ParentId рекурсивно, не зависит от ids / Parents.
 -- Результат: t.*, ParentName; сортировка по Parents.
 -- Используется: DocumentTypeRepository.GetBranchAsync
@@ -21,7 +20,7 @@ BEGIN
     SET v_id = (SELECT DocumentType_Id
                   FROM cwatis.documenttypes
                  WHERE DocumentType_Code = TRIM(Code)
-                 ORDER BY DocumentType_IsPredefined DESC, DocumentType_Id
+                 ORDER BY DocumentType_Id
                  LIMIT 1);
 
     -- v_id = NULL (код не найден) — обе рекурсии пустые, результат пустой

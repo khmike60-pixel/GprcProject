@@ -30,14 +30,14 @@ namespace GrpcWinForms.Forms
             шаблоны—четтовфактурToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem8 = new ToolStripSeparator();
             StockOperationsToolStripMenuItem = new ToolStripMenuItem();
-            StockDocumentsToolStripMenuItem = new ToolStripMenuItem();
+            WhDocumentsToolStripMenuItem = new ToolStripMenuItem();
             AllDocumrntsToolStripMenuItem = new ToolStripMenuItem();
             OutDocumentsToolStripMenuItem = new ToolStripMenuItem();
             InpDocumentsToolStripMenuItem = new ToolStripMenuItem();
             InventoryToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem5 = new ToolStripSeparator();
             TemplatesStockToolStripMenuItem = new ToolStripMenuItem();
-            StockDocumentTypesToolStripMenuItem = new ToolStripMenuItem();
+            WhDocumentTypesToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem6 = new ToolStripSeparator();
             StockMovToolStripMenuItem = new ToolStripMenuItem();
             StockMovementsToolStripMenuItem = new ToolStripMenuItem();
@@ -205,17 +205,17 @@ namespace GrpcWinForms.Forms
             // 
             // StockOperationsToolStripMenuItem
             // 
-            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { StockDocumentsToolStripMenuItem, toolStripMenuItem6, StockMovToolStripMenuItem });
+            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhDocumentsToolStripMenuItem, toolStripMenuItem6, StockMovToolStripMenuItem });
             StockOperationsToolStripMenuItem.Name = "StockOperationsToolStripMenuItem";
             StockOperationsToolStripMenuItem.Size = new Size(134, 20);
             StockOperationsToolStripMenuItem.Text = "—кладские операции";
             // 
-            // StockDocumentsToolStripMenuItem
+            // WhDocumentsToolStripMenuItem
             // 
-            StockDocumentsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { AllDocumrntsToolStripMenuItem, OutDocumentsToolStripMenuItem, InpDocumentsToolStripMenuItem, InventoryToolStripMenuItem, toolStripMenuItem5, TemplatesStockToolStripMenuItem, StockDocumentTypesToolStripMenuItem });
-            StockDocumentsToolStripMenuItem.Name = "StockDocumentsToolStripMenuItem";
-            StockDocumentsToolStripMenuItem.Size = new Size(196, 22);
-            StockDocumentsToolStripMenuItem.Text = "—кладские документы";
+            WhDocumentsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { AllDocumrntsToolStripMenuItem, OutDocumentsToolStripMenuItem, InpDocumentsToolStripMenuItem, InventoryToolStripMenuItem, toolStripMenuItem5, TemplatesStockToolStripMenuItem, WhDocumentTypesToolStripMenuItem });
+            WhDocumentsToolStripMenuItem.Name = "WhDocumentsToolStripMenuItem";
+            WhDocumentsToolStripMenuItem.Size = new Size(196, 22);
+            WhDocumentsToolStripMenuItem.Text = "—кладские документы";
             // 
             // AllDocumrntsToolStripMenuItem
             // 
@@ -253,12 +253,12 @@ namespace GrpcWinForms.Forms
             TemplatesStockToolStripMenuItem.Size = new Size(300, 22);
             TemplatesStockToolStripMenuItem.Text = "Ўаблоны печати (складские документы)";
             // 
-            // StockDocumentTypesToolStripMenuItem
+            // WhDocumentTypesToolStripMenuItem
             // 
-            StockDocumentTypesToolStripMenuItem.Name = "StockDocumentTypesToolStripMenuItem";
-            StockDocumentTypesToolStripMenuItem.Size = new Size(300, 22);
-            StockDocumentTypesToolStripMenuItem.Text = "“ипы складских документов";
-            StockDocumentTypesToolStripMenuItem.Click += StockDocumentTypesToolStripMenuItem_Click;
+            WhDocumentTypesToolStripMenuItem.Name = "WhDocumentTypesToolStripMenuItem";
+            WhDocumentTypesToolStripMenuItem.Size = new Size(300, 22);
+            WhDocumentTypesToolStripMenuItem.Text = "“ипы складских документов";
+            WhDocumentTypesToolStripMenuItem.Click += WhDocumentTypesToolStripMenuItem_Click;
             // 
             // toolStripMenuItem6
             // 
@@ -672,14 +672,14 @@ namespace GrpcWinForms.Forms
         private ToolStripMenuItem PurchaseContrtactsToolStripMenuItem;
         private ToolStripMenuItem AllContrtactsToolStripMenuItemAllContrtacts;
         private ToolStripMenuItem StockOperationsToolStripMenuItem;
-        private ToolStripMenuItem StockDocumentsToolStripMenuItem;
+        private ToolStripMenuItem WhDocumentsToolStripMenuItem;
         private ToolStripMenuItem OutDocumentsToolStripMenuItem;
         private ToolStripMenuItem InpDocumentsToolStripMenuItem;
         private ToolStripMenuItem InventoryToolStripMenuItem;
         private ToolStripMenuItem AllDocumrntsToolStripMenuItem;
         private ToolStripSeparator toolStripMenuItem5;
         private ToolStripMenuItem TemplatesStockToolStripMenuItem;
-        private ToolStripMenuItem StockDocumentTypesToolStripMenuItem;
+        private ToolStripMenuItem WhDocumentTypesToolStripMenuItem;
         private ToolStripSeparator toolStripMenuItem6;
         private ToolStripMenuItem StockMovToolStripMenuItem;
         private ToolStripMenuItem StockMovementsToolStripMenuItem;

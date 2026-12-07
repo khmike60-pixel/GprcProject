@@ -1,33 +1,38 @@
 ﻿using GrpcCommonNet.Library.Common;
-using System.Windows.Forms;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views
 {
     public interface IDocumentTypeView
     {
+        /// <summary>Редактируемый тип (копия). После OK содержит введённые значения.</summary>
         DocumentType DocumentType { get; set; }
-        bool EditMode { get; set; }
 
-        // Поля формы
+        /// <summary>false — только просмотр.</summary>
+        bool EditMode { get; }
+
         string NameText { get; set; }
         string CodeText { get; set; }
         string FormText { get; set; }
-        string ViewDetailText { get; set; }
         string ViewMasterText { get; set; }
+        string ViewDetailText { get; set; }
+        string ParentName { set; }
 
-        // Значение типа валюты — целое, соответствует Value в ComboBoxItem
+        /// <summary>Тип валюты: Value выбранного элемента списка.</summary>
         int CurrencyTypeValue { get; set; }
 
-        // Индекс выбранной валюты страны в ComboBox (0-based)
+        /// <summary>Индекс выбранной валюты страны (0-based).</summary>
         int CountryCurrencyIndex { get; set; }
 
         bool IsDefault { get; set; }
         bool IsContract { get; set; }
+        bool IsContractVisible { set; }
 
-        string ParentTxt { get; set; }
+        void SetReadOnly(bool readOnly);
+        void CloseWithResult(System.Windows.Forms.DialogResult result);
+        void ShowMessage(string text, string caption = "");
 
-        // UI-операции
-        DialogResult ShowDocumentTypeDialog(Form form);
-        void ShowMessage(string text, string caption = "", MessageBoxButtons buttons = MessageBoxButtons.OK);
+        event EventHandler? ViewLoaded;
+        event EventHandler? OkClicked;
+        event EventHandler? CancelClicked;
     }
 }

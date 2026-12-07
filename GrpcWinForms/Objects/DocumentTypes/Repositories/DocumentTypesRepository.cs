@@ -2,50 +2,100 @@
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.DocumentType;
 using GrpcWinForms.GrpcUtils;
-using GrpcWinForms.Objects.DocumentTypes.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Repositories
 {
-    public class DocumentTypesRepository
+    public class DocumentTypesRepository : IDocumentTypesRepository
     {
-        public static async Task<List<TreeDocumentType>> GetDocumentTypes(DocumentType type)
+        public async Task<List<DocumentType>> GetBranchAsync(string? headCode, IEnumerable<string> fieldPaths)
         {
-            try
+            var request = new DocumentTypeFilterRequest
             {
-                var request = new DocumentTypeFilterRequest() 
-                { 
-                    Head = string.IsNullOrEmpty(type?.Code) ? string.Empty : type.Code, 
-                    FieldMask = new FieldMask() 
-                };
-                request.FieldMask.Paths.AddRange(new[] { "id", "parent", "name", "code" });
+                Head = headCode ?? string.Empty,
+                FieldMask = new FieldMask()
+            };
+            request.FieldMask.Paths.AddRange(fieldPaths);
 
-                ListDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.DocumentType.GetBranchDocumentTypesAsync(request).ResponseAsync);
+            ListDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.GetBranchDocumentTypesAsync(request).ResponseAsync);
 
-                var treeItems = new List<TreeDocumentType>();
-                foreach (var item in response.DocumentTypes)
-                {
-                    var tree = new TreeDocumentType()
-                    {
-                        Id = Convert.ToInt32(item.Id),
-                        Name = item.Name,
-                        ParentId = item.Parent.Id,
-                        Code = item.Code
-                    };
-                    treeItems.Add(tree);
-                }
+            response.Result.EnsureOk(
+                "Не удалось получить типы документов.",
+                "Ошибка при получении типов документов");
 
-                return treeItems;
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Error in GetDocumentTypes: {ex.Message}", ex);
-            }
+            return response.DocumentTypes.ToList();
+        }
+
+        public async Task<DocumentType> GetAsync(int id)
+        {
+            var request = new DocumentTypeRequest { Id = id };
+
+            DocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.GetDocumentTypeAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Не удалось получить тип документа.",
+                "Ошибка при получении типа документа");
+
+            return response.DocumentType ?? throw new Exception("Сервер не вернул тип документа.");
+        }
+
+        public async Task<DocumentType> CreateAsync(DocumentType documentType)
+        {
+            var request = new CreateDocumentTypeRequest { DocumentType = documentType };
+
+            DocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.CreateDocumentTypeAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Добавить тип документа не удалось.",
+                "Ошибка при создании типа документа");
+
+            return response.DocumentType ?? throw new Exception("Сервер не вернул созданный тип документа.");
+        }
+
+        public async Task<DocumentType> UpdateAsync(DocumentType documentType)
+        {
+            var request = new UpdateDocumentTypeRequest { DocumentType = documentType };
+
+            DocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.UpdateDocumentTypeAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Изменить тип документа не удалось.",
+                "Ошибка при изменении типа документа");
+
+            return response.DocumentType ?? throw new Exception("Сервер не вернул изменённый тип документа.");
+        }
+
+        public async Task<DocumentType> MoveAsync(int id, int newParentId)
+        {
+            var request = new MoveDocumentTypeRequest { Id = id, NewParentId = newParentId };
+
+            DocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.MoveDocumentTypeAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Перенести тип документа не удалось.",
+                "Ошибка при переносе типа документа");
+
+            return response.DocumentType ?? throw new Exception("Сервер не вернул перенесённый тип документа.");
+        }
+
+        public async Task<List<UndeletedItem>> DeleteAsync(IEnumerable<int> ids)
+        {
+            var request = new DeleteIdsDocumentTypeRequest();
+            request.Ids.AddRange(ids);
+
+            UndeletedIdsDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.DeleteIdsDocumentTypeAsync(request).ResponseAsync);
+
+            // Частичное удаление — не ошибка вызова: сервер возвращает Ok и список неудалённых с причиной.
+            response.Result.EnsureOk(
+                "Удалить типы документов не удалось.",
+                "Ошибка при удалении типов документов");
+
+            return response.Undeleted.ToList();
         }
     }
 }

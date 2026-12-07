@@ -1,4 +1,4 @@
-﻿namespace GrpcWinForms.Objects.DocumentTypes.Forms
+﻿namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 {
     partial class DocumentTypesForm
     {

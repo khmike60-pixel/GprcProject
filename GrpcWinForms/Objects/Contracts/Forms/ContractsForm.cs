@@ -14,7 +14,7 @@ using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Contracts.ContractViews;
 using GrpcWinForms.Objects.Contracts.Models;
-using GrpcWinForms.Objects.DocumentTypes.Forms;
+using GrpcWinForms.Objects.DocumentTypes.Views.Forms;
 using GrpcWinForms.Properties;
 using SmartLib;
 using System;

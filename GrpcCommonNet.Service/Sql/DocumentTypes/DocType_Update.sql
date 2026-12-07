@@ -1,11 +1,12 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Update`(
   IN p_id                      INT,
   IN p_name                    VARCHAR(500),
+  IN p_code                    VARCHAR(100),
   IN p_form                    VARCHAR(255),
   IN p_kind_id                 INT,
   IN p_contract_currency_type  TINYINT,
   IN p_country_currency_id     INT,
-  IN p_data                    JSON,
+  IN p_data                    LONGTEXT,      -- JSON-текст; не тип JSON: MySql.Data не распознаёт JSON в параметрах процедур
   IN p_view_master             VARCHAR(256),
   IN p_view_detail             VARCHAR(256),
   IN p_is_default              TINYINT,
@@ -16,8 +17,8 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Update`(
 BEGIN
 -- =====================================================================
 -- Изменение атрибутов типа документа одной транзакцией.
--- НЕ меняет: ParentId (перенос — DocType_Move), DocumentType_Code
--- (задаёт установщик), флаги IsPredefined / AllowSubtypes.
+-- НЕ меняет ParentId (перенос — DocType_Move).
+-- Код обязателен и уникален (ключ uq_documenttypes_code).
 -- При смене названия пересчитывает Parents у всего поддерева.
 -- Ссылочные параметры со значением 0 и пустые строки записываются как NULL.
 -- Результат: одна строка — тип (t.*, ParentName).
@@ -31,6 +32,13 @@ BEGIN
   IF COALESCE(TRIM(p_name), '') = '' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите наименование типа документа';
   END IF;
+  IF COALESCE(TRIM(p_code), '') = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите код типа документа';
+  END IF;
+  IF EXISTS (SELECT 1 FROM cwatis.documenttypes
+              WHERE DocumentType_Code = TRIM(p_code) AND DocumentType_Id <> p_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа с таким кодом уже есть';
+  END IF;
 
   START TRANSACTION;
   SELECT COUNT(*), MAX(DocumentType_Name) INTO v_found, v_old_name
@@ -41,6 +49,7 @@ BEGIN
 
   UPDATE cwatis.documenttypes
      SET DocumentType_Name       = TRIM(p_name),
+         DocumentType_Code       = TRIM(p_code),
          DocumentType_Form       = NULLIF(TRIM(p_form), ''),
          KindId                  = NULLIF(p_kind_id, 0),
          ContractCurrencyType_Id = NULLIF(p_contract_currency_type, 0),

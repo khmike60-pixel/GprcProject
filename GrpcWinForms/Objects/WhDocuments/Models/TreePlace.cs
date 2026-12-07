@@ -6,13 +6,14 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace GrpcWinForms.Objects.StockDocuments.Models
+namespace GrpcWinForms.Objects.WhDocuments.Models
 {
-    public class TreeStockDocType : ITreeData
+    public class TreePlace: ITreeData
     {
         public int Id { get; set; }
         public int ParentId { get; set; }
         public string Name { get; set; }
-        public DocumentType DocumentType { get; set; }
+        public Place Place { get; set; }
+
     }
 }

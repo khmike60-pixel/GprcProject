@@ -14,14 +14,14 @@ using GrpcWinForms.Objects.Contragents.Forms;
 using GrpcWinForms.Objects.Currencies.Views;
 using GrpcWinForms.Objects.Departaments;
 using GrpcWinForms.Objects.Departaments.Forms;
-using GrpcWinForms.Objects.DocumentTypes.Forms;
+using GrpcWinForms.Objects.DocumentTypes.Views.Forms;
 using GrpcWinForms.Objects.Employees.Forms;
 using GrpcWinForms.Objects.Geolocations.Views;
 using GrpcWinForms.Objects.Locations.Views;
 using GrpcWinForms.Objects.OurCompanies.Forms;
 using GrpcWinForms.Objects.Products.ProductsForm;
 using GrpcWinForms.Objects.SalePurchaseTypes.Forms;
-using GrpcWinForms.Objects.StockDocuments.Views;
+using GrpcWinForms.Objects.WhDocuments.Views;
 using GrpcWinForms.Objects.Stocks.Views;
 using GrpcWinForms.Objects.Test;
 using GrpcWinForms.Objects.Units.Forms;
@@ -306,7 +306,7 @@ namespace GrpcWinForms.Forms
 
         }
 
-        private void StockDocumentTypesToolStripMenuItem_Click(object sender, EventArgs e)
+        private void WhDocumentTypesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
             {
@@ -327,9 +327,9 @@ namespace GrpcWinForms.Forms
         {
             foreach (Form child in MdiChildren)
             {
-                if (child is StockDocumentsForm) { child.Activate(); return; }
+                if (child is WhDocumentsForm) { child.Activate(); return; }
             }
-            var f = new StockDocumentsForm { MdiParent = this };
+            var f = new WhDocumentsForm { MdiParent = this };
             f.Show();
         }
 

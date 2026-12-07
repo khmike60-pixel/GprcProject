@@ -11,12 +11,12 @@ using System.Reflection.Metadata.Ecma335;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace GrpcWinForms.Objects.StockDocuments.Repositories
+namespace GrpcWinForms.Objects.WhDocuments.Repositories
 {
-    public static class StockDocumentsRepository
+    public static class WhDocumentsRepository
     {
 
-        public static async Task<List<StockOperation>> GetStockDocuments(
+        public static async Task<List<StockOperation>> GetWhDocuments(
                 Period period,
                 Contragent contragentTo,
                 Contragent contragentFrom,

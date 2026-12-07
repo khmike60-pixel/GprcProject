@@ -2,13 +2,11 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Create`(
   IN  p_parent_id               INT,
   IN  p_name                    VARCHAR(500),
   IN  p_code                    VARCHAR(100),
-  IN  p_is_predefined           TINYINT,
-  IN  p_allow_subtypes          TINYINT,
   IN  p_form                    VARCHAR(255),
   IN  p_kind_id                 INT,
   IN  p_contract_currency_type  TINYINT,
   IN  p_country_currency_id     INT,
-  IN  p_data                    JSON,
+  IN  p_data                    LONGTEXT,     -- JSON-текст; не тип JSON: MySql.Data не распознаёт JSON в параметрах процедур
   IN  p_view_master             VARCHAR(256),
   IN  p_view_detail             VARCHAR(256),
   IN  p_is_default              TINYINT,
@@ -20,9 +18,8 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Create`(
 begin
 -- =====================================================================
 -- Создание типа документа со всеми атрибутами, одной транзакцией.
--- Пользователь: p_code = NULL, p_is_predefined = 0, p_allow_subtypes = 0 —
---   код и признак подтипа проставит триггер trg_documenttypes_bi.
--- Установщик (SET @ht_installer = 1): задаёт код и флаги.
+-- Тип можно создать под любым узлом (или в корне), код задаёт пользователь.
+-- Код обязателен и уникален (ключ uq_documenttypes_code).
 -- Ссылочные параметры со значением 0 и пустые строки записываются как NULL.
 -- Результат: OUT p_id и одна строка — созданный тип (t.*, ParentName).
 -- Зависит от: DocType__RebuildSubtree
@@ -33,6 +30,12 @@ begin
 
   IF COALESCE(TRIM(p_name), '') = '' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите наименование типа документа';
+  END IF;
+  IF COALESCE(TRIM(p_code), '') = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите код типа документа';
+  END IF;
+  IF EXISTS (SELECT 1 FROM cwatis.documenttypes WHERE DocumentType_Code = TRIM(p_code)) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа с таким кодом уже есть';
   END IF;
 
   START TRANSACTION;
@@ -47,14 +50,12 @@ begin
 
   INSERT INTO cwatis.documenttypes
     (ParentId, DocumentType_Name, DocumentType_Code,
-     DocumentType_IsPredefined, DocumentType_AllowSubtypes,
      DocumentType_Form, KindId, ContractCurrencyType_Id, rfr_countryCurr_Id,
      DocumentType_Data, ViewMaster, ViewDetail,
      DocumentType_IsDefault, IsContract,
      Approved_UserId, Approved_By, Approved_Date)
   VALUES
-    (NULLIF(p_parent_id, 0), TRIM(p_name), NULLIF(TRIM(p_code), ''),
-     COALESCE(p_is_predefined, 0), COALESCE(p_allow_subtypes, 0),
+    (NULLIF(p_parent_id, 0), TRIM(p_name), TRIM(p_code),
      NULLIF(TRIM(p_form), ''), NULLIF(p_kind_id, 0),
      NULLIF(p_contract_currency_type, 0), NULLIF(p_country_currency_id, 0),
      p_data, NULLIF(TRIM(p_view_master), ''), NULLIF(TRIM(p_view_detail), ''),

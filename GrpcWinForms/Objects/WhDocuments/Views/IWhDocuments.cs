@@ -8,9 +8,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace GrpcWinForms.Objects.StockDocuments.Views
+namespace GrpcWinForms.Objects.WhDocuments.Views
 {
-    public interface IStockDocuments
+    public interface IWhDocuments
     {
         #region Общие Свойства
         bool DialogMode { get; }

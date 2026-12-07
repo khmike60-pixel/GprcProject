@@ -80,8 +80,7 @@ namespace GrpcCommonNet.Service.Repository
 
         /// <summary>
         /// Создание типа через cwatis.DocType_Create: одна транзакция, пути ids/Parents заполняет процедура.
-        /// Код и признак подтипа для подтипа вида проставляет триггер trg_documenttypes_bi.
-        /// Предопределённые типы создаёт только установщик, поэтому флаги всегда 0.
+        /// Тип создаётся под любым узлом, код — из запроса.
         /// </summary>
         public async Task<DocumentType> CreateDocumentTypeAsync(DocumentType documentType)
         {
@@ -95,8 +94,6 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("p_parent_id", DbNullIfZero(documentType.Parent?.Id ?? 0));
                 cmd.Parameters.AddWithValue("p_name", documentType.Name);
                 cmd.Parameters.AddWithValue("p_code", DbNullIfEmpty(documentType.Code));
-                cmd.Parameters.AddWithValue("p_is_predefined", 0);
-                cmd.Parameters.AddWithValue("p_allow_subtypes", 0);
                 cmd.Parameters.AddWithValue("p_form", DbNullIfEmpty(documentType.Form));
                 cmd.Parameters.AddWithValue("p_kind_id", DbNullIfZero(documentType.KindId));
                 cmd.Parameters.AddWithValue("p_contract_currency_type", DbNullIfZero(documentType.CurrencyType));
@@ -128,8 +125,7 @@ namespace GrpcCommonNet.Service.Repository
         /// <summary>
         /// Изменение типа через cwatis.DocType_Update: одна транзакция; при смене названия
         /// процедура пересчитывает Parents у всего поддерева.
-        /// Не меняет родителя (для этого MoveDocumentTypeAsync), код (задаёт установщик)
-        /// и флаги IsPredefined / AllowSubtypes — эти поля из запроса игнорируются.
+        /// Не меняет родителя — для этого MoveDocumentTypeAsync.
         /// </summary>
         public async Task<DocumentType> UpdateDocumentTypeAsync(DocumentType documentType)
         {
@@ -142,6 +138,7 @@ namespace GrpcCommonNet.Service.Repository
 
                 cmd.Parameters.AddWithValue("p_id", documentType.Id);
                 cmd.Parameters.AddWithValue("p_name", documentType.Name);
+                cmd.Parameters.AddWithValue("p_code", DbNullIfEmpty(documentType.Code));
                 cmd.Parameters.AddWithValue("p_form", DbNullIfEmpty(documentType.Form));
                 cmd.Parameters.AddWithValue("p_kind_id", DbNullIfZero(documentType.KindId));
                 cmd.Parameters.AddWithValue("p_contract_currency_type", DbNullIfZero(documentType.CurrencyType));
@@ -295,8 +292,6 @@ namespace GrpcCommonNet.Service.Repository
             docType.IsDefault = rdr["DocumentType_IsDefault"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_IsDefault"]);
             docType.IsContract = rdr["IsContract"] == DBNull.Value ? false : Convert.ToBoolean(rdr["IsContract"]);
             docType.KindId = rdr["KindId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["KindId"]);
-            docType.IsPredefined = rdr["DocumentType_IsPredefined"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_IsPredefined"]);
-            docType.AllowSubtypes = rdr["DocumentType_AllowSubtypes"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_AllowSubtypes"]);
 
             // Утверждение: заполняется, если есть хоть одно из полей, иначе Update затрёт его
             if (rdr["Approved_UserId"] != DBNull.Value || rdr["Approved_By"] != DBNull.Value || rdr["Approved_Date"] != DBNull.Value)

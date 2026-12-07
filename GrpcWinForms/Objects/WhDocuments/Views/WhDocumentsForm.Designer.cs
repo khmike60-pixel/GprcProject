@@ -1,8 +1,8 @@
 ﻿using GrpcWinForms.Controls.TreeBox;
 
-namespace GrpcWinForms.Objects.StockDocuments.Views
+namespace GrpcWinForms.Objects.WhDocuments.Views
 {
-    partial class StockDocumentsForm
+    partial class WhDocumentsForm
     {
         /// <summary>
         /// Required designer variable.
@@ -31,7 +31,7 @@ namespace GrpcWinForms.Objects.StockDocuments.Views
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(StockDocumentsForm));
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(WhDocumentsForm));
             C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             SmartLib.StringItem stringItem1 = new SmartLib.StringItem();
@@ -468,16 +468,16 @@ namespace GrpcWinForms.Objects.StockDocuments.Views
             // 
             c1CommandHolder1.Owner = this;
             // 
-            // StockDocumentsForm
+            // WhDocumentsForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1101, 736);
             Controls.Add(panel2);
             Controls.Add(panel1);
-            Name = "StockDocumentsForm";
+            Name = "WhDocumentsForm";
             Text = "Складские  документы";
-            Load += StockDocumentsForm_Load;
+            Load += WhDocumentsForm_Load;
             panel2.ResumeLayout(false);
             panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();

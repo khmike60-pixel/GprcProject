@@ -4,12 +4,12 @@ using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Objects.DocumentTypes.Models;
-using GrpcWinForms.Objects.StockDocuments.Models;
-using GrpcWinForms.Objects.StockDocuments.Presenters;
+using GrpcWinForms.Objects.WhDocuments.Models;
+using GrpcWinForms.Objects.WhDocuments.Presenters;
 using GrpcWinForms.Objects.Stocks.Repositories;
 
 
-//using GrpcWinForms.Objects.StockDocuments.Repositories;
+//using GrpcWinForms.Objects.WhDocuments.Repositories;
 using SmartLib;
 using System;
 using System.Collections.Generic;
@@ -22,11 +22,11 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace GrpcWinForms.Objects.StockDocuments.Views
+namespace GrpcWinForms.Objects.WhDocuments.Views
 {
-    public partial class StockDocumentsForm : Form, IStockDocuments
+    public partial class WhDocumentsForm : Form, IWhDocuments
     {
-        private StockDocumentsPresenter _presenter;
+        private WhDocumentsPresenter _presenter;
 
 
         #region Общие Свойства интерфейса
@@ -45,17 +45,17 @@ namespace GrpcWinForms.Objects.StockDocuments.Views
         public Stock StockFrom { get; set; }
         public DocumentType Type { get; set; }
         public string Number { get; set; }
-        Stock IStockDocuments.StockTo { get; set; }
+        Stock IWhDocuments.StockTo { get; set; }
         public Place PlaceTo { get; set; }
         public Place PlaceFrom { get; set; }
 
         #endregion
 
-        public StockDocumentsForm()
+        public WhDocumentsForm()
         {
             InitializeComponent();
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
-            _presenter = new StockDocumentsPresenter(this);
+            _presenter = new WhDocumentsPresenter(this);
             Setup();
 
         }
@@ -70,13 +70,13 @@ namespace GrpcWinForms.Objects.StockDocuments.Views
             }
         }
 
-        private async void StockDocumentsForm_Load(object sender, EventArgs e)
+        private async void WhDocumentsForm_Load(object sender, EventArgs e)
         {
             // Фильтрация по типу документа
             if (Type == null) Type = new DocumentType() { Code = "WHDocuments" };
-            List<TreeStockDocType> treeStockDocTypes = await _presenter.GetStockDocTypes(Type);
-            tbType.BuildTree(treeStockDocTypes, false);
-            tbType.InitialNode = new TreeStockDocType() { Id = 16, Name = "Складские документы" };    // Текущее значение
+            List<TreeWhDocType> treeWhDocTypes = await _presenter.GetWhDocTypes(Type);
+            tbType.BuildTree(treeWhDocTypes, false);
+            tbType.InitialNode = new TreeWhDocType() { Id = 16, Name = "Складские документы" };    // Текущее значение
             tbType.DropDownWidth = 350;
 
             // Фильтрация по складам
@@ -94,7 +94,7 @@ namespace GrpcWinForms.Objects.StockDocuments.Views
             TreePlace treeItemFrom = new TreePlace() { Id = 4, ParentId = 3, Name = "А. Каххара, 19/21 (Полиграфия)" }; // Текущее значение
             tbPlaceFrom.InitialNode = treeItemFrom;
 
-            _presenter.LoadStockDocuments();
+            _presenter.LoadWhDocuments();
             gridStockOperation.DataSource = Operations;
 
         }

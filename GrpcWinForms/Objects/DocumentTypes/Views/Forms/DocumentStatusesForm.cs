@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace GrpcWinForms.Objects.DocumentTypes.Forms
+namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 {
     public partial class DocumentStatusesForm : Form
     {
