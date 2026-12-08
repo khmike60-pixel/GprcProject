@@ -83,5 +83,7 @@
     <Folder Include="Objects\Invoices\Presenters\" />
     <Folder Include="Objects\Invoices\Repositories\" />
     <Folder Include="Objects\Invoices\Models\" />
+    <Folder Include="Objects\WhDocuments\WhDocumentView\Request\" />
+    <Folder Include="Objects\WhDocuments\WhDocumentView\Order\" />
   </ItemGroup>
 </Project>

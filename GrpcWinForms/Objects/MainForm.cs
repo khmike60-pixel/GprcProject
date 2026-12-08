@@ -31,6 +31,7 @@ using System;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
+using GrpcCommonNet.Library.Common;
 
 namespace GrpcWinForms.Forms
 {
@@ -376,7 +377,7 @@ namespace GrpcWinForms.Forms
 
         }
 
-        
+
         private void LocalRolesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
@@ -384,6 +385,126 @@ namespace GrpcWinForms.Forms
                 if (child is RolesManagerForm) { child.Activate(); return; }
             }
             var f = new RolesManagerForm("LocalRightRoles") { MdiParent = this };
+            f.ShowWithPermission();
+        }
+
+        private void RequestShipmentToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "Request_Shipment" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
+            f.ShowWithPermission();
+        }
+
+        private void RequestReceiptToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "Request_ExpectedReceipt" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
+            f.ShowWithPermission();
+        }
+
+        private void RequestAllToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "WhRequests" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
+            f.ShowWithPermission();
+        }
+
+        private void OutDocumentsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "Order_Output" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
+            f.ShowWithPermission();
+        }
+
+        private void InpDocumentsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "Order_Input" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
+            f.ShowWithPermission();
+        }
+
+        private void InventoryToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            DocumentType documentType = new() { Code = "Inventory_Act" };
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                {
+                    child.Activate();
+                    return;
+                }
+            }
+            var f = new WhDocumentsForm()
+            {
+                Type = new DocumentType() { Code = documentType.Code },
+                Text = ((ToolStripMenuItem)sender).Text,
+                MdiParent = this
+            };
             f.ShowWithPermission();
         }
     }

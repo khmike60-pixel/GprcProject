@@ -14,5 +14,6 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         public int ParentId { get; set; }
         public string Name { get; set; }
         public DocumentType DocumentType { get; set; }
+        
     }
 }

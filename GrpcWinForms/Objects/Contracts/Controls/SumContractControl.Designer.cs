@@ -104,17 +104,17 @@
             // labelContractSum
             // 
             labelContractSum.AutoSize = true;
-            labelContractSum.Location = new Point(12, 17);
+            labelContractSum.Location = new Point(9, 17);
             labelContractSum.Name = "labelContractSum";
-            labelContractSum.Size = new Size(123, 15);
+            labelContractSum.Size = new Size(126, 15);
             labelContractSum.TabIndex = 0;
-            labelContractSum.Text = "Сумма по контракту:";
+            labelContractSum.Text = "Сумма по документу:";
             labelContractSum.TextAlign = ContentAlignment.MiddleRight;
             // 
             // labelSumSaldo
             // 
             labelSumSaldo.AutoSize = true;
-            labelSumSaldo.Location = new Point(12, 104);
+            labelSumSaldo.Location = new Point(9, 104);
             labelSumSaldo.Name = "labelSumSaldo";
             labelSumSaldo.Size = new Size(50, 15);
             labelSumSaldo.TabIndex = 7;
@@ -124,7 +124,7 @@
             // labelSumDeliveried
             // 
             labelSumDeliveried.AutoSize = true;
-            labelSumDeliveried.Location = new Point(12, 46);
+            labelSumDeliveried.Location = new Point(9, 46);
             labelSumDeliveried.Name = "labelSumDeliveried";
             labelSumDeliveried.Size = new Size(71, 15);
             labelSumDeliveried.TabIndex = 2;
@@ -134,7 +134,7 @@
             // labelSumPayed
             // 
             labelSumPayed.AutoSize = true;
-            labelSumPayed.Location = new Point(12, 75);
+            labelSumPayed.Location = new Point(9, 75);
             labelSumPayed.Name = "labelSumPayed";
             labelSumPayed.Size = new Size(66, 15);
             labelSumPayed.TabIndex = 4;

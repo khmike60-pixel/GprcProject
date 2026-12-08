@@ -84,6 +84,7 @@
             grid.SortingType = SmartLib.SortingType.Descending;
             grid.StyleInfo = resources.GetString("grid.StyleInfo");
             grid.TabIndex = 3;
+            grid.DoubleClick += grid_DoubleClick;
             // 
             // toolStrip1
             // 
@@ -103,6 +104,7 @@
             btnNew.Name = "btnNew";
             btnNew.Size = new Size(28, 28);
             btnNew.Text = "Новый";
+            btnNew.Click += btnNew_Click;
             // 
             // btnDuplicate
             // 
@@ -122,6 +124,7 @@
             btnEdit.Name = "btnEdit";
             btnEdit.Size = new Size(28, 28);
             btnEdit.Text = "Редактировать";
+            btnEdit.Click += btnEdit_Click;
             // 
             // btnDelete
             // 
@@ -131,6 +134,7 @@
             btnDelete.Name = "btnDelete";
             btnDelete.Size = new Size(28, 28);
             btnDelete.Text = "Удалить";
+            btnDelete.Click += btnDelete_Click;
             // 
             // btnRefresh
             // 
@@ -140,6 +144,7 @@
             btnRefresh.Name = "btnRefresh";
             btnRefresh.Size = new Size(89, 28);
             btnRefresh.Text = "Обновить";
+            btnRefresh.Click += btnRefresh_Click;
             // 
             // toolStripSeparator1
             // 
@@ -154,6 +159,7 @@
             Controls.Add(panel2);
             Name = "DocumentStatusesForm";
             Text = "Статусы ";
+            Load += DocumentStatusesForm_Load;
             panel2.ResumeLayout(false);
             panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)grid).EndInit();

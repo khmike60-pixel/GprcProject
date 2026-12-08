@@ -26,6 +26,26 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
             return response.DocumentTypes.ToList();
         }
 
+        public async Task<List<DocumentType>> GetChildsAsync(string? headCode, IEnumerable<string> fieldPaths)
+        {
+            var request = new DocumentTypeFilterRequest
+            {
+                Head = headCode ?? string.Empty,
+                FieldMask = new FieldMask()
+            };
+            request.FieldMask.Paths.AddRange(fieldPaths);
+
+            ListDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.GetChildsDocumentTypesAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Не удалось получить типы документов.",
+                "Ошибка при получении типов документов");
+
+            return response.DocumentTypes.ToList();
+        }
+
+
         public async Task<DocumentType> GetAsync(int id)
         {
             var request = new DocumentTypeRequest { Id = id };

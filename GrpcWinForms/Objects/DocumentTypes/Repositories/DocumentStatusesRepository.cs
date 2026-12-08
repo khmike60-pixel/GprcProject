@@ -1,0 +1,67 @@
+using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.DocumentStatus;
+using GrpcWinForms.GrpcUtils;
+
+namespace GrpcWinForms.Objects.DocumentTypes.Repositories
+{
+    public class DocumentStatusesRepository : IDocumentStatusesRepository
+    {
+        public async Task<List<DocumentStatus>> GetByTypeAsync(int documentTypeId)
+        {
+            var request = new DocumentStatusFilterRequest { DocumentTypeId = documentTypeId };
+
+            ListDocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.GetDocumentStatusesAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Не удалось получить статусы документов.",
+                "Ошибка при получении статусов документов");
+
+            return response.DocumentStatuses.ToList();
+        }
+
+        public async Task<DocumentStatus> CreateAsync(DocumentStatus status)
+        {
+            var request = new CreateDocumentStatusRequest { DocumentStatus = status };
+
+            DocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.CreateDocumentStatusAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Добавить статус документа не удалось.",
+                "Ошибка при создании статуса документа");
+
+            return response.DocumentStatus ?? throw new Exception("Сервер не вернул созданный статус документа.");
+        }
+
+        public async Task<DocumentStatus> UpdateAsync(DocumentStatus status)
+        {
+            var request = new UpdateDocumentStatusRequest { DocumentStatus = status };
+
+            DocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.UpdateDocumentStatusAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Изменить статус документа не удалось.",
+                "Ошибка при изменении статуса документа");
+
+            return response.DocumentStatus ?? throw new Exception("Сервер не вернул изменённый статус документа.");
+        }
+
+        public async Task<List<UndeletedItem>> DeleteAsync(IEnumerable<int> ids)
+        {
+            var request = new DeleteIdsDocumentStatusRequest();
+            request.Ids.AddRange(ids);
+
+            UndeletedIdsDocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.DeleteIdsDocumentStatusAsync(request).ResponseAsync);
+
+            // Частичное удаление — не ошибка вызова: сервер возвращает Ok и список неудалённых с причиной.
+            response.Result.EnsureOk(
+                "Удалить статусы документов не удалось.",
+                "Ошибка при удалении статусов документов");
+
+            return response.Undeleted.ToList();
+        }
+    }
+}

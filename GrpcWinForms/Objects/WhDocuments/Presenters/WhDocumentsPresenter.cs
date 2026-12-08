@@ -112,5 +112,39 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             return new List<TreeWhDocType>();
         }
 
+        public async Task<List<TreeWhDocType>> GetChildsWhDocTypes(DocumentType type)
+        {
+            try
+            {
+                if (type == null) type = new() { Code = "WHDocuments" };
+                List<TreeDocumentType> items = (await new DocumentTypesRepository().GetChildsAsync(type.Code, DocumentTypeFieldMasks.Tree))
+                    .Select(TreeDocumentType.From).ToList();
+                List<TreeWhDocType> whDocTypes = new List<TreeWhDocType>();
+                foreach (TreeDocumentType item in items)
+                {
+                    whDocTypes.Add(new TreeWhDocType
+                    {
+                        Id = item.Id,
+                        ParentId = item.ParentId,
+                        Name = item.Name,
+                        DocumentType = new DocumentType
+                        {
+                            Id = item.Id,
+                            Parent = item.Parent,
+                            Code = item.Code,
+                            Name = item.Name
+                        }
+                    });
+                }
+                return whDocTypes;
+
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message);
+            }
+            return new List<TreeWhDocType>();
+        }
+
     }
 }

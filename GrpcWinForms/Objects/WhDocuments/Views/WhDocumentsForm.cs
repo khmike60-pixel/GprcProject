@@ -63,6 +63,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         private void Setup()
         {
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+
             if (Period == null)
             {
                 Period = new PeriodBox();
@@ -73,10 +74,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         private async void WhDocumentsForm_Load(object sender, EventArgs e)
         {
             // Фильтрация по типу документа
-            if (Type == null) Type = new DocumentType() { Code = "WHDocuments" };
-            List<TreeWhDocType> treeWhDocTypes = await _presenter.GetWhDocTypes(Type);
+            if (Type == null) Type = new DocumentType() { Code = "WhDocuments" };
+            List<TreeWhDocType> treeWhDocTypes = await _presenter.GetChildsWhDocTypes(Type);
             tbType.BuildTree(treeWhDocTypes, false);
-            tbType.InitialNode = new TreeWhDocType() { Id = 16, Name = "Складские документы" };    // Текущее значение
+            DocumentType type = Find(Type, treeWhDocTypes);
+            tbType.InitialNode = new TreeWhDocType() { Id = type.Id, Name = type.Name };    // Текущее значение типа документа
+
             tbType.DropDownWidth = 350;
 
             // Фильтрация по складам
@@ -97,6 +100,13 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             _presenter.LoadWhDocuments();
             gridStockOperation.DataSource = Operations;
 
+        }
+
+        public DocumentType Find(DocumentType type, List<TreeWhDocType> types)
+        {
+            foreach (TreeWhDocType t in types)
+                if (t.DocumentType.Code == type.Code) return t.DocumentType;
+            return null;
         }
     }
 }

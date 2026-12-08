@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+option csharp_namespace = "GrpcCommonNet.Library.DocumentStatus";
+
+import "protos/common/general.proto";
+import "protos/common/documenttype.proto";
+
+package documentstatus;
+
+service DocumentStatusServices {
+	rpc GetDocumentStatuses(DocumentStatusFilterRequest) returns (ListDocumentStatusResponse);
+	rpc CreateDocumentStatus(CreateDocumentStatusRequest) returns (DocumentStatusResponse);
+	rpc UpdateDocumentStatus(UpdateDocumentStatusRequest) returns (DocumentStatusResponse);
+	// Единственный метод удаления: один статус удаляется списком из одного элемента
+	rpc DeleteIdsDocumentStatus(DeleteIdsDocumentStatusRequest) returns (UndeletedIdsDocumentStatusResponse);
+}
+
+message DocumentStatusFilterRequest {
+	int32 document_type_id = 1;						// Статусы этого типа документа
+}
+
+message ListDocumentStatusResponse {
+	Common.Result result = 1;
+	repeated Common.DocumentStatus document_statuses = 2;
+}
+
+message DocumentStatusResponse {
+	Common.Result result = 1;
+	Common.DocumentStatus document_status = 2;
+}
+
+message CreateDocumentStatusRequest {
+	Common.DocumentStatus document_status = 1;
+}
+
+// Тип документа (document_type_id) при изменении не меняется
+message UpdateDocumentStatusRequest {
+	Common.DocumentStatus document_status = 1;
+}
+
+message DeleteIdsDocumentStatusRequest {
+	repeated int32 ids = 1;
+}
+
+message UndeletedIdsDocumentStatusResponse {
+	Common.Result result = 1;
+	repeated Common.UndeletedItem undeleted = 2;	// Не удалённые id с причиной
+}

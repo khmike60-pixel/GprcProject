@@ -11,6 +11,7 @@ using GrpcCommonNet.Library.Geolocation;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Library.ApplicationUser;
 using GrpcCommonNet.Library.DocumentType;
+using GrpcCommonNet.Library.DocumentStatus;
 using GrpcCommonNet.Library.Department;
 using GrpcCommonNet.Library.Bank;
 using GrpcCommonNet.Library.Employee;
@@ -35,6 +36,7 @@ namespace GrpcWinForms.GrpcClients
         private static UnitServices.UnitServicesClient _unit;
         private static UserServices.UserServicesClient _user;
         private static DocumentTypeServices.DocumentTypeServicesClient _documenttype;
+        private static DocumentStatusServices.DocumentStatusServicesClient _documentstatus;
         private static DepartmentServices.DepartmentServicesClient _department;
         private static BankServices.BankServicesClient _bank;
         private static EmployeeServices.EmployeeServicesClient _employee;
@@ -63,6 +65,8 @@ namespace GrpcWinForms.GrpcClients
             _user ??= new UserServices.UserServicesClient(MainClass.Invoker);
         public static DocumentTypeServices.DocumentTypeServicesClient DocumentType =>
             _documenttype ??= new DocumentTypeServices.DocumentTypeServicesClient(MainClass.Invoker);
+        public static DocumentStatusServices.DocumentStatusServicesClient DocumentStatus =>
+            _documentstatus ??= new DocumentStatusServices.DocumentStatusServicesClient(MainClass.Invoker);
         public static DepartmentServices.DepartmentServicesClient Department =>
             _department ??= new DepartmentServices.DepartmentServicesClient(MainClass.Invoker);
         public static BankServices.BankServicesClient Bank =>

@@ -78,6 +78,32 @@ namespace GrpcCommonNet.Service.Repository
 
         }
 
+        public async Task<List<DocumentType>> GetChildsAsync(string head)
+        {
+            try
+            {
+                List<DocumentType> docTypes = new List<DocumentType>();
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("cwatis.DocType_GetChilds", conn);
+                cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("Code", head);
+
+                using var rdr = await cmd.ExecuteReaderAsync();
+
+                while (await rdr.ReadAsync())
+                    docTypes.Add(FillDocType(rdr));
+
+                return docTypes;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetChildsAsync: " + ex.Message);
+                throw;
+            }
+
+        }
+
         /// <summary>
         /// Создание типа через cwatis.DocType_Create: одна транзакция, пути ids/Parents заполняет процедура.
         /// Тип создаётся под любым узлом, код — из запроса.

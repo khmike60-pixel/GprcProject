@@ -25,7 +25,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<DocumentTypeResponse> GetDocumentType(DocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"ListApplication called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"GetDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
@@ -55,7 +55,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<ListDocumentTypeResponse> GetBranchDocumentTypes(DocumentTypeFilterRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"ListApplication called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"GetBranchDocumentTypes called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
@@ -78,10 +78,36 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
         }
     }
 
+    public override async Task<ListDocumentTypeResponse> GetChildsDocumentTypes(DocumentTypeFilterRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"GetChildsDocumentTypes called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+        try
+        {
+            ListDocumentTypeResponse response = new ListDocumentTypeResponse();
+            List<DocumentType> documentTypes = await _repo.GetChildsAsync(request.Head);
+            if (documentTypes == null)
+                return new ListDocumentTypeResponse { Result = new Result { Status = Status.NotFound } };
+            // Неизвестный код: процедура возвращает пустой список
+            if (documentTypes.Count == 0 && !string.IsNullOrWhiteSpace(request.Head))
+                return new ListDocumentTypeResponse { Result = new Result { Status = Status.NotFound, Message = "Тип документа с таким кодом не найден" } };
+            response.DocumentTypes.AddRange(documentTypes);
+            response.Result = new Result { Status = Status.Ok };
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new ListDocumentTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+
+        }
+    }
+
     public override async Task<DocumentTypeResponse> CreateDocumentType(CreateDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"ListApplication called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"CreateDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
         
         try
         {
@@ -110,7 +136,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<DocumentTypeResponse> UpdateDocumentType(UpdateDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"ListApplication called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"UpdateDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
@@ -136,7 +162,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<DocumentTypeResponse> MoveDocumentType(MoveDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"ListApplication called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"MoveDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
@@ -163,7 +189,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<DeleteDocumentTypeResponse> DeleteDocumentType(DeleteDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"DeleteCurrency called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"DeleteDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
@@ -188,7 +214,7 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
     public override async Task<UndeletedIdsDocumentTypeResponse> DeleteIdsDocumentType(DeleteIdsDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"UndeletedIdsDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"DeleteIdsDocumentType called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
         try
         {
             UndeletedIdsDocumentTypeResponse resp = new UndeletedIdsDocumentTypeResponse();

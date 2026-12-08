@@ -138,6 +138,7 @@ try
     builder.Services.AddSingleton<UnitRepository>();
     builder.Services.AddSingleton<UserRepository>();
     builder.Services.AddSingleton<DocumentTypeRepository>();
+    builder.Services.AddSingleton<DocumentStatusRepository>();
     builder.Services.AddSingleton<EmployeeRepository>();
     builder.Services.AddSingleton<SalePurchaseTypeRepository>();
     builder.Services.AddSingleton<StockRepository>();
@@ -181,6 +182,7 @@ try
     app.MapGrpcService<UnitServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<UserServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<DocumentTypeServiceImpl>().RequireAuthorization("DefaultPolicy");
+    app.MapGrpcService<DocumentStatusServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<EmployeeServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<SalePurchaseTypeServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<StockServiceImpl>().RequireAuthorization("DefaultPolicy");

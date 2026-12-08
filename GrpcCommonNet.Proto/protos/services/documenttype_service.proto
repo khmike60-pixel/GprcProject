@@ -16,6 +16,7 @@ service DocumentTypeServices {
 	rpc MoveDocumentType(MoveDocumentTypeRequest) returns (DocumentTypeResponse);
 	rpc DeleteDocumentType(DeleteDocumentTypeRequest) returns (DeleteDocumentTypeResponse);
 	rpc DeleteIdsDocumentType(DeleteIdsDocumentTypeRequest) returns (UndeletedIdsDocumentTypeResponse);
+	rpc GetChildsDocumentTypes(DocumentTypeFilterRequest) returns (ListDocumentTypeResponse);
 }
 
 

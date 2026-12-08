@@ -140,7 +140,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         public void ShowStatuses(TreeDocumentType documentType)
         {
-            using var form = new DocumentStatusesForm();
+            using var form = new DocumentStatusesForm { DocumentTypeId = documentType.Id };
             form.Text = $"Статусы: {documentType.Name}";
             form.ShowDialog(this);
         }
