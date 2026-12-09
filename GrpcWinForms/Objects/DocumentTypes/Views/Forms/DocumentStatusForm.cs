@@ -33,6 +33,15 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             set => numericUpDownOrder.Value = Math.Clamp(value, (int)numericUpDownOrder.Minimum, (int)numericUpDownOrder.Maximum);
         }
 
+        public bool KeyFieldsReadOnly
+        {
+            set
+            {
+                textBoxCode.ReadOnly = value;
+                numericUpDownOrder.Enabled = !value;
+            }
+        }
+
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 
         public void CloseWithResult(DialogResult result)

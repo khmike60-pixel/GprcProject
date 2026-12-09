@@ -1,22 +1,19 @@
 using GrpcCommonNet.Library.Common;
 using MySql.Data.MySqlClient;
+using System.Data;
 using System.Data.Common;
 
 namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
-    /// Статусы документов (таблица cwatis.documentstatuses, см. Sql/DocumentStatuses).
-    /// Нарушения правил (пустое имя/код, дубль кода у типа) приходят исключением с понятным текстом.
+    /// Статусы документов (таблица cwatis.documentstatuses, процедуры Sql/DocumentStatuses/DocStatus_*).
+    /// Статусы наследуются по дереву типов: у потомка их можно только дополнять,
+    /// код не меняется, наименование может отличаться на каждом уровне.
+    /// Нарушения правил приходят исключением с текстом из БД.
     /// </summary>
     public class DocumentStatusRepository
     {
-        private const string SelectSql = @"
-            SELECT DocumentStatus_Id, DocumentType_Id, DocumentStatus_Name,
-                   DocumentStatus_Short, DocumentStatus_Order, DocumentStatus_Code
-              FROM cwatis.documentstatuses";
-
         private const int MySqlDuplicateKey = 1062;
-        private const int MySqlForeignKeyFails = 1452;
 
         private readonly string _connectionString;
         private readonly ILogger<DocumentStatusRepository> _logger;
@@ -27,18 +24,16 @@ namespace GrpcCommonNet.Service.Repository
             _connectionString = configuration.GetConnectionString("MySql") ?? "";
         }
 
-        /// <summary>Статусы типа документа в порядке сортировки.</summary>
+        /// <summary>Статусы типа документа в порядке сортировки (с признаком наследования).</summary>
         public async Task<List<DocumentStatus>> GetByTypeAsync(int documentTypeId)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = SelectSql + @"
-                    WHERE DocumentType_Id = @typeId
-                    ORDER BY DocumentStatus_Order, DocumentStatus_Id";
-                cmd.Parameters.AddWithValue("@typeId", documentTypeId);
+                using var cmd = new MySqlCommand("cwatis.DocStatus_GetByType", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_type_id", documentTypeId);
 
                 var result = new List<DocumentStatus>();
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -53,6 +48,10 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        /// <summary>
+        /// Добавляет статус типу документа через cwatis.DocStatus_Create;
+        /// процедура копирует его во все подчинённые типы, где такого кода ещё нет.
+        /// </summary>
         public async Task<DocumentStatus?> CreateAsync(DocumentStatus status)
         {
             Validate(status, isNew: true);
@@ -61,30 +60,23 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
+                using var cmd = new MySqlCommand("cwatis.DocStatus_Create", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_type_id", status.DocumentTypeId);
+                cmd.Parameters.AddWithValue("p_code", status.Code.Trim());
+                cmd.Parameters.AddWithValue("p_name", status.Name.Trim());
+                cmd.Parameters.AddWithValue("p_short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
+                cmd.Parameters.AddWithValue("p_order", status.Order);
+                var pId = cmd.Parameters.Add("p_id", MySqlDbType.Int32);
+                pId.Direction = ParameterDirection.Output;
 
-                long newId;
-                using (var cmd = conn.CreateCommand())
-                {
-                    cmd.CommandText = @"
-                        INSERT INTO cwatis.documentstatuses
-                            (DocumentType_Id, DocumentStatus_Name, DocumentStatus_Short, DocumentStatus_Order, DocumentStatus_Code)
-                        VALUES (@typeId, @name, @short, @order, @code)";
-                    AddFields(cmd, status);
-                    cmd.Parameters.AddWithValue("@typeId", status.DocumentTypeId);
-
-                    await cmd.ExecuteNonQueryAsync();
-                    newId = cmd.LastInsertedId;
-                }
-
-                return await GetByIdAsync(conn, (int)newId);
+                // Процедура возвращает созданный статус в том же виде, что DocStatus_GetByType
+                using var rdr = await cmd.ExecuteReaderAsync();
+                return await rdr.ReadAsync() ? Fill(rdr) : null;
             }
             catch (MySqlException ex) when (ex.Number == MySqlDuplicateKey)
             {
                 throw new InvalidOperationException("Статус с таким кодом уже есть у этого типа документа", ex);
-            }
-            catch (MySqlException ex) when (ex.Number == MySqlForeignKeyFails)
-            {
-                throw new InvalidOperationException("Тип документа не найден", ex);
             }
             catch (Exception ex)
             {
@@ -93,7 +85,10 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Изменяет наименование, краткое наименование, порядок и код. Тип документа не меняется.</summary>
+        /// <summary>
+        /// Изменяет наименование и краткое наименование статуса через cwatis.DocStatus_Update.
+        /// Код, тип и порядок не меняются; у других типов наименования того же кода не меняются.
+        /// </summary>
         /// <returns>Изменённый статус; null — записи нет.</returns>
         public async Task<DocumentStatus?> UpdateAsync(DocumentStatus status)
         {
@@ -103,27 +98,14 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
+                using var cmd = new MySqlCommand("cwatis.DocStatus_Update", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_id", status.Id);
+                cmd.Parameters.AddWithValue("p_name", status.Name.Trim());
+                cmd.Parameters.AddWithValue("p_short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
 
-                using (var cmd = conn.CreateCommand())
-                {
-                    cmd.CommandText = @"
-                        UPDATE cwatis.documentstatuses
-                           SET DocumentStatus_Name  = @name,
-                               DocumentStatus_Short = @short,
-                               DocumentStatus_Order = @order,
-                               DocumentStatus_Code  = @code
-                         WHERE DocumentStatus_Id = @id";
-                    AddFields(cmd, status);
-                    cmd.Parameters.AddWithValue("@id", status.Id);
-                    await cmd.ExecuteNonQueryAsync();
-                }
-
-                // Нет записи — null: сервис отвечает NotFound
-                return await GetByIdAsync(conn, status.Id);
-            }
-            catch (MySqlException ex) when (ex.Number == MySqlDuplicateKey)
-            {
-                throw new InvalidOperationException("Статус с таким кодом уже есть у этого типа документа", ex);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                return await rdr.ReadAsync() ? Fill(rdr) : null;
             }
             catch (Exception ex)
             {
@@ -133,8 +115,9 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Единственный метод удаления: каждый id — отдельная команда, чтобы запрет по одному статусу
-        /// (например, ссылки из документов) не мешал остальным. Уже отсутствующая запись считается удалённой.
+        /// Единственный метод удаления: каждый id — отдельный вызов cwatis.DocStatus_Delete,
+        /// чтобы запрет по одному статусу не мешал остальным. Процедура удаляет статус и его копии
+        /// у подчинённых типов; унаследованный статус не удаляет. Отсутствующая запись считается удалённой.
         /// </summary>
         /// <returns>Не удалённые id с причиной (сообщение БД).</returns>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
@@ -150,9 +133,9 @@ namespace GrpcCommonNet.Service.Repository
                 {
                     try
                     {
-                        using var cmd = conn.CreateCommand();
-                        cmd.CommandText = "DELETE FROM cwatis.documentstatuses WHERE DocumentStatus_Id = @id";
-                        cmd.Parameters.AddWithValue("@id", id);
+                        using var cmd = new MySqlCommand("cwatis.DocStatus_Delete", conn);
+                        cmd.CommandType = CommandType.StoredProcedure;
+                        cmd.Parameters.AddWithValue("p_id", id);
                         await cmd.ExecuteNonQueryAsync();
                     }
                     catch (MySqlException ex)
@@ -172,32 +155,14 @@ namespace GrpcCommonNet.Service.Repository
 
         #region внутренние методы
 
-        private static async Task<DocumentStatus?> GetByIdAsync(MySqlConnection conn, int id)
-        {
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = SelectSql + " WHERE DocumentStatus_Id = @id";
-            cmd.Parameters.AddWithValue("@id", id);
-
-            using var rdr = await cmd.ExecuteReaderAsync();
-            return await rdr.ReadAsync() ? Fill(rdr) : null;
-        }
-
         private static void Validate(DocumentStatus status, bool isNew)
         {
             if (string.IsNullOrWhiteSpace(status.Name))
                 throw new InvalidOperationException("Укажите наименование статуса");
-            if (string.IsNullOrWhiteSpace(status.Code))
+            if (isNew && string.IsNullOrWhiteSpace(status.Code))
                 throw new InvalidOperationException("Укажите код статуса");
             if (isNew && status.DocumentTypeId <= 0)
                 throw new InvalidOperationException("Не указан тип документа");
-        }
-
-        private static void AddFields(MySqlCommand cmd, DocumentStatus status)
-        {
-            cmd.Parameters.AddWithValue("@name", status.Name.Trim());
-            cmd.Parameters.AddWithValue("@short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
-            cmd.Parameters.AddWithValue("@order", status.Order);
-            cmd.Parameters.AddWithValue("@code", status.Code.Trim());
         }
 
         private static DocumentStatus Fill(DbDataReader rdr)
@@ -209,7 +174,8 @@ namespace GrpcCommonNet.Service.Repository
                 Name = rdr["DocumentStatus_Name"] == DBNull.Value ? "" : rdr["DocumentStatus_Name"].ToString() ?? "",
                 Short = rdr["DocumentStatus_Short"] == DBNull.Value ? "" : rdr["DocumentStatus_Short"].ToString() ?? "",
                 Order = rdr["DocumentStatus_Order"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["DocumentStatus_Order"]),
-                Code = rdr["DocumentStatus_Code"] == DBNull.Value ? "" : rdr["DocumentStatus_Code"].ToString() ?? ""
+                Code = rdr["DocumentStatus_Code"] == DBNull.Value ? "" : rdr["DocumentStatus_Code"].ToString() ?? "",
+                IsInherited = rdr["IsInherited"] != DBNull.Value && Convert.ToInt32(rdr["IsInherited"]) != 0
             };
         }
 

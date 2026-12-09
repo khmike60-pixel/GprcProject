@@ -82,7 +82,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         {
             try
             {
-                if (type == null) type = new() { Code = "WHDocuments" };
+                if (type == null) type = new() { Code = "WhDocuments" };
                 List<TreeDocumentType> items = (await new DocumentTypesRepository().GetBranchAsync(type.Code, DocumentTypeFieldMasks.Tree))
                     .Select(TreeDocumentType.From).ToList();
                 List<TreeWhDocType> whDocTypes = new List<TreeWhDocType>();
@@ -116,7 +116,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         {
             try
             {
-                if (type == null) type = new() { Code = "WHDocuments" };
+                if (type == null) type = new() { Code = "WhDocuments" };
                 List<TreeDocumentType> items = (await new DocumentTypesRepository().GetChildsAsync(type.Code, DocumentTypeFieldMasks.Tree))
                     .Select(TreeDocumentType.From).ToList();
                 List<TreeWhDocType> whDocTypes = new List<TreeWhDocType>();

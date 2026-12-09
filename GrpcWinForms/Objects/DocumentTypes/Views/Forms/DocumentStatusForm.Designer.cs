@@ -53,7 +53,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             // textBoxName
             // 
             textBoxName.Location = new Point(150, 12);
-            textBoxName.MaxLength = 250;
+            textBoxName.MaxLength = 100;
             textBoxName.Name = "textBoxName";
             textBoxName.Size = new Size(238, 23);
             textBoxName.TabIndex = 1;
@@ -70,7 +70,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             // textBoxShort
             // 
             textBoxShort.Location = new Point(150, 45);
-            textBoxShort.MaxLength = 50;
+            textBoxShort.MaxLength = 20;
             textBoxShort.Name = "textBoxShort";
             textBoxShort.Size = new Size(238, 23);
             textBoxShort.TabIndex = 3;
@@ -105,7 +105,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             // textBoxCode
             // 
             textBoxCode.Location = new Point(150, 111);
-            textBoxCode.MaxLength = 50;
+            textBoxCode.MaxLength = 30;
             textBoxCode.Name = "textBoxCode";
             textBoxCode.Size = new Size(238, 23);
             textBoxCode.TabIndex = 7;

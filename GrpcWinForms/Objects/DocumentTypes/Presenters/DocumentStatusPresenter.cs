@@ -25,6 +25,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             view.ShortText = status.Short ?? string.Empty;
             view.OrderValue = status.Order;
             view.CodeText = status.Code ?? string.Empty;
+
+            // У существующего статуса меняются только наименования
+            view.KeyFieldsReadOnly = !view.IsNew;
         }
 
         /// <summary>Проверяет введённые значения и переносит их в модель.</summary>
@@ -38,7 +41,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             }
 
             string code = view.CodeText.Trim();
-            if (code.Length == 0)
+            if (view.IsNew && code.Length == 0)
             {
                 view.ShowMessage("Укажите код.", "Проверка данных");
                 return;
@@ -47,8 +50,11 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             DocumentStatus status = view.Status;
             status.Name = name;
             status.Short = view.ShortText.Trim();
-            status.Order = view.OrderValue;
-            status.Code = code;
+            if (view.IsNew)
+            {
+                status.Order = view.OrderValue;
+                status.Code = code;
+            }
 
             view.Status = status;
             view.CloseWithResult(System.Windows.Forms.DialogResult.OK);

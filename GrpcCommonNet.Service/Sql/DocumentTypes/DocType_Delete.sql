@@ -1,9 +1,9 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Delete`(IN p_id INT)
 begin
 -- ---------------------------------------------------------------------
--- Удаление типа. Только лист; предопределённый тип защищает триггер
--- trg_documenttypes_bd. Ссылки из документов (contracts и т.д.)
--- проверяют внешние ключи.
+-- Удаление типа. Только лист: тип с подчинёнными типами не удаляется.
+-- Статусы типа удаляются вместе с ним (ON DELETE CASCADE).
+-- Ссылки из документов (contracts и т.д.) проверяют внешние ключи.
 -- Используется: DocumentTypeRepository.DeleteByIdAsync, DeleteIdsAsync
 -- ---------------------------------------------------------------------
   DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;

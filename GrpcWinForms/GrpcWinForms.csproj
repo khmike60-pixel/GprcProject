@@ -15,14 +15,20 @@
     <Compile Remove="Objects\Contracts\Forms\ContractViews\**" />
     <Compile Remove="Objects\Geolocations\GeoForms\**" />
     <Compile Remove="Objects\Geolocations\Places\**" />
+    <Compile Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
+    <Compile Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
     <EmbeddedResource Remove="Controls\CurrencyType\**" />
     <EmbeddedResource Remove="Objects\Contracts\Forms\ContractViews\**" />
     <EmbeddedResource Remove="Objects\Geolocations\GeoForms\**" />
     <EmbeddedResource Remove="Objects\Geolocations\Places\**" />
+    <EmbeddedResource Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
+    <EmbeddedResource Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
     <None Remove="Controls\CurrencyType\**" />
     <None Remove="Objects\Contracts\Forms\ContractViews\**" />
     <None Remove="Objects\Geolocations\GeoForms\**" />
     <None Remove="Objects\Geolocations\Places\**" />
+    <None Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
+    <None Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
   </ItemGroup>
   <ItemGroup>
     <None Remove="Objects\Contracts\Forms\ContractsForm.resx~RF3ff13d93.TMP" />
@@ -83,7 +89,5 @@
     <Folder Include="Objects\Invoices\Presenters\" />
     <Folder Include="Objects\Invoices\Repositories\" />
     <Folder Include="Objects\Invoices\Models\" />
-    <Folder Include="Objects\WhDocuments\WhDocumentView\Request\" />
-    <Folder Include="Objects\WhDocuments\WhDocumentView\Order\" />
   </ItemGroup>
 </Project>

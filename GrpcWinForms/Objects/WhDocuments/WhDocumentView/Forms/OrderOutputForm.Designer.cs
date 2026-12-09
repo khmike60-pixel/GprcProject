@@ -63,9 +63,9 @@
             lOrderNo = new C1.Win.Input.C1Label();
             tbNo = new C1.Win.Input.C1TextBox();
             lOrderDate = new C1.Win.Input.C1Label();
-            tbDate = new C1.Win.Input.C1TextBox();
+            tbDate = new C1.Win.Calendar.C1DateEdit();
             lDateOperation = new C1.Win.Input.C1Label();
-            tbDateOperation = new C1.Win.Input.C1TextBox();
+            tbDateOperation = new C1.Win.Calendar.C1DateEdit();
             spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
@@ -460,17 +460,22 @@
             // 
             // tbDate
             // 
+            tbDate.ButtonsSettings.UpDownButton.Visible = false;
+            tbDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            tbDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            tbDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
             tbDate.Location = new Point(324, 18);
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
-            tbDate.Value = "";
             // 
             // lDateOperation
             // 
             lDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lDateOperation.AutoSize = true;
-            lDateOperation.Location = new Point(506, 18);
+            lDateOperation.Location = new Point(476, 18);
             lDateOperation.Name = "lDateOperation";
             lDateOperation.Size = new Size(98, 21);
             lDateOperation.TabIndex = 4;
@@ -479,11 +484,15 @@
             // tbDateOperation
             // 
             tbDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbDateOperation.Location = new Point(618, 17);
+            tbDateOperation.ButtonsSettings.UpDownButton.Visible = false;
+            tbDateOperation.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            tbDateOperation.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            tbDateOperation.CustomFormat = "dd.MM.yyyy HH:mm";
+            tbDateOperation.FormatType = C1.Win.Input.FormatType.CustomFormat;
+            tbDateOperation.Location = new Point(588, 17);
             tbDateOperation.Name = "tbDateOperation";
-            tbDateOperation.Size = new Size(100, 23);
+            tbDateOperation.Size = new Size(130, 23);
             tbDateOperation.TabIndex = 5;
-            tbDateOperation.Value = "";
             // 
             // spDetails
             // 
@@ -583,11 +592,11 @@
         private C1.Win.SplitContainer.C1SplitterPanel spDetails;
         private C1.Win.Command.C1DockingTab c1DockingTab1;
         private C1.Win.Command.C1DockingTabPage c1DockingTabPage1;
-        private C1.Win.Input.C1TextBox tbDate;
+        private C1.Win.Calendar.C1DateEdit tbDate;
         private C1.Win.Input.C1Label lOrderDate;
         private C1.Win.Input.C1TextBox tbNo;
         private C1.Win.Input.C1Label lOrderNo;
-        private C1.Win.Input.C1TextBox tbDateOperation;
+        private C1.Win.Calendar.C1DateEdit tbDateOperation;
         private C1.Win.Input.C1Label lDateOperation;
         private C1.Win.Input.C1Label lSender;
         private C1.Win.Input.C1ComboBox cbContragentType;
