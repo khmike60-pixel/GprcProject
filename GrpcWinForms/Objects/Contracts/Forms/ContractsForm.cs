@@ -38,8 +38,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms
     public partial class ContractsForm : Form
     {
         private static ContractServices.ContractServicesClient _service;
-        private Loader loaderContracts = new Loader();
-        private Loader loaderLines = new Loader();
+        //private Loader loaderContracts = new Loader();
+        //private Loader loaderLines = new Loader();
         private BindingList<Contract> contracts;
         private BindingList<Line> lines;
         private int rowCurrentContract;
@@ -54,8 +54,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                 return;
 
 
-            loaderContracts.Parent = smartGridContracts1;
-            loaderLines.Parent = smartGridLines1;
+            //loaderContracts.Parent = smartGridContracts1;
+            //loaderLines.Parent = smartGridLines1;
 
             companyBuyer.GetDataSourceFunc = CompanyFilterLoad;
             companySeller.GetDataSourceFunc = CompanyFilterLoad;
@@ -67,12 +67,13 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         #region Refresh списка контрактов и списка строк
 
-        private async void RefreshContract()
+        private async void RefreshContract(object sender, EventArgs e)
         {
             if (DesignMode) return;
             smartGridContracts1.Focus();
 
-            loaderContracts.ShowLoader();
+            //loaderContracts.ShowLoader();
+            Utils.SetBusy(true, sender);
             try
             {
                 ListContractsRequest request = new ListContractsRequest()
@@ -117,20 +118,22 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
                 //smartGridContracts1.Row = 0;
                 smartGridContracts1.Row = smartGridContracts1.Rows.Fixed;
-                RefreshLines();
+                RefreshLines(sender, e);
 
             }
             catch (Exception ex)
             {
-                loaderContracts.HideLoader();
+                //loaderContracts.HideLoader();
+                Utils.SetBusy(false, sender);
                 MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            loaderContracts.HideLoader();
+            //loaderContracts.HideLoader();
+            Utils.SetBusy(false, sender);
             return;
 
         }
 
-        private async void RefreshLines()
+        private async void RefreshLines(object sender, EventArgs e)
         {
             if (DesignMode) return;
 
@@ -146,7 +149,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                     return;
                 }
                 */
-                loaderLines.ShowLoader();
+                //loaderLines.ShowLoader();
+                Utils.SetBusy(true, smartGridLines1);
                 if (smartGridContracts1.Row >= smartGridContracts1.Rows.Fixed)
                 {
                     TreeContract _obj = smartGridContracts1.Rows[smartGridContracts1.Row].Node.Key as TreeContract;
@@ -162,12 +166,14 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                     lines = new BindingList<Line>(response.Lines);
                 }
                 smartGridLines1.DataSource = lines;
-                loaderLines.HideLoader();
+                //loaderLines.HideLoader();
+                Utils.SetBusy(false, smartGridLines1);
 
             }
             catch (Exception ex)
             {
-                loaderLines.HideLoader();
+                //loaderLines.HideLoader();
+                Utils.SetBusy(false, smartGridLines1);
                 MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
 
@@ -182,7 +188,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                 period1.Period.From = new DateTime(DateTime.Now.Year, 1, 1);
                 period1.Period.To = new DateTime(DateTime.Now.Year + 1, 1, 1).AddSeconds(-1);
 
-                RefreshContract();
+                RefreshContract(sender, e);
 
                 smartGridContracts1.AddSeparator();
                 smartGridContracts1.AddItemToContextMenu("Новый контракт",
@@ -265,7 +271,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         private void toolStripButtonRefresh_Click(object sender, EventArgs e)
         {
-           RefreshContract();
+           RefreshContract(sender, e);
         }
 
         private async void toolStripButtonDelete_Click(object sender, EventArgs e)
@@ -339,7 +345,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                     if (response.UndeletedIds.Count > 0)
                         MessageBox.Show("Данные, которые не удалось удалить остались выделенными.");
                     smartGridContracts1.Row = row;
-                    RefreshLines();
+                    RefreshLines(sender,  e);
                 }
             }
             catch (Exception ex)
@@ -379,7 +385,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
             rowCurrentContract = smartGridContracts1.Row;
             try
             {
-                RefreshLines();
+                RefreshLines(sender,e);
             }
             catch (Exception ex)
             {
@@ -556,7 +562,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         if (row == currentRow)
                         {
                             smartGridContracts1.Row = row;
-                            RefreshLines();
+                            RefreshLines(this, new EventArgs());
                         }
                         break;
                     case ContractChangeType.Created:
@@ -585,7 +591,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         smartGridContracts1.Rows.InsertNode(row, 0);
                         smartGridContracts1.Rows[row].Node.Key = newtreeContract;
                         smartGridContracts1.Row -= 1;
-                        RefreshLines();
+                        RefreshLines(this, new EventArgs());
                         break;
                 }
 

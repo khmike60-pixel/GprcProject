@@ -3,6 +3,7 @@ using Grpc.Core;
 using GrpcCommonNet.Library.Contract;
 using GrpcWinForms.Forms;
 using GrpcWinForms.Objects.Contracts.Models;
+using SmartLib;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -117,11 +118,23 @@ namespace GrpcWinForms.Models
         /// <param name="sender">Укажите форму, которая меняет курсор. Обычно это текущая форма (this).</param>
         public static void SetBusy(bool busy, object sender)
         {
-            if (sender.GetType() == typeof(Form)) {
-                Form form = (Form)sender;
-                form.Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
+            switch (sender)
+            {
+                case Form form:
+                    form.Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
+                    break;
+                case SmartGrid grid:
+                    grid.Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
+                    break;
+                case ToolStripButton btn:
+                    SetBusy(busy, btn.GetCurrentParent().Parent);
+                    break;
+                case Control control:
+                    SetBusy(busy, control.Parent);
+                    break;
+
             }
-       }
+        }
 
     }
 }

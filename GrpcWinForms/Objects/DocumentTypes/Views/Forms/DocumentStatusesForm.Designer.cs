@@ -53,7 +53,7 @@
             panel2.Dock = DockStyle.Fill;
             panel2.Location = new Point(0, 0);
             panel2.Name = "panel2";
-            panel2.Size = new Size(545, 450);
+            panel2.Size = new Size(991, 450);
             panel2.TabIndex = 3;
             // 
             // grid
@@ -80,7 +80,7 @@
             grid.Rows.Count = 51;
             grid.SelectedRows = (List<int>)resources.GetObject("grid.SelectedRows");
             grid.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            grid.Size = new Size(545, 419);
+            grid.Size = new Size(991, 419);
             grid.SortingType = SmartLib.SortingType.Descending;
             grid.StyleInfo = resources.GetString("grid.StyleInfo");
             grid.TabIndex = 3;
@@ -92,7 +92,7 @@
             toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDuplicate, btnEdit, btnDelete, btnRefresh, toolStripSeparator1 });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(545, 31);
+            toolStrip1.Size = new Size(991, 31);
             toolStrip1.TabIndex = 1;
             toolStrip1.Text = "toolStrip1";
             // 
@@ -155,7 +155,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(545, 450);
+            ClientSize = new Size(991, 450);
             Controls.Add(panel2);
             Name = "DocumentStatusesForm";
             Text = "Статусы ";

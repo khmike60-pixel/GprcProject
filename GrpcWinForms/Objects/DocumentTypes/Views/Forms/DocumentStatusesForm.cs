@@ -1,5 +1,6 @@
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Controls;
+using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
 using System.ComponentModel;
 
@@ -137,12 +138,20 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         private void DocumentStatusesForm_Load(object? sender, EventArgs e)
         {
+            Utils.SetBusy(true,sender);
+            toolStrip1.Enabled = false;
             ViewLoaded?.Invoke(this, EventArgs.Empty);
+            toolStrip1.Enabled = true;
+            Utils.SetBusy(false,sender);
         }
 
         private void btnRefresh_Click(object? sender, EventArgs e)
         {
+            Utils.SetBusy(true, sender);
+            toolStrip1.Enabled = false;
             RefreshRequested?.Invoke(this, EventArgs.Empty);
+            toolStrip1.Enabled = true;
+            Utils.SetBusy(false, sender);
         }
 
         private void btnNew_Click(object? sender, EventArgs e)

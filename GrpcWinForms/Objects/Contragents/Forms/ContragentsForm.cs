@@ -18,17 +18,14 @@ namespace GrpcWinForms.Objects.Contragents.Forms
     public partial class ContragentsForm : Form
     {
         private static ContragentServices.ContragentServicesClient _service;
-        private Loader loaderContragent = new Loader();
         int row = -1;
+
         public bool ModeEdit { get; set; } = false;
         public Contragent SelectedContragent { get; set; } = null;
 
         public ContragentsForm()
         {
             InitializeComponent();
-
-            loaderContragent.Parent = smartGrid1;
-            loaderContragent.Size = smartGrid1.Size;
 
             c1SplitterPanel2.Collapsed = true;
         }
@@ -41,7 +38,9 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
         private async Task<bool> Refresh(object sender, EventArgs e)
         {
-            loaderContragent.ShowLoader();
+
+            Utils.SetBusy(true, sender);
+            toolStrip1.Enabled = panel1.Enabled = false;
             try
             {
                 var type = comboBoxType.SelectedIndex == 0 ? ContragentTypeFilter.All :
@@ -53,7 +52,6 @@ namespace GrpcWinForms.Objects.Contragents.Forms
                     TypeFilter = type,
                     Taxno = string.IsNullOrWhiteSpace(textBoxTaxno.Text) ? String.Empty : textBoxTaxno.Text,
                     Name = string.IsNullOrWhiteSpace(textBoxName.Text) ? String.Empty : textBoxName.Text,
-                    //CountrySymbol = comboBoxCountry.SelectedValue.ToString() ?? String.Empty
                 };
                 request.FieldMask = new Google.Protobuf.WellKnownTypes.FieldMask()
                 {
@@ -70,12 +68,18 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
                 BindingList<Contragent> contragents = new BindingList<Contragent>(response.Contragents);
                 smartGrid1.DataSource = contragents;
-                loaderContragent.HideLoader();
+
+                toolStrip1.Enabled = panel1.Enabled = true;
+                Utils.SetBusy(false, sender);
+
                 return true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                toolStrip1.Enabled = panel1.Enabled = true;
+                Utils.SetBusy(false, sender);
+
                 return false;
                 // test
 

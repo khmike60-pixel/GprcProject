@@ -18,14 +18,13 @@ namespace GrpcWinForms.Forms
     public partial class LoginForm : Form, IAuth
     {
         private readonly string _application = Program.Configuration["Application:Name"].ToString();
-        private Loader loaderAuth = new Loader();
 
         public string LoginTxt { get => loginTextBox.Text; set => loginTextBox.Text = value; }
         public string PasswordTxt { get => passwordTextBox.Text; set => passwordTextBox.Text = value; }
 
         public LoginForm()
         {
-            loaderAuth.Parent = this;
+
             try
             {
                 // Читаем имя приложения и адрес службы из конфигурации
@@ -75,7 +74,7 @@ namespace GrpcWinForms.Forms
         {
 
             labelError.Visible = false;
-            loaderAuth.ShowLoader();
+            Utils.SetBusy(true, this);
 
             try
             {
@@ -89,7 +88,6 @@ namespace GrpcWinForms.Forms
 
                 // реальный вызов gRPC Auth
                 AuthResponse resp = await GrpcClients.GrpcClients.Auth.AuthAsync(req);
-                //loaderAuth.HideLoader();
 
                 if (resp.Result?.Status == Status.Ok)
                 {
@@ -98,14 +96,16 @@ namespace GrpcWinForms.Forms
                     if (string.IsNullOrWhiteSpace(token.AccessToken))
                     {
                         MessageBox.Show("Сервер вернул пустой токен", "Ошибка");
+                        Utils.SetBusy(false, sender);
                         return;
                     }
 
                     // сохраняем токен в фабрике клиента
                     MainClass.Token = token.AccessToken;
                     MainClass.User = resp.User;
-                    
+
                     this.DialogResult = DialogResult.OK;
+                    Utils.SetBusy(false, sender);
                     this.Close();
                 }
                 else
@@ -113,6 +113,7 @@ namespace GrpcWinForms.Forms
                     labelError.Text = "Ошибка  авторизации. Попробуйте еще раз";
                     labelError.Visible = true;
                 }
+
             }
             catch (RpcException ex)
             {
@@ -125,6 +126,10 @@ namespace GrpcWinForms.Forms
                 labelError.Text = "Ошибка";
                 labelError.Visible = true;
                 MessageBox.Show("Ошибка: " + ex.Message);
+            }
+            finally
+            {
+                Utils.SetBusy(false, this);
             }
         }
 

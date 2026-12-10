@@ -192,22 +192,23 @@ namespace GrpcWinForms.Forms
 
         private void DocumentTypesToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            string headCode = "";
             foreach (Form child in MdiChildren)
             {
-                if (child is DocumentTypesForm) { child.Activate(); return; }
+                if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
-            var f = new DocumentTypesForm { MdiParent = this };
+            var f = new DocumentTypesForm { MdiParent = this, HeadCode = headCode };
             f.Show();
         }
 
         private void ContractTypesToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            string headCode = "Contracts";
             foreach (Form child in MdiChildren)
             {
-                if (child is DocumentTypesForm) { child.Activate(); return; }
+                if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
-            var f = new DocumentTypesForm { MdiParent = this };
-            f.HeadCode = "Contracts";
+            var f = new DocumentTypesForm { MdiParent = this, HeadCode = "Contracts" };
             f.Show();
 
         }
@@ -309,12 +310,12 @@ namespace GrpcWinForms.Forms
 
         private void WhDocumentTypesToolStripMenuItem_Click(object sender, EventArgs e)
         {
+            string headCode = "WhDocuments";
             foreach (Form child in MdiChildren)
             {
-                if (child is DocumentTypesForm) { child.Activate(); return; }
+                if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode ) { child.Activate(); return; }
             }
-            var f = new DocumentTypesForm { MdiParent = this };
-            f.HeadCode = "WhDocuments";
+            var f = new DocumentTypesForm { MdiParent = this, HeadCode = "WhDocuments" };
             f.Show();
 
         }

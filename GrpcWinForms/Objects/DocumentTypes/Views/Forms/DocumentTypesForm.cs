@@ -10,7 +10,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
     public partial class DocumentTypesForm : Form, IDocumentTypesView
     {
         private readonly DocumentTypesPresenter presenter;
-        private readonly Loader loader = new Loader();
+        //private readonly Loader loader = new Loader();
         private DocumentType? selectedItem;
 
         public string HeadCode { get; set; } = string.Empty;
@@ -32,8 +32,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         public DocumentTypesForm()
         {
             InitializeComponent();
-            loader.Parent = gridDocumentTypes;
-            loader.Size = gridDocumentTypes.Size;
+            //loader.Parent = gridDocumentTypes;
+            //loader.Size = gridDocumentTypes.Size;
 
             presenter = new DocumentTypesPresenter(this);
         }
@@ -60,8 +60,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         public void ShowLoading(bool loading)
         {
-            if (loading) loader.ShowLoader();
-            else loader.HideLoader();
+            //if (loading) loader.ShowLoader();
+            //else loader.HideLoader();
         }
 
         public void ShowTree(IList<TreeDocumentType> items)
@@ -178,7 +178,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         private void ContractTypesForm_Load(object sender, EventArgs e)
         {
+            Utils.SetBusy(true, sender);
+            toolStrip1.Enabled = false;
             ViewLoaded?.Invoke(this, EventArgs.Empty);
+            toolStrip1.Enabled = true;
+            Utils.SetBusy(false, sender);
+
         }
 
         private void toolStripButtonRefresh_Click(object sender, EventArgs e)
