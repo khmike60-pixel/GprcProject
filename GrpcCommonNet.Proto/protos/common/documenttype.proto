@@ -46,3 +46,11 @@ message DocumentStatus {
 	string code = 6;					// Код базового статуса (DRAFT, CONFIRMED, EXECUTED, REJECTED, CANCELLED); пусто — небазовый статус. Не меняется
 	bool is_base = 7;					// Базовый статус: есть код, его обрабатывает программа
 }
+
+// Разрешённый переход между статусами одного типа документа.
+// Начальный статус документа — DRAFT; статус без переходов — финальный.
+message DocumentStatusTransition {
+	int32 id = 1;						// Идентификатор перехода
+	int32 from_status_id = 2;			// Из какого статуса
+	int32 to_status_id = 3;				// В какой статус
+}

@@ -154,7 +154,71 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        /// <summary>Переходы между статусами типа документа (cwatis.DocStatus_GetTransitions).</summary>
+        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("cwatis.DocStatus_GetTransitions", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_type_id", documentTypeId);
+
+                var result = new List<DocumentStatusTransition>();
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    result.Add(FillTransition(rdr));
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetTransitionsAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Заменяет все переходы из статуса через cwatis.DocStatus_SetTransitions (одна транзакция).
+        /// Пустой список — переходов нет, статус финальный. Переходить можно только в другой статус того же типа.
+        /// </summary>
+        /// <returns>Новые переходы из статуса.</returns>
+        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("cwatis.DocStatus_SetTransitions", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_from_id", fromStatusId);
+                // JSON-массив передаётся текстом: MySql.Data не распознаёт JSON в параметрах процедур
+                cmd.Parameters.AddWithValue("p_to_ids", "[" + string.Join(",", toStatusIds.Distinct()) + "]");
+
+                var result = new List<DocumentStatusTransition>();
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    result.Add(FillTransition(rdr));
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in SetTransitionsAsync: " + ex.Message);
+                throw;
+            }
+        }
+
         #region внутренние методы
+
+        private static DocumentStatusTransition FillTransition(DbDataReader rdr)
+        {
+            return new DocumentStatusTransition
+            {
+                Id = Convert.ToInt32(rdr["Transition_Id"]),
+                FromStatusId = Convert.ToInt32(rdr["FromStatus_Id"]),
+                ToStatusId = Convert.ToInt32(rdr["ToStatus_Id"])
+            };
+        }
 
         private static void Validate(DocumentStatus status, bool isNew)
         {

@@ -20,6 +20,18 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             }
         }
 
+        public static async void Run(IDocumentStatusTransitionsView view, Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Непредвиденная ошибка: " + ex.Message, "Ошибка");
+            }
+        }
+
         public static async void Run(IDocumentStatusDialogs dialogs, Func<Task> action)
         {
             try

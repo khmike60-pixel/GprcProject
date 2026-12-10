@@ -29,10 +29,25 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         /// <summary>Убирает удалённые статусы из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
         void RemoveStatuses(IEnumerable<DocumentStatus> statuses);
 
+        /// <summary>Переходы типа (заменяют все); грид показывает их в колонке «Следующие».</summary>
+        IList<DocumentStatusTransition> Transitions { set; }
+
+        /// <summary>Заменяет переходы одного статуса, обновляя только его ячейку «Следующие».</summary>
+        void ReplaceTransitionsFrom(int fromStatusId, IList<DocumentStatusTransition> transitions);
+
+        /// <summary>Открывает схему переходов типа (матрица «из — в»).</summary>
+        void ShowTransitionsMatrix();
+
         event EventHandler? ViewLoaded;
         event EventHandler? RefreshRequested;
         event EventHandler? CreateRequested;
         event EventHandler? EditRequested;
         event EventHandler? DeleteRequested;
+
+        /// <summary>Пользователь изменил переходы из статуса (сохраняются сразу).</summary>
+        event EventHandler<TransitionsChangedEventArgs>? TransitionsChangeRequested;
+
+        /// <summary>Пользователь открыл схему переходов.</summary>
+        event EventHandler? TransitionsMatrixRequested;
     }
 }

@@ -92,6 +92,42 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<ListDocumentStatusTransitionResponse> GetDocumentStatusTransitions(DocumentStatusFilterRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(GetDocumentStatusTransitions), request, context);
+
+            try
+            {
+                var response = new ListDocumentStatusTransitionResponse();
+                response.Transitions.AddRange(await _repo.GetTransitionsAsync(request.DocumentTypeId));
+                response.Result = new Result { Status = Status.Ok };
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListDocumentStatusTransitionResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<ListDocumentStatusTransitionResponse> SetDocumentStatusTransitions(SetDocumentStatusTransitionsRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(SetDocumentStatusTransitions), request, context);
+
+            try
+            {
+                var response = new ListDocumentStatusTransitionResponse();
+                response.Transitions.AddRange(await _repo.SetTransitionsAsync(request.FromStatusId, request.ToStatusIds));
+                response.Result = new Result { Status = Status.Ok };
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListDocumentStatusTransitionResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
         private void LogCall(string method, object request, ServerCallContext context)
         {
             UserData userData = new UserData().GetUserData(context);

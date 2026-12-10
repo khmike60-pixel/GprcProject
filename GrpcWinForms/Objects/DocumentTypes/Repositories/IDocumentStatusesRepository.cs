@@ -22,5 +22,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
         /// Частичное удаление не выбрасывает исключение: возвращаются неудалённые с причиной.
         /// </summary>
         Task<List<UndeletedItem>> DeleteAsync(IEnumerable<int> ids);
+
+        /// <summary>Переходы между статусами типа документа.</summary>
+        Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId);
+
+        /// <summary>Заменяет все переходы из статуса; пустой список — статус финальный.</summary>
+        /// <returns>Новые переходы из статуса (как их вернул сервер)</returns>
+        Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds);
     }
 }

@@ -26,6 +26,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             this.view.CreateRequested += (s, e) => SafeAsync.Run(this.view, CreateAsync);
             this.view.EditRequested += (s, e) => SafeAsync.Run(this.view, EditAsync);
             this.view.DeleteRequested += (s, e) => SafeAsync.Run(this.view, DeleteAsync);
+
+            this.view.TransitionsChangeRequested += (s, e) => SafeAsync.Run(this.view, () => ChangeTransitionsAsync(e));
+            this.view.TransitionsMatrixRequested += (s, e) => SafeAsync.Run(this.view, ShowTransitionsMatrixAsync);
         }
 
         /// <summary>Полная перезагрузка списка — только при открытии формы и по кнопке «Обновить».</summary>
@@ -35,6 +38,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             {
                 List<DocumentStatus> statuses = await repository.GetByTypeAsync(view.DocumentTypeId);
                 view.Statuses = new BindingList<DocumentStatus>(statuses);
+                view.Transitions = await repository.GetTransitionsAsync(view.DocumentTypeId);
             }
             catch (Exception ex)
             {
@@ -125,6 +129,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
 
                 view.RemoveStatuses(items.Where(i => !undeletedIds.Contains(i.Id)).ToList());
 
+                // Переходы удалённых статусов удалились вместе с ними
+                await ReloadTransitionsAsync();
+
                 if (undeleted.Count > 0)
                 {
                     var names = items.ToDictionary(i => i.Id, i => i.Name);
@@ -138,6 +145,40 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             catch (Exception ex)
             {
                 view.ShowMessage("Ошибка при удалении: " + ex.Message, "Ошибка");
+            }
+        }
+
+        /// <summary>Сохраняет переходы из статуса сразу после изменения в колонке «Следующие».</summary>
+        private async Task ChangeTransitionsAsync(TransitionsChangedEventArgs e)
+        {
+            try
+            {
+                List<DocumentStatusTransition> saved = await repository.SetTransitionsAsync(e.FromStatusId, e.ToStatusIds);
+                view.ReplaceTransitionsFrom(e.FromStatusId, saved);
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при изменении переходов: " + ex.Message, "Ошибка");
+                await ReloadTransitionsAsync();
+            }
+        }
+
+        /// <summary>Схема переходов меняет переходы сама; после её закрытия перечитываем их.</summary>
+        private async Task ShowTransitionsMatrixAsync()
+        {
+            view.ShowTransitionsMatrix();
+            await ReloadTransitionsAsync();
+        }
+
+        private async Task ReloadTransitionsAsync()
+        {
+            try
+            {
+                view.Transitions = await repository.GetTransitionsAsync(view.DocumentTypeId);
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при получении переходов: " + ex.Message, "Ошибка");
             }
         }
     }

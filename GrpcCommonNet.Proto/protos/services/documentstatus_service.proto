@@ -13,6 +13,10 @@ service DocumentStatusServices {
 	rpc UpdateDocumentStatus(UpdateDocumentStatusRequest) returns (DocumentStatusResponse);
 	// Единственный метод удаления: один статус удаляется списком из одного элемента
 	rpc DeleteIdsDocumentStatus(DeleteIdsDocumentStatusRequest) returns (UndeletedIdsDocumentStatusResponse);
+	// Переходы между статусами типа документа
+	rpc GetDocumentStatusTransitions(DocumentStatusFilterRequest) returns (ListDocumentStatusTransitionResponse);
+	// Заменяет все переходы из одного статуса; возвращает его новые переходы
+	rpc SetDocumentStatusTransitions(SetDocumentStatusTransitionsRequest) returns (ListDocumentStatusTransitionResponse);
 }
 
 message DocumentStatusFilterRequest {
@@ -45,4 +49,14 @@ message DeleteIdsDocumentStatusRequest {
 message UndeletedIdsDocumentStatusResponse {
 	Common.Result result = 1;
 	repeated Common.UndeletedItem undeleted = 2;	// Не удалённые id с причиной
+}
+
+message SetDocumentStatusTransitionsRequest {
+	int32 from_status_id = 1;						// Статус, переходы из которого заменяются
+	repeated int32 to_status_ids = 2;				// Статусы, в которые можно перейти; пусто — статус финальный
+}
+
+message ListDocumentStatusTransitionResponse {
+	Common.Result result = 1;
+	repeated Common.DocumentStatusTransition transitions = 2;
 }

@@ -63,5 +63,34 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
 
             return response.Undeleted.ToList();
         }
+
+        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId)
+        {
+            var request = new DocumentStatusFilterRequest { DocumentTypeId = documentTypeId };
+
+            ListDocumentStatusTransitionResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.GetDocumentStatusTransitionsAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Не удалось получить переходы статусов.",
+                "Ошибка при получении переходов статусов");
+
+            return response.Transitions.ToList();
+        }
+
+        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds)
+        {
+            var request = new SetDocumentStatusTransitionsRequest { FromStatusId = fromStatusId };
+            request.ToStatusIds.AddRange(toStatusIds);
+
+            ListDocumentStatusTransitionResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.SetDocumentStatusTransitionsAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Изменить переходы статуса не удалось.",
+                "Ошибка при изменении переходов статуса");
+
+            return response.Transitions.ToList();
+        }
     }
 }
