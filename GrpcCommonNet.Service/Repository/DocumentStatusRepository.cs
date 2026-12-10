@@ -7,8 +7,8 @@ namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
     /// Статусы документов (таблица cwatis.documentstatuses, процедуры Sql/DocumentStatuses/DocStatus_*).
-    /// Статусы наследуются по дереву типов: у потомка их можно только дополнять,
-    /// код не меняется, наименование может отличаться на каждом уровне.
+    /// Новый дочерний тип получает копию статусов родителя, дальше копии независимы.
+    /// Базовый статус имеет код (его обрабатывает программа), небазовый — без кода.
     /// Нарушения правил приходят исключением с текстом из БД.
     /// </summary>
     public class DocumentStatusRepository
@@ -24,7 +24,7 @@ namespace GrpcCommonNet.Service.Repository
             _connectionString = configuration.GetConnectionString("MySql") ?? "";
         }
 
-        /// <summary>Статусы типа документа в порядке сортировки (с признаком наследования).</summary>
+        /// <summary>Статусы типа документа в порядке сортировки (с признаком базового статуса).</summary>
         public async Task<List<DocumentStatus>> GetByTypeAsync(int documentTypeId)
         {
             try
@@ -49,8 +49,9 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Добавляет статус типу документа через cwatis.DocStatus_Create;
-        /// процедура копирует его во все подчинённые типы, где такого кода ещё нет.
+        /// Добавляет статус типу документа через cwatis.DocStatus_Create.
+        /// Пустой код — небазовый статус. Базовый статус процедура копирует во все подчинённые типы,
+        /// где такого кода ещё нет.
         /// </summary>
         public async Task<DocumentStatus?> CreateAsync(DocumentStatus status)
         {
@@ -63,7 +64,7 @@ namespace GrpcCommonNet.Service.Repository
                 using var cmd = new MySqlCommand("cwatis.DocStatus_Create", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("p_type_id", status.DocumentTypeId);
-                cmd.Parameters.AddWithValue("p_code", status.Code.Trim());
+                cmd.Parameters.AddWithValue("p_code", string.IsNullOrWhiteSpace(status.Code) ? DBNull.Value : status.Code.Trim());
                 cmd.Parameters.AddWithValue("p_name", status.Name.Trim());
                 cmd.Parameters.AddWithValue("p_short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
                 cmd.Parameters.AddWithValue("p_order", status.Order);
@@ -116,8 +117,8 @@ namespace GrpcCommonNet.Service.Repository
 
         /// <summary>
         /// Единственный метод удаления: каждый id — отдельный вызов cwatis.DocStatus_Delete,
-        /// чтобы запрет по одному статусу не мешал остальным. Процедура удаляет статус и его копии
-        /// у подчинённых типов; унаследованный статус не удаляет. Отсутствующая запись считается удалённой.
+        /// чтобы запрет по одному статусу не мешал остальным. Удаляется только статус этого типа,
+        /// копии у подчинённых типов остаются. Отсутствующая запись считается удалённой.
         /// </summary>
         /// <returns>Не удалённые id с причиной (сообщение БД).</returns>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
@@ -159,8 +160,6 @@ namespace GrpcCommonNet.Service.Repository
         {
             if (string.IsNullOrWhiteSpace(status.Name))
                 throw new InvalidOperationException("Укажите наименование статуса");
-            if (isNew && string.IsNullOrWhiteSpace(status.Code))
-                throw new InvalidOperationException("Укажите код статуса");
             if (isNew && status.DocumentTypeId <= 0)
                 throw new InvalidOperationException("Не указан тип документа");
         }
@@ -175,7 +174,7 @@ namespace GrpcCommonNet.Service.Repository
                 Short = rdr["DocumentStatus_Short"] == DBNull.Value ? "" : rdr["DocumentStatus_Short"].ToString() ?? "",
                 Order = rdr["DocumentStatus_Order"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["DocumentStatus_Order"]),
                 Code = rdr["DocumentStatus_Code"] == DBNull.Value ? "" : rdr["DocumentStatus_Code"].ToString() ?? "",
-                IsInherited = rdr["IsInherited"] != DBNull.Value && Convert.ToInt32(rdr["IsInherited"]) != 0
+                IsBase = rdr["IsBase"] != DBNull.Value && Convert.ToInt32(rdr["IsBase"]) != 0
             };
         }
 

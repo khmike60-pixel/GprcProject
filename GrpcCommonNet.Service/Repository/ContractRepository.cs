@@ -295,7 +295,7 @@ public class ContractRepository
                                         contract_Number = @CNumber, contract_Name = @CName, contract_DocName = @DocName, 
                                         CurrencyId = @CurrId, CurrencyPaymentId = @CurrPayId, 
                                         Sum = @Sum, Amount = @Amount, SumVat = @SumVat, IsVat = @IsVat, VatPrc = @VatPrc, 
-                                        contract_State = @CState, contract_data = @CData, IsContract = @IsCont, IsOrder = @IsOrd, DocumentType_Id = @DocTypeId, 
+                                        contract_data = @CData, IsContract = @IsCont, IsOrder = @IsOrd, DocumentType_Id = @DocTypeId, 
                                         SDid = @SDid,
                                         ProjectTypes = @ProjTypes, TemplDoc_Id = @TemplDocId, Comment = @Comment, 
 --                                        create_at = @CreateAt, create_by = @CreateBy, create_userid = @CreateUid, 
@@ -350,7 +350,6 @@ public class ContractRepository
                 p.AddWithValue("@SumVat", MyConvert.ToDecimal(contract.SumVat));
                 p.AddWithValue("@IsVat", contract.IsVat);
                 p.AddWithValue("@VatPrc", MyConvert.ToDecimal(contract.VatPrc));
-                p.AddWithValue("@CState", contract.State.ToString());
                 p.AddWithValue("@CData", contract.Data?.ToString()); // JSON как строка
                 p.AddWithValue("@IsCont", null);                    // _contract.IsContract
                 p.AddWithValue("@IsOrd", null);        // _contract.IsOrder
@@ -458,7 +457,7 @@ public class ContractRepository
                                         contract_Number , contract_Name , contract_DocName , 
                                         CurrencyId , CurrencyPaymentId , 
                                         Sum , Amount , SumVat , IsVat , VatPrc , 
-                                        contract_State , contract_data , IsContract , IsOrder , DocumentType_Id , 
+                                        contract_data , IsContract , IsOrder , DocumentType_Id , 
                                         SDid ,
                                         ProjectTypes , TemplDoc_Id , Comment , 
                                         create_at , create_by , create_userid , 
@@ -476,7 +475,7 @@ public class ContractRepository
                                         @CNumber, @CName, @DocName, 
                                         @CurrId, @CurrPayId, 
                                         @Sum, @Amount, @SumVat, @IsVat, @VatPrc, 
-                                        @CState, @CData, @IsCont, @IsOrd, @DocTypeId, 
+                                        @CData, @IsCont, @IsOrd, @DocTypeId, 
                                         @SDid,
                                         @ProjTypes, @TemplDocId, @Comment, 
                                         @CreateAt, @CreateBy, @CreateUid, 
@@ -529,7 +528,6 @@ public class ContractRepository
                 p.AddWithValue("@SumVat", MyConvert.ToDecimal(contract.SumVat));
                 p.AddWithValue("@IsVat", contract.IsVat);
                 p.AddWithValue("@VatPrc", MyConvert.ToDecimal(contract.VatPrc));
-                p.AddWithValue("@CState", contract.State);
                 p.AddWithValue("@CData", contract.Data?.ToString()); // JSON как строка
                 p.AddWithValue("@IsCont", null);                    // _contract.IsContract
                 p.AddWithValue("@IsOrd", null);        // _contract.IsOrder
@@ -1088,10 +1086,6 @@ public class ContractRepository
                     updateFields.Add("VatPrc = @VatPrc");
                     parameters.Add(new MySqlParameter("@VatPrc", MyConvert.ToDecimal(contract.VatPrc)));
                     break;
-                case "contract_State":
-                    updateFields.Add("contract_State = @contract_State");
-                    parameters.Add(new MySqlParameter("@contract_State", contract.State));
-                    break;
                 case "contract_data":
                     updateFields.Add("contract_data = @contract_data");
                     parameters.Add(new MySqlParameter("@contract_data", contract.Data));
@@ -1265,8 +1259,6 @@ public class ContractRepository
         parameters.Add(new MySqlParameter("@IsVat", contract.IsVat));
         updateFields.Add("VatPrc = @VatPrc");
         parameters.Add(new MySqlParameter("@VatPrc", MyConvert.ToDecimal(contract.VatPrc)));
-        updateFields.Add("contract_State = @contract_State");
-        parameters.Add(new MySqlParameter("@contract_State", contract.State.ToString()));
         updateFields.Add("contract_data = @contract_data");
         parameters.Add(new MySqlParameter("@contract_data", contract.Data.ToString()));
         updateFields.Add("DocumentType_Id = @DocumentType_Id");
@@ -1371,13 +1363,6 @@ public class ContractRepository
             rdr["ProjectTypes"].ToString() == ProjectTypes.Sale.ToString() ? ProjectTypes.Sale :
             ProjectTypes.Standart;
 
-        contract.State = 
-            rdr["contract_State"].ToString() == ContractState.Draft.ToString() ? ContractState.Draft :
-            rdr["contract_State"].ToString() == ContractState.SentToClient.ToString() ? ContractState.SentToClient :
-            rdr["contract_State"].ToString() == ContractState.Signed.ToString() ? ContractState.Signed :
-            rdr["contract_State"].ToString() == ContractState.Active.ToString() ? ContractState.Active :
-            rdr["contract_State"].ToString() == ContractState.Complited.ToString() ? ContractState.Complited :
-            ContractState.Draft;
 
         contract.DocName = rdr["contract_DocName"] == DBNull.Value ? "" : rdr["contract_DocName"].ToString();
 
@@ -1512,13 +1497,6 @@ public class ContractRepository
             rdr["ProjectTypes"].ToString() == ProjectTypes.Project.ToString() ? ProjectTypes.Project :
             rdr["ProjectTypes"].ToString() == ProjectTypes.Sale.ToString() ? ProjectTypes.Sale :
             ProjectTypes.Standart;
-        nodeContract.Contract.State = 
-            rdr["contract_State"].ToString() == ContractState.Draft.ToString() ? ContractState.Draft:
-            rdr["contract_State"].ToString() == ContractState.SentToClient.ToString() ? ContractState.SentToClient :
-            rdr["contract_State"].ToString() == ContractState.Signed.ToString() ? ContractState.Signed :
-            rdr["contract_State"].ToString() == ContractState.Active.ToString() ? ContractState.Active :
-            rdr["contract_State"].ToString() == ContractState.Complited.ToString() ? ContractState.Complited :
-            ContractState.Draft;
 
         /*
 		root_date,

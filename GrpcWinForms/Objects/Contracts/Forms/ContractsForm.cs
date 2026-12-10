@@ -246,13 +246,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
             TreeContract rowNode = smartGridContracts1.Rows[row].Node.Key as TreeContract;
             //Contract contract = (Contract)smartGridContracts1.Rows[row].DataSource;
 
-            if (rowNode.StateEnum >= ContractState.Signed )
-            {
-                MessageBox.Show(String.Join(Environment.NewLine,
-                    "Документ уже подлписан.",
-                    "Редактирование недоступно."), "Предупреждение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+            // Запрет редактирования подписанного контракта вернётся с новой схемой статусов
             Contract _contract = new Contract()
             {
                 Id = rowNode.ContractId,
@@ -556,13 +550,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         newtreeContract.Seller = e.Contract.Seller?.Name;
                         newtreeContract.Buyer = e.Contract.Buyer?.Name;
                         newtreeContract.Sum = MyConvert.ToDecimal(e.Contract.Sum);
-                        newtreeContract.StateEnum = e.Contract.State;
-                        newtreeContract.State = e.Contract.State == ContractState.Draft ? "" :                  // Новый
-                                          e.Contract.State == ContractState.SentToClient ? "передан" :          // передан клиенту
-                                          e.Contract.State == ContractState.Signed ? "подписан" :               // подписан
-                                          e.Contract.State == ContractState.Active ? "активен" :                // Активен, есть операции
-                                          e.Contract.State == ContractState.Complited ? "исполнен" :            // Исполнен / Завершен
-                                          "";
+                        newtreeContract.State = "";                                     // Статусы контрактов переходят на общую схему
 
                         row = foundNode.Row.Index;
                         if (row == currentRow)

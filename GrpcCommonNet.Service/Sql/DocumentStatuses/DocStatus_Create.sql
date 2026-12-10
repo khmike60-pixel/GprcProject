@@ -8,22 +8,30 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocStatus_Create`(
 begin
 -- =====================================================================
 -- Добавление статуса типу документа одной транзакцией.
---   * Код обязателен и уникален в пределах типа; после создания не меняется.
---   * Статус копируется во все подчинённые типы, где кода ещё нет
---     (у потомка статусы родителя только дополняются).
---   * p_order = 0 или NULL — следующий после максимального у типа (+10).
--- Результат: OUT p_id и одна строка — статус типа (s.*, IsInherited).
+--   * p_code пустой — небазовый статус (без кода, только для показа).
+--     Иначе код должен быть в documentstatus_base и не повторяться у типа.
+--   * p_order = 0 или NULL: для базового — порядок из справочника, если
+--     он свободен, иначе следующий после максимального (+10).
+--     Порядок уникален в пределах типа.
+--   * Базовый статус копируется во все подчинённые типы, где такого кода
+--     ещё нет (порядок тот же, если свободен, иначе после максимального).
+--     Небазовый статус в подчинённые типы не копируется.
+--     Переходы для нового статуса не создаются — их задают отдельно.
+-- Результат: OUT p_id и одна строка — статус (s.*, IsBase).
 -- Используется: DocumentStatusRepository.CreateAsync
 -- =====================================================================
   DECLARE v_dummy INT;
+  DECLARE v_code  VARCHAR(30);
   DECLARE v_order INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN ROLLBACK; RESIGNAL; END;
 
+  SET v_code = NULLIF(TRIM(p_code), '');
   IF COALESCE(TRIM(p_name), '') = '' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите наименование статуса';
   END IF;
-  IF COALESCE(TRIM(p_code), '') = '' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите код статуса';
+  IF v_code IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM cwatis.documentstatus_base WHERE DocumentStatus_Code = v_code) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Такого кода нет среди базовых статусов';
   END IF;
 
   START TRANSACTION;
@@ -33,40 +41,55 @@ begin
   IF v_dummy IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа не найден';
   END IF;
-  IF EXISTS (SELECT 1 FROM cwatis.documentstatuses
-              WHERE DocumentType_id = p_type_id AND DocumentStatus_Code = TRIM(p_code)) THEN
+  IF v_code IS NOT NULL AND EXISTS (SELECT 1 FROM cwatis.documentstatuses
+                                     WHERE DocumentType_id = p_type_id AND DocumentStatus_Code = v_code) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Статус с таким кодом уже есть у этого типа документа';
   END IF;
 
   SET v_order = NULLIF(p_order, 0);
+  IF v_order IS NULL AND v_code IS NOT NULL THEN
+    SET v_order = (SELECT DocumentStatus_Order FROM cwatis.documentstatus_base WHERE DocumentStatus_Code = v_code);
+    IF EXISTS (SELECT 1 FROM cwatis.documentstatuses
+                WHERE DocumentType_id = p_type_id AND DocumentStatus_Order = v_order) THEN
+      SET v_order = NULL;
+    END IF;
+  END IF;
   IF v_order IS NULL THEN
     SET v_order = (SELECT COALESCE(MAX(DocumentStatus_Order), 0) + 10
                      FROM cwatis.documentstatuses WHERE DocumentType_id = p_type_id);
+  ELSEIF EXISTS (SELECT 1 FROM cwatis.documentstatuses
+                  WHERE DocumentType_id = p_type_id AND DocumentStatus_Order = v_order) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У типа уже есть статус с таким порядком';
   END IF;
 
   INSERT INTO cwatis.documentstatuses
     (DocumentType_id, DocumentStatus_Code, DocumentStatus_Name, DocumentStatus_Short, DocumentStatus_Order)
   VALUES
-    (p_type_id, TRIM(p_code), TRIM(p_name), NULLIF(TRIM(p_short), ''), v_order);
+    (p_type_id, v_code, TRIM(p_name), NULLIF(TRIM(p_short), ''), v_order);
   SET p_id = LAST_INSERT_ID();
 
-  -- копия во все подчинённые типы, где такого кода ещё нет
-  INSERT INTO cwatis.documentstatuses
-    (DocumentType_id, DocumentStatus_Code, DocumentStatus_Name, DocumentStatus_Short, DocumentStatus_Order)
-  WITH RECURSIVE sub AS (
-    SELECT DocumentType_Id AS id FROM cwatis.documenttypes WHERE ParentId = p_type_id
-    UNION ALL
-    SELECT c.DocumentType_Id FROM cwatis.documenttypes c JOIN sub ON c.ParentId = sub.id
-  )
-  SELECT sub.id, s.DocumentStatus_Code, s.DocumentStatus_Name, s.DocumentStatus_Short, s.DocumentStatus_Order
-    FROM sub
-    JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = p_id
-   WHERE NOT EXISTS (SELECT 1 FROM cwatis.documentstatuses x
-                      WHERE x.DocumentType_id = sub.id
-                        AND x.DocumentStatus_Code = s.DocumentStatus_Code);
+  -- базовый статус — копия во все подчинённые типы, где такого кода ещё нет
+  IF v_code IS NOT NULL THEN
+    INSERT INTO cwatis.documentstatuses
+      (DocumentType_id, DocumentStatus_Code, DocumentStatus_Name, DocumentStatus_Short, DocumentStatus_Order)
+    WITH RECURSIVE sub AS (
+      SELECT DocumentType_Id AS id FROM cwatis.documenttypes WHERE ParentId = p_type_id
+      UNION ALL
+      SELECT c.DocumentType_Id FROM cwatis.documenttypes c JOIN sub ON c.ParentId = sub.id
+    )
+    SELECT sub.id, v_code, TRIM(p_name), NULLIF(TRIM(p_short), ''),
+           IF(EXISTS (SELECT 1 FROM cwatis.documentstatuses o
+                       WHERE o.DocumentType_id = sub.id AND o.DocumentStatus_Order = v_order),
+              (SELECT MAX(o.DocumentStatus_Order) + 10 FROM cwatis.documentstatuses o
+                WHERE o.DocumentType_id = sub.id),
+              v_order)
+      FROM sub
+     WHERE NOT EXISTS (SELECT 1 FROM cwatis.documentstatuses x
+                        WHERE x.DocumentType_id = sub.id AND x.DocumentStatus_Code = v_code);
+  END IF;
   COMMIT;
 
-  SELECT s.*, 0 AS IsInherited
+  SELECT s.*, (s.DocumentStatus_Code IS NOT NULL) AS IsBase
     FROM cwatis.documentstatuses s
    WHERE s.DocumentStatus_Id = p_id;
 END

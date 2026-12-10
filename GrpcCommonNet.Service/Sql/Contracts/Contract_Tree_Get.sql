@@ -35,7 +35,6 @@ begin
 			c.contract_shipperName,
 			c.contract_data, 
 			c.ProjectTypes,
-			c.Contract_State,
 			0 AS tree_level,
 			c.contract_id AS root_id,
 			c.contract_date AS root_date,
@@ -76,7 +75,6 @@ begin
 			c.contract_shipperName,
 			c.contract_data, 
 			c.ProjectTypes,
-			c.Contract_State,
 			ct.tree_level + 1 AS tree_level,
 			ct.root_id,
 			ct.root_date,
@@ -152,7 +150,6 @@ begin
 			td1.contract_shipperName AS first_shipperName,
 			td1.contract_data AS first_contract_data,
 			td1.ProjectTypes AS first_ProjectTypes,
-			td1.Contract_State AS first_Contract_State,
 			td1.path AS first_path,
 			td1.tree_level AS first_tree_level,
 			MAX(td2.contract_date) AS last_agreement_date,
@@ -204,7 +201,7 @@ begin
 			td1.contract_consigneeId, td1.contract_consigneeName,
 			td1.contract_shipperId, td1.contract_shipperName,
 			td1.contract_data, td1.ProjectTypes,
-			td1.Contract_State, td1.path, td1.tree_level
+			td1.path, td1.tree_level
 	),
 	expanded AS (
 		-- 1. FRAME_ROOT - рамочные контракты
@@ -240,7 +237,6 @@ begin
 			td.contract_shipperName,
 			td.contract_data, 
 			td.ProjectTypes,
-			td.Contract_State,
 			td.path,
 			td.tree_level AS original_level,
 			td.root_id AS sort_id,
@@ -293,7 +289,6 @@ begin
 			la.first_shipperName AS contract_shipperName,
 			la.first_contract_data AS contract_data,
 			la.first_ProjectTypes AS ProjectTypes,
-			la.first_Contract_State AS Contract_State,
 			la.first_path AS path,
 			la.first_tree_level AS original_level,
 			la.root_id AS sort_id,
@@ -338,7 +333,6 @@ begin
 			td.contract_shipperName,
 			td.contract_data, 
 			td.ProjectTypes,
-			td.Contract_State,
 			td.path,
 			td.tree_level AS original_level,
 			td.root_id AS sort_id,
@@ -384,7 +378,6 @@ begin
 			td.contract_shipperName,
 			td.contract_data, 
 			td.ProjectTypes,
-			td.Contract_State,
 			td.path,
 			td.tree_level AS original_level,
 			td.root_id AS sort_id,
@@ -436,7 +429,6 @@ begin
 			td.contract_shipperName,
 			td.contract_data, 
 			td.ProjectTypes,
-			td.Contract_State,
 			td.path,
 			td.tree_level AS original_level,
 			CASE 
@@ -484,8 +476,7 @@ begin
 		contract_shipperId, 
 		contract_shipperName,
 		contract_data, 
-		ProjectTypes,
-		Contract_State
+		ProjectTypes
 	FROM expanded
 	where 1 = 1
 		and (_WithAgreement = 1 or node_type in ('contract_without_agreements', 'frame_root', 'root'))

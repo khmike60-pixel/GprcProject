@@ -314,7 +314,7 @@ namespace GrpcWinForms.Forms
                 if (child is DocumentTypesForm) { child.Activate(); return; }
             }
             var f = new DocumentTypesForm { MdiParent = this };
-            f.HeadCode = "WHDocuments";
+            f.HeadCode = "WhDocuments";
             f.Show();
 
         }
@@ -430,7 +430,7 @@ namespace GrpcWinForms.Forms
 
         private void RequestAllToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            DocumentType documentType = new() { Code = "WhRequests" };
+            DocumentType documentType = new() { Code = "WhDocuments" };   // узла «Заявки» больше нет: все складские документы
             foreach (Form child in MdiChildren)
             {
                 if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)

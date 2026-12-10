@@ -553,30 +553,11 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
         private async void toolStripButtonState_Click(object sender, EventArgs e)
         {
-            try
-            {
-                using (StateForm form = new StateForm() { Contract = contract })
-                {
-                    if (form.ShowDialog() == DialogResult.OK)
-                    {
-                        contract.State = form.Contract.State;
-                        ContractRequest request = new ContractRequest()
-                        {
-                            Contract = contract,
-                            FieldMask = new FieldMask() { Paths = { "contract_State" } }
-                        };
-
-                        Contract contractResponse = await ContractRepository.UpdateContractAsync(request);
-                        // должен быть обновлен только статус документа. Переписать UpdateContract
-                        if (contractResponse == null) return;
-                        ContractEventService.Instance.RaiseContractChanged(contractResponse, ContractChangeType.Updated);
-                    }
-                }
-            }
-            catch (Exception ex )
-            {
-                MessageBox.Show("Ошибка изменения статуса документа");
-            }
+            // Старая схема состояний контракта (StateForm) удалена;
+            // смена статуса вернётся с общей схемой статусов документов
+            await Task.CompletedTask;
+            MessageBox.Show("Изменение статуса контракта временно недоступно: контракты переводятся на новую схему статусов.",
+                "Статус документа", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void toolStripButtonEdit_Click(object sender, EventArgs e)

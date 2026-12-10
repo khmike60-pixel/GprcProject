@@ -40,12 +40,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
                 return;
             }
 
-            string code = view.CodeText.Trim();
-            if (view.IsNew && code.Length == 0)
-            {
-                view.ShowMessage("Укажите код.", "Проверка данных");
-                return;
-            }
+            // Пустой код — небазовый статус (только для показа)
+            string code = view.CodeText.Trim().ToUpperInvariant();
 
             DocumentStatus status = view.Status;
             status.Name = name;

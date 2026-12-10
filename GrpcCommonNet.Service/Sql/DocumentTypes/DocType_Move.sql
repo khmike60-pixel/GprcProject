@@ -3,9 +3,8 @@ begin
 -- ---------------------------------------------------------------------
 -- Перенос узла (со всем поддеревом) к другому родителю.
 -- p_new_parent_id = NULL — в корень.
--- Узел и его поддерево получают недостающие статусы нового родителя
--- (DocStatus__InheritSubtree); свои статусы поддерева сохраняются.
--- Зависит от: DocType__RebuildSubtree, DocStatus__InheritSubtree
+-- Статусы и переходы узла и поддерева не меняются.
+-- Зависит от: DocType__RebuildSubtree
 -- Используется: DocumentTypeRepository.MoveDocumentTypeAsync
 -- ---------------------------------------------------------------------
   DECLARE v_dummy INT;
@@ -40,6 +39,5 @@ begin
 
   UPDATE cwatis.documenttypes SET ParentId = p_new_parent_id WHERE DocumentType_Id = p_id;
   CALL cwatis.DocType__RebuildSubtree(p_id);
-  CALL cwatis.DocStatus__InheritSubtree(p_id);
   COMMIT;
 END

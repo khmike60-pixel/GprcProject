@@ -21,9 +21,9 @@ begin
 -- Тип можно создать под любым узлом (или в корне), код задаёт пользователь.
 -- Код обязателен и уникален (ключ uq_documenttypes_code).
 -- Ссылочные параметры со значением 0 и пустые строки записываются как NULL.
--- Новый тип получает копию статусов родителя (DocStatus__InheritSubtree).
+-- Новый тип получает копию статусов и переходов родителя (DocStatus__CopyFromParent).
 -- Результат: OUT p_id и одна строка — созданный тип (t.*, ParentName).
--- Зависит от: DocType__RebuildSubtree, DocStatus__InheritSubtree
+-- Зависит от: DocType__RebuildSubtree, DocStatus__CopyFromParent
 -- Используется: DocumentTypeRepository.CreateDocumentTypeAsync
 -- =====================================================================
   DECLARE v_dummy INT;
@@ -65,7 +65,7 @@ begin
   SET p_id = LAST_INSERT_ID();
 
   CALL cwatis.DocType__RebuildSubtree(p_id);
-  CALL cwatis.DocStatus__InheritSubtree(p_id);
+  CALL cwatis.DocStatus__CopyFromParent(p_id);
   COMMIT;
 
   SELECT t.*, p.DocumentType_Name AS ParentName

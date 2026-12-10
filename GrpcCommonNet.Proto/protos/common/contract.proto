@@ -36,14 +36,6 @@ message Nomenclature {
 	Common.Unit unit = 3;
 }
 
-enum ContractState {
-	DRAFT  = 0;				// новый
-	SENT_TO_CLIENT = 1;		// Передан заказчику
-	SIGNED = 2;				// Подписан заказчиком
-	ACTIVE = 3;				// Активен, есть операции
-	COMPLITED = 4;			// Контракт исполнен
-}
-
 enum ProjectTypes {
 	STANDART = 0;
 	PROJECT =  1;
@@ -97,7 +89,8 @@ message Contract {
   google.protobuf.Int32Value root_id = 3;									// Ссылка на Первичный контракт (основной) 
   google.protobuf.Int32Value previous_id = 4;								// Ссылка на Предыдущую запись, из которой "порождена" данная (цепочка допсоглашений)
   Common.DocumentType type_contract = 5;				// Тип контракта
-  ContractState state = 6;										// Статус контракта (новый, выдан клиенту, заключен, в работе, завершен)
+  reserved 6;											// Был state (ContractState): статусы контрактов переходят на общую схему статусов документов
+  reserved "state";
 
   // Контрагенты по контракту
   Common.Contragent seller = 7;							// Продавец (структура)

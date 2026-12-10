@@ -34,7 +34,6 @@ namespace GrpcWinForms.Objects.Contracts.Models
         public DateTime? DateExpiried {  get; set; }
         public int? Contract_RootId { get; set; }
         public string State {  get; set; }
-        public ContractState StateEnum { get; set; }
 
         public TreeContract FromNodeContract(NodeContract node)
         {
@@ -64,13 +63,7 @@ namespace GrpcWinForms.Objects.Contracts.Models
                 TypeCode = node.Contract.TypeContract.Code,
                 TypeForm = node.Contract.TypeContract.Form,
                 Contract_RootId = node.Contract.RootId,
-                StateEnum = node.Contract.State,
-                State = node.Contract.State == ContractState.Draft ? "" :                   // Новый
-                        node.Contract.State == ContractState.SentToClient ? "передан" :     // передан клиенту
-                        node.Contract.State == ContractState.Signed ? "подписан" :          // подписан
-                        node.Contract.State == ContractState.Active ? "активен" :           // Активен, есть операции
-                        node.Contract.State == ContractState.Complited ? "исполнен" :       // Исполнен / Завершен
-                        ""
+                State = ""                                                          // Статусы контрактов переходят на общую схему
             };
             return treeContract;
         }
