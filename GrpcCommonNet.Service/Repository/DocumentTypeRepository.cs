@@ -225,9 +225,8 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Удаление типа через cwatis.DocType_Delete.
-        /// false — записи нет. Запреты (есть потомки, предопределённый тип, ссылки из документов)
-        /// приходят исключением с текстом из БД.
+        /// Удаление одного типа через cwatis.DocType_Delete.
+        /// false — записи нет. Если тип не удалён (есть подчинённые типы или ссылки из документов) — исключение.
         /// </summary>
         public async Task<bool> DeleteByIdAsync(int id)
         {
@@ -235,7 +234,19 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await DeleteOneAsync(conn, id);
+
+                using (var check = conn.CreateCommand())
+                {
+                    check.CommandText = "SELECT COUNT(*) FROM cwatis.documenttypes WHERE DocumentType_Id = @Id";
+                    check.Parameters.AddWithValue("@Id", id);
+                    if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
+                        return false;
+                }
+
+                var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocType_Delete", new[] { id });
+                if (undeleted.Count > 0)
+                    throw new InvalidOperationException("Тип документа не удалён: у него есть подчинённые типы или на него ссылаются документы");
+                return true;
             }
             catch (Exception ex)
             {
@@ -245,45 +256,17 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Групповое удаление: каждый id — отдельный вызов cwatis.DocType_Delete.
-        /// Если в списке есть и родитель, и потомок, порядок не важен: не удалившиеся записи
-        /// повторяются, пока есть прогресс. Возвращает не удалённые id с причиной.
+        /// Групповое удаление одним вызовом cwatis.DocType_Delete.
+        /// Родитель и его потомки из одного списка удаляются за раз.
+        /// Возвращает не удалённые id (причина пока не передаётся).
         /// </summary>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
         {
             try
             {
-                var pending = ids.Distinct().ToList();
-                var reasons = new Dictionary<int, string>();
-                if (pending.Count == 0) return new List<UndeletedItem>();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-
-                bool progress = true;
-                while (progress && pending.Count > 0)
-                {
-                    progress = false;
-                    foreach (var id in pending.ToList())
-                    {
-                        try
-                        {
-                            // Удалён или уже отсутствует — в список не удалённых не попадает (как раньше)
-                            bool deleted = await DeleteOneAsync(conn, id);
-                            pending.Remove(id);
-                            reasons.Remove(id);
-                            if (deleted) progress = true;
-                        }
-                        catch (MySqlException ex)
-                        {
-                            reasons[id] = ex.Message;
-                        }
-                    }
-                }
-
-                return pending
-                    .Select(id => new UndeletedItem { Id = id, Reason = reasons.TryGetValue(id, out var r) ? r : "" })
-                    .ToList();
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocType_Delete", ids);
             }
             catch (Exception ex)
             {
@@ -334,24 +317,6 @@ namespace GrpcCommonNet.Service.Repository
 
             return docType;
 
-        }
-
-        // Удаление одного типа на открытом соединении. false — записи нет.
-        private static async Task<bool> DeleteOneAsync(MySqlConnection conn, int id)
-        {
-            using (var check = conn.CreateCommand())
-            {
-                check.CommandText = "SELECT COUNT(*) FROM cwatis.documenttypes WHERE DocumentType_Id = @Id";
-                check.Parameters.AddWithValue("@Id", id);
-                if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
-                    return false;
-            }
-
-            using var cmd = new MySqlCommand("cwatis.DocType_Delete", conn);
-            cmd.CommandType = System.Data.CommandType.StoredProcedure;
-            cmd.Parameters.AddWithValue("p_id", id);
-            await cmd.ExecuteNonQueryAsync();
-            return true;
         }
 
         // 0 — нет ссылки: в БД пишется NULL

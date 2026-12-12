@@ -1,0 +1,722 @@
+﻿using Google.Protobuf.WellKnownTypes;
+using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.WhDocument;
+using GrpcCommonNet.Proto.Utils;
+using GrpcCommonNet.Service.Models;
+using MySql.Data.MySqlClient;
+using System.Data;
+using System.Data.Common;
+using System.Text;
+using ContractModel = GrpcCommonNet.Library.Contract.Contract;
+using WhDocumentModel = GrpcCommonNet.Library.Common.WhDocument;
+
+namespace GrpcCommonNet.Service.Repository
+{
+    /// <summary>
+    /// Складские документы (cwatis.wh_documents, wh_document_lines, whdocument_status_marks).
+    /// Чтение — SQL в репозитории; запись — процедуры Sql/WhDocuments/WhDoc_*.
+    /// Создание и изменение идут одной транзакцией: заголовок, затем каждая строка.
+    /// После записи документ перечитывается из БД: его могут изменить процедуры и триггеры.
+    /// Нарушения правил приходят исключением с текстом из БД.
+    /// </summary>
+    public class WhDocumentRepository
+    {
+        // Поля заголовка, которые меняет WhDoc_Update (имена как в proto WhDocument)
+        private static readonly HashSet<string> HeaderFields = new()
+        {
+            "number", "date", "date_operation", "contragent_from", "contragent_to",
+            "location_from", "location_to", "is_own_transfer", "contract", "request",
+            "basis", "currency", "comment"
+        };
+        private const string LinesField = "lines";
+        private const string StatusMarksField = "status_marks";
+
+        private readonly string _connectionString;
+        private readonly ILogger<WhDocumentRepository> _logger;
+
+        public WhDocumentRepository(ILogger<WhDocumentRepository> logger, IConfiguration configuration)
+        {
+            _logger = logger;
+            _connectionString = configuration.GetConnectionString("MySql") ?? "";
+        }
+
+        #region чтение
+
+        /// <summary>
+        /// Список документов: заголовки и итоги по строкам, без строк и дат статусов.
+        /// Отбор по ветке типов (type_code и все подчинённые типы), датам, контрагентам,
+        /// местам (с вложенными), вхождению номера и статусу. Пустые значения — без отбора.
+        /// </summary>
+        public async Task<List<WhDocumentModel>> GetListAsync(WhDocumentFilterRequest filter)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = conn.CreateCommand();
+
+                var ctes = new List<string>();
+                var where = new StringBuilder(" WHERE 1 = 1");
+
+                if (!string.IsNullOrWhiteSpace(filter.TypeCode))
+                {
+                    ctes.Add(@"type_branch AS (
+                        SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t WHERE t.DocumentType_Code = @TypeCode
+                        UNION
+                        SELECT t.DocumentType_Id FROM cwatis.documenttypes t JOIN type_branch b ON t.ParentId = b.id)");
+                    where.Append(" AND d.DocumentType_Id IN (SELECT id FROM type_branch)");
+                    cmd.Parameters.AddWithValue("@TypeCode", filter.TypeCode.Trim());
+                }
+                if (filter.LocationFromId > 0)
+                {
+                    ctes.Add(LocationBranchCte("loc_from_branch", "@LocationFromId"));
+                    where.Append(" AND d.LocationFrom_Id IN (SELECT id FROM loc_from_branch)");
+                    cmd.Parameters.AddWithValue("@LocationFromId", filter.LocationFromId);
+                }
+                if (filter.LocationToId > 0)
+                {
+                    ctes.Add(LocationBranchCte("loc_to_branch", "@LocationToId"));
+                    where.Append(" AND d.LocationTo_Id IN (SELECT id FROM loc_to_branch)");
+                    cmd.Parameters.AddWithValue("@LocationToId", filter.LocationToId);
+                }
+                if (filter.DateFrom != null)
+                {
+                    where.Append(" AND d.WhDocument_Date >= @DateFrom");
+                    cmd.Parameters.AddWithValue("@DateFrom", ToLocalDate(filter.DateFrom));
+                }
+                if (filter.DateTo != null)
+                {
+                    where.Append(" AND d.WhDocument_Date <= @DateTo");
+                    cmd.Parameters.AddWithValue("@DateTo", ToLocalDate(filter.DateTo));
+                }
+                if (filter.ContragentFromId > 0)
+                {
+                    where.Append(" AND d.ContragentFrom_Id = @ContragentFromId");
+                    cmd.Parameters.AddWithValue("@ContragentFromId", filter.ContragentFromId);
+                }
+                if (filter.ContragentToId > 0)
+                {
+                    where.Append(" AND d.ContragentTo_Id = @ContragentToId");
+                    cmd.Parameters.AddWithValue("@ContragentToId", filter.ContragentToId);
+                }
+                if (!string.IsNullOrWhiteSpace(filter.Number))
+                {
+                    where.Append(" AND d.WhDocument_Number LIKE CONCAT('%', @Number, '%')");
+                    cmd.Parameters.AddWithValue("@Number", filter.Number.Trim());
+                }
+                if (filter.StatusId > 0)
+                {
+                    where.Append(" AND d.DocumentStatus_Id = @StatusId");
+                    cmd.Parameters.AddWithValue("@StatusId", filter.StatusId);
+                }
+
+                cmd.CommandText =
+                    (ctes.Count > 0 ? "WITH RECURSIVE " + string.Join(",\n", ctes) + "\n" : "")
+                    + HeaderSelect
+                    + where
+                    + " ORDER BY d.WhDocument_Date DESC, d.WhDocument_Id DESC";
+
+                var list = new List<WhDocumentModel>();
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    list.Add(FillDocument(rdr));
+                return list;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetListAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Один документ. Строки и даты статусов читаются, если маска пуста
+        /// или содержит "lines" / "status_marks". null — документа нет.
+        /// </summary>
+        public async Task<WhDocumentModel?> GetByIdAsync(int id, FieldMask? mask = null)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await ReadDocumentAsync(conn, id, mask);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetByIdAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        #endregion
+
+        #region запись
+
+        /// <summary>
+        /// Создание: заголовок (WhDoc_Create, статус DRAFT) и каждая строка (WhDocLine_Create)
+        /// одной транзакцией. Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> CreateAsync(WhDocumentModel document, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+
+                int id;
+                try
+                {
+                    id = await CreateHeaderAsync(conn, tx, document, user);
+                    await CreateLinesAsync(conn, tx, id, document.Lines, user);
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, id, null)
+                    ?? throw new InvalidOperationException("Созданный документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in CreateAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Изменение документа в статусе DRAFT одной транзакцией.
+        /// Меняются поля заголовка из маски; "lines" в маске — строки заменяются целиком.
+        /// Пустая маска — все поля заголовка и строки.
+        /// Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> UpdateAsync(WhDocumentModel document, FieldMask? mask, UserData user)
+        {
+            try
+            {
+                if (document.Id <= 0)
+                    throw new ArgumentException("Не указан документ");
+
+                var paths = (mask?.Paths ?? Enumerable.Empty<string>())
+                    .Select(p => p.Split('.')[0].Trim().ToLowerInvariant())
+                    .Where(p => p != "")
+                    .Distinct()
+                    .ToList();
+
+                var wrong = paths.Where(p => !HeaderFields.Contains(p) && p != LinesField).ToList();
+                if (wrong.Count > 0)
+                    throw new ArgumentException("Эти поля документа нельзя изменить: " + string.Join(", ", wrong));
+
+                bool all = paths.Count == 0;
+                var headerMask = all ? HeaderFields.ToList() : paths.Where(HeaderFields.Contains).ToList();
+                bool replaceLines = all || paths.Contains(LinesField);
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    await UpdateHeaderAsync(conn, tx, document, headerMask, user);
+                    if (replaceLines)
+                    {
+                        await DeleteLinesAsync(conn, tx, document.Id);
+                        await CreateLinesAsync(conn, tx, document.Id, document.Lines, user);
+                    }
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, document.Id, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in UpdateAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Удаление по списку одним вызовом cwatis.WhDoc_Delete.
+        /// Удаляются только документы в статусе DRAFT, на которые не ссылаются другие документы.
+        /// </summary>
+        /// <returns>Не удалённые id (причина пока не передаётся).</returns>
+        public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDoc_Delete", ids);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in DeleteIdsAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Перевод в статус по разрешённым переходам (cwatis.WhDoc_SetStatus, своя транзакция).
+        /// Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> SetStatusAsync(int id, int statusId, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                using (var cmd = new MySqlCommand("cwatis.WhDoc_SetStatus", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_id", id);
+                    cmd.Parameters.AddWithValue("p_status_id", statusId);
+                    AddUser(cmd, user);
+                    await cmd.ExecuteNonQueryAsync();
+                }
+
+                return await ReadDocumentAsync(conn, id, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in SetStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        #endregion
+
+        #region внутренние методы: запись
+
+        private static async Task<int> CreateHeaderAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d, UserData user)
+        {
+            using var cmd = new MySqlCommand("cwatis.WhDoc_Create", conn, tx);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("p_type_id", d.Type?.Id ?? 0);
+            AddHeaderFields(cmd, d);
+            AddUser(cmd, user);
+            var pId = new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output };
+            cmd.Parameters.Add(pId);
+            await cmd.ExecuteNonQueryAsync();
+            return Convert.ToInt32(pId.Value);
+        }
+
+        private static async Task UpdateHeaderAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d,
+            IEnumerable<string> headerMask, UserData user)
+        {
+            using var cmd = new MySqlCommand("cwatis.WhDoc_Update", conn, tx);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("p_id", d.Id);
+            cmd.Parameters.AddWithValue("p_mask", string.Join(",", headerMask));
+            AddHeaderFields(cmd, d);
+            AddUser(cmd, user);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
+        // Поля заголовка в порядке параметров WhDoc_Create / WhDoc_Update (после p_type_id / p_mask)
+        private static void AddHeaderFields(MySqlCommand cmd, WhDocumentModel d)
+        {
+            var p = cmd.Parameters;
+            p.AddWithValue("p_number", DbNullIfEmpty(d.Number));
+            p.AddWithValue("p_date", d.Date == null ? DBNull.Value : ToLocalDate(d.Date));
+            p.AddWithValue("p_date_operation", d.DateOperation == null ? DBNull.Value : ToLocalDateTime(d.DateOperation));
+            p.AddWithValue("p_contragent_from_id", DbNullIfZero(d.ContragentFrom?.Id ?? 0));
+            p.AddWithValue("p_contragent_to_id", DbNullIfZero(d.ContragentTo?.Id ?? 0));
+            p.AddWithValue("p_location_from_id", DbNullIfZero(d.LocationFrom?.Id ?? 0));
+            p.AddWithValue("p_location_to_id", DbNullIfZero(d.LocationTo?.Id ?? 0));
+            p.AddWithValue("p_is_own_transfer", d.IsOwnTransfer ? 1 : 0);
+            p.AddWithValue("p_contract_id", DbNullIfZero(d.Contract?.Id ?? 0));
+            p.AddWithValue("p_request_id", DbNullIfZero(d.Request?.Id ?? 0));
+            p.AddWithValue("p_basis_id", DbNullIfZero(d.Basis?.Id ?? 0));
+            p.AddWithValue("p_currency_id", DbNullIfZero(d.Currency?.Id ?? 0));
+            p.AddWithValue("p_comment", DbNullIfEmpty(d.Comment));
+        }
+
+        private static async Task CreateLinesAsync(MySqlConnection conn, MySqlTransaction tx, int documentId,
+            IEnumerable<WhDocumentLine> lines, UserData user)
+        {
+            foreach (var line in lines)
+            {
+                using var cmd = new MySqlCommand("cwatis.WhDocLine_Create", conn, tx);
+                cmd.CommandType = CommandType.StoredProcedure;
+                var p = cmd.Parameters;
+                p.AddWithValue("p_document_id", documentId);
+                p.AddWithValue("p_order", line.Order);                  // 0 — следующий номер
+                p.AddWithValue("p_good_id", line.Product?.Id ?? 0);
+                p.AddWithValue("p_name", DbNullIfEmpty(line.Name));
+                p.AddWithValue("p_unit_id", DbNullIfZero(line.Unit?.Id ?? 0));
+                p.AddWithValue("p_qty", DecimalOrNull(line.Quantity));
+                p.AddWithValue("p_price", DecimalOrNull(line.Price));
+                p.AddWithValue("p_amount", DecimalOrNull(line.Amount));
+                p.AddWithValue("p_vat_prc", DecimalOrNull(line.VatPrc));
+                p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
+                p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
+                p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
+                AddUser(cmd, user);
+                p.Add(new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output });
+                await cmd.ExecuteNonQueryAsync();
+            }
+        }
+
+        // Все строки документа удаляются через WhDocLine_Delete: процедура проверяет статус DRAFT
+        private static async Task DeleteLinesAsync(MySqlConnection conn, MySqlTransaction tx, int documentId)
+        {
+            var ids = new List<int>();
+            using (var cmd = new MySqlCommand(
+                "SELECT WhDocLine_Id FROM cwatis.wh_document_lines WHERE WhDocument_Id = @Id", conn, tx))
+            {
+                cmd.Parameters.AddWithValue("@Id", documentId);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    ids.Add(rdr.GetInt32(0));
+            }
+
+            var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDocLine_Delete", ids, tx);
+            if (undeleted.Count > 0)
+                throw new InvalidOperationException("Строки документа не удалены: документ не в статусе DRAFT");
+        }
+
+        private static void AddUser(MySqlCommand cmd, UserData user)
+        {
+            cmd.Parameters.AddWithValue("p_user_id", int.TryParse(user.UserId, out int uid) && uid > 0 ? uid : DBNull.Value);
+            cmd.Parameters.AddWithValue("p_user_by", DbNullIfEmpty(user.UserCode));
+        }
+
+        #endregion
+
+        #region внутренние методы: чтение
+
+        private const string HeaderSelect = @"
+            SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.WhDocument_Number,
+                   d.WhDocument_Date, d.WhDocument_DateOperation, d.IsOwnTransfer, d.WhDocument_Comment,
+                   d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
+                   t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
+                   s.DocumentStatus_Code, s.DocumentStatus_Name, s.DocumentStatus_Short, s.DocumentStatus_Order,
+                   d.LocationFrom_Id, lf.location_name AS LocFrom_Name, lf.location_names AS LocFrom_Names,
+                   lf.location_type AS LocFrom_Type, lf.location_ParentId AS LocFrom_ParentId,
+                   d.LocationTo_Id, lt.location_name AS LocTo_Name, lt.location_names AS LocTo_Names,
+                   lt.location_type AS LocTo_Type, lt.location_ParentId AS LocTo_ParentId,
+                   d.ContragentFrom_Id, cf.MCODE_SUBJ AS CgFrom_Name, cf.TYPE_SUBJ AS CgFrom_Type,
+                   cf.TIN_SUBJ AS CgFrom_Tin, cf.PIN_SUBJ AS CgFrom_Pin, cf.Prefix AS CgFrom_Prefix,
+                   d.ContragentTo_Id, ct.MCODE_SUBJ AS CgTo_Name, ct.TYPE_SUBJ AS CgTo_Type,
+                   ct.TIN_SUBJ AS CgTo_Tin, ct.PIN_SUBJ AS CgTo_Pin, ct.Prefix AS CgTo_Prefix,
+                   d.Contract_Id, c.contract_Number, c.contract_Date, c.contract_Name,
+                   d.Request_Id, r.WhDocument_Number AS Req_Number, r.WhDocument_Date AS Req_Date,
+                   r.DocumentType_Id AS Req_TypeId, rt.DocumentType_Code AS Req_TypeCode, rt.DocumentType_Name AS Req_TypeName,
+                   d.Basis_Id, b.WhDocument_Number AS Bas_Number, b.WhDocument_Date AS Bas_Date,
+                   b.DocumentType_Id AS Bas_TypeId, bt.DocumentType_Code AS Bas_TypeCode, bt.DocumentType_Name AS Bas_TypeName,
+                   d.CurrencyId, cur.Abbrev AS Cur_Abbrev, cur.Code AS Cur_Code, cur.Name AS Cur_Name,
+                   tot.Amount AS Tot_Amount, tot.SumVat AS Tot_SumVat, tot.Sum AS Tot_Sum
+              FROM cwatis.wh_documents d
+              JOIN cwatis.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
+              LEFT JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
+              LEFT JOIN global_db.locations lf ON lf.location_id = d.LocationFrom_Id
+              LEFT JOIN global_db.locations lt ON lt.location_id = d.LocationTo_Id
+              LEFT JOIN global_db.m_subject cf ON cf.ID_M_SUBJ = d.ContragentFrom_Id
+              LEFT JOIN global_db.m_subject ct ON ct.ID_M_SUBJ = d.ContragentTo_Id
+              LEFT JOIN cwatis.contracts c ON c.contract_id = d.Contract_Id
+              LEFT JOIN cwatis.wh_documents r ON r.WhDocument_Id = d.Request_Id
+              LEFT JOIN cwatis.documenttypes rt ON rt.DocumentType_Id = r.DocumentType_Id
+              LEFT JOIN cwatis.wh_documents b ON b.WhDocument_Id = d.Basis_Id
+              LEFT JOIN cwatis.documenttypes bt ON bt.DocumentType_Id = b.DocumentType_Id
+              LEFT JOIN global_db.rfr_currency cur ON cur.CurrencyId = d.CurrencyId
+              LEFT JOIN LATERAL (
+                     SELECT SUM(l.WhDocLine_Amount) AS Amount, SUM(l.WhDocLine_SumVat) AS SumVat, SUM(l.WhDocLine_Sum) AS Sum
+                       FROM cwatis.wh_document_lines l
+                      WHERE l.WhDocument_Id = d.WhDocument_Id) tot ON TRUE
+            ";
+
+        private const string LinesSelect = @"
+            SELECT l.WhDocLine_Id, l.WhDocument_Id, l.WhDocLine_Order, l.MGoodGroupId, l.WhDocLine_Name, l.UnitId,
+                   l.WhDocLine_Qty, l.WhDocLine_Price, l.WhDocLine_Amount, l.WhDocLine_VatPrc,
+                   l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment,
+                   l.create_at, l.create_by, l.create_userid, l.update_at, l.update_by, l.update_userid,
+                   g.MCode AS Good_MCode, g.Name AS Good_Name, g.OurGoodCode AS Good_OurCode,
+                   g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId,
+                   u.Short AS Unit_Short, u.Code AS Unit_Code
+              FROM cwatis.wh_document_lines l
+              LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.MGoodGroupId
+              LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
+             WHERE l.WhDocument_Id = @Id
+             ORDER BY l.WhDocLine_Order";
+
+        private const string MarksSelect = @"
+            SELECT m.Mark_Id, m.DocumentStatus_Id, m.create_at, m.create_by, m.create_userid,
+                   s.DocumentType_id, s.DocumentStatus_Code, s.DocumentStatus_Name,
+                   s.DocumentStatus_Short, s.DocumentStatus_Order
+              FROM cwatis.whdocument_status_marks m
+              JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = m.DocumentStatus_Id
+             WHERE m.WhDocument_Id = @Id
+             ORDER BY s.DocumentStatus_Order";
+
+        private static string LocationBranchCte(string name, string param) => $@"{name} AS (
+                        SELECT l.location_id AS id FROM global_db.locations l WHERE l.location_id = {param}
+                        UNION
+                        SELECT l.location_id FROM global_db.locations l JOIN {name} b ON l.location_ParentId = b.id)";
+
+        private async Task<WhDocumentModel?> ReadDocumentAsync(MySqlConnection conn, int id, FieldMask? mask)
+        {
+            WhDocumentModel? doc = null;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = HeaderSelect + " WHERE d.WhDocument_Id = @Id";
+                cmd.Parameters.AddWithValue("@Id", id);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                if (await rdr.ReadAsync())
+                    doc = FillDocument(rdr);
+            }
+            if (doc == null)
+                return null;
+
+            var paths = mask?.Paths.Select(p => p.Split('.')[0].ToLowerInvariant()).ToHashSet() ?? new HashSet<string>();
+            bool all = paths.Count == 0;
+
+            if (all || paths.Contains(LinesField))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = LinesSelect;
+                cmd.Parameters.AddWithValue("@Id", id);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    doc.Lines.Add(FillLine(rdr));
+            }
+
+            if (all || paths.Contains(StatusMarksField))
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = MarksSelect;
+                cmd.Parameters.AddWithValue("@Id", id);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    doc.StatusMarks.Add(FillMark(rdr));
+            }
+
+            return doc;
+        }
+
+        private static WhDocumentModel FillDocument(DbDataReader rdr)
+        {
+            var d = new WhDocumentModel
+            {
+                Id = GetInt(rdr, "WhDocument_Id"),
+                Number = GetString(rdr, "WhDocument_Number"),
+                Date = GetTimestamp(rdr, "WhDocument_Date"),
+                DateOperation = GetTimestamp(rdr, "WhDocument_DateOperation"),
+                IsOwnTransfer = GetInt(rdr, "IsOwnTransfer") != 0,
+                Comment = GetString(rdr, "WhDocument_Comment"),
+                Type = new DocumentType
+                {
+                    Id = GetInt(rdr, "DocumentType_Id"),
+                    Name = GetString(rdr, "DocumentType_Name"),
+                    Code = GetString(rdr, "DocumentType_Code"),
+                    Form = GetString(rdr, "DocumentType_Form")
+                },
+                Created = GetChecked(rdr, "create_at", "create_by", "create_userid"),
+                Updated = GetChecked(rdr, "update_at", "update_by", "update_userid"),
+                Amount = GetDecimalValue(rdr, "Tot_Amount"),
+                SumVat = GetDecimalValue(rdr, "Tot_SumVat"),
+                Sum = GetDecimalValue(rdr, "Tot_Sum")
+            };
+
+            if (!IsNull(rdr, "DocumentStatus_Id"))
+                d.Status = new DocumentStatus
+                {
+                    Id = GetInt(rdr, "DocumentStatus_Id"),
+                    DocumentTypeId = d.Type.Id,
+                    Code = GetString(rdr, "DocumentStatus_Code"),
+                    IsBase = !IsNull(rdr, "DocumentStatus_Code"),
+                    Name = GetString(rdr, "DocumentStatus_Name"),
+                    Short = GetString(rdr, "DocumentStatus_Short"),
+                    Order = GetInt(rdr, "DocumentStatus_Order")
+                };
+
+            d.LocationFrom = GetLocation(rdr, "LocationFrom_Id", "LocFrom_");
+            d.LocationTo = GetLocation(rdr, "LocationTo_Id", "LocTo_");
+            d.ContragentFrom = GetContragent(rdr, "ContragentFrom_Id", "CgFrom_");
+            d.ContragentTo = GetContragent(rdr, "ContragentTo_Id", "CgTo_");
+
+            if (!IsNull(rdr, "Contract_Id"))
+                d.Contract = new ContractModel
+                {
+                    Id = GetInt(rdr, "Contract_Id"),
+                    Number = GetString(rdr, "contract_Number"),
+                    Name = GetString(rdr, "contract_Name"),
+                    Date = GetTimestamp(rdr, "contract_Date")
+                };
+
+            d.Request = GetLinkedDocument(rdr, "Request_Id", "Req_");
+            d.Basis = GetLinkedDocument(rdr, "Basis_Id", "Bas_");
+
+            if (!IsNull(rdr, "CurrencyId"))
+            {
+                d.Currency = new Currency { Id = GetInt(rdr, "CurrencyId"), Abbrev = GetString(rdr, "Cur_Abbrev") };
+                if (!IsNull(rdr, "Cur_Code")) d.Currency.Code = GetString(rdr, "Cur_Code");
+                if (!IsNull(rdr, "Cur_Name")) d.Currency.Name = GetString(rdr, "Cur_Name");
+            }
+
+            return d;
+        }
+
+        private static WhDocumentLine FillLine(DbDataReader rdr)
+        {
+            var line = new WhDocumentLine
+            {
+                Id = GetInt(rdr, "WhDocLine_Id"),
+                WhDocumentId = GetInt(rdr, "WhDocument_Id"),
+                Order = GetInt(rdr, "WhDocLine_Order"),
+                Name = GetString(rdr, "WhDocLine_Name"),
+                Comment = GetString(rdr, "WhDocLine_Comment"),
+                Quantity = GetDecimalValue(rdr, "WhDocLine_Qty"),
+                Price = GetDecimalValue(rdr, "WhDocLine_Price"),
+                Amount = GetDecimalValue(rdr, "WhDocLine_Amount"),
+                VatPrc = GetDecimalValue(rdr, "WhDocLine_VatPrc"),
+                SumVat = GetDecimalValue(rdr, "WhDocLine_SumVat"),
+                Sum = GetDecimalValue(rdr, "WhDocLine_Sum"),
+                Product = new Product
+                {
+                    Id = GetInt(rdr, "MGoodGroupId"),
+                    Name = GetString(rdr, "Good_MCode"),
+                    NameOur = GetString(rdr, "Good_Name"),
+                    OurCode = GetString(rdr, "Good_OurCode"),
+                    ProducerCode = GetString(rdr, "Good_ProducerCode"),
+                    UnitId = GetInt(rdr, "Good_UnitId")
+                },
+                Created = GetChecked(rdr, "create_at", "create_by", "create_userid"),
+                Updated = GetChecked(rdr, "update_at", "update_by", "update_userid")
+            };
+
+            if (!IsNull(rdr, "UnitId"))
+            {
+                line.Unit = new Unit { Id = GetInt(rdr, "UnitId"), Short = GetString(rdr, "Unit_Short") };
+                if (!IsNull(rdr, "Unit_Code")) line.Unit.Code = GetString(rdr, "Unit_Code");
+            }
+            return line;
+        }
+
+        private static WhDocumentStatusMark FillMark(DbDataReader rdr) => new()
+        {
+            Id = GetInt(rdr, "Mark_Id"),
+            Status = new DocumentStatus
+            {
+                Id = GetInt(rdr, "DocumentStatus_Id"),
+                DocumentTypeId = GetInt(rdr, "DocumentType_id"),
+                Code = GetString(rdr, "DocumentStatus_Code"),
+                IsBase = !IsNull(rdr, "DocumentStatus_Code"),
+                Name = GetString(rdr, "DocumentStatus_Name"),
+                Short = GetString(rdr, "DocumentStatus_Short"),
+                Order = GetInt(rdr, "DocumentStatus_Order")
+            },
+            Set = GetChecked(rdr, "create_at", "create_by", "create_userid")
+        };
+
+        private static Location? GetLocation(DbDataReader rdr, string idField, string prefix)
+        {
+            if (IsNull(rdr, idField)) return null;
+            return new Location
+            {
+                Id = GetInt(rdr, idField),
+                ParentId = GetInt(rdr, prefix + "ParentId"),
+                Name = GetString(rdr, prefix + "Name"),
+                Names = GetString(rdr, prefix + "Names"),
+                Type = GetInt(rdr, prefix + "Type") switch
+                {
+                    0 => LocationType.LocationCountry,
+                    1 => LocationType.LocationCity,
+                    _ => LocationType.LocationPlace
+                }
+            };
+        }
+
+        private static Contragent? GetContragent(DbDataReader rdr, string idField, string prefix)
+        {
+            if (IsNull(rdr, idField)) return null;
+            var c = new Contragent
+            {
+                Id = GetInt(rdr, idField),
+                Name = GetString(rdr, prefix + "Name"),
+                Prefix = GetString(rdr, prefix + "Prefix")
+            };
+            switch (IsNull(rdr, prefix + "Type") ? 2 : GetInt(rdr, prefix + "Type"))
+            {
+                case 0: c.Type = ContragentType.Entity; c.Taxno = GetString(rdr, prefix + "Tin"); break;
+                case 1: c.Type = ContragentType.Person; c.Taxno = GetString(rdr, prefix + "Pin"); break;
+                default: c.Type = ContragentType.Unknown; break;
+            }
+            return c;
+        }
+
+        // Заявка или основание: id, тип, номер, дата
+        private static WhDocumentModel? GetLinkedDocument(DbDataReader rdr, string idField, string prefix)
+        {
+            if (IsNull(rdr, idField)) return null;
+            return new WhDocumentModel
+            {
+                Id = GetInt(rdr, idField),
+                Number = GetString(rdr, prefix + "Number"),
+                Date = GetTimestamp(rdr, prefix + "Date"),
+                Type = new DocumentType
+                {
+                    Id = GetInt(rdr, prefix + "TypeId"),
+                    Code = GetString(rdr, prefix + "TypeCode"),
+                    Name = GetString(rdr, prefix + "TypeName")
+                }
+            };
+        }
+
+        private static Checked? GetChecked(DbDataReader rdr, string atField, string byField, string userField)
+        {
+            if (IsNull(rdr, atField) && IsNull(rdr, byField) && IsNull(rdr, userField)) return null;
+            return new Checked
+            {
+                Id = GetInt(rdr, userField),
+                Symbol = GetString(rdr, byField),
+                Date = GetTimestamp(rdr, atField)
+            };
+        }
+
+        #endregion
+
+        #region преобразования
+
+        private static bool IsNull(DbDataReader rdr, string field) => rdr[field] == DBNull.Value;
+
+        private static int GetInt(DbDataReader rdr, string field) =>
+            IsNull(rdr, field) ? 0 : Convert.ToInt32(rdr[field]);
+
+        private static string GetString(DbDataReader rdr, string field) =>
+            IsNull(rdr, field) ? "" : rdr[field].ToString() ?? "";
+
+        // Даты в БД — местное время сервера
+        private static Timestamp? GetTimestamp(DbDataReader rdr, string field) =>
+            IsNull(rdr, field)
+                ? null
+                : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr[field]), DateTimeKind.Local).ToUniversalTime());
+
+        private static DecimalValue GetDecimalValue(DbDataReader rdr, string field) =>
+            MyConvert.ToDecimalValue(IsNull(rdr, field) ? 0m : Convert.ToDecimal(rdr[field]), 2);
+
+        private static DateTime ToLocalDate(Timestamp ts) => ts.ToDateTime().ToLocalTime().Date;
+
+        private static DateTime ToLocalDateTime(Timestamp ts) => ts.ToDateTime().ToLocalTime();
+
+        private static object DecimalOrNull(DecimalValue? value) =>
+            value == null ? DBNull.Value : MyConvert.ToDecimal(value);
+
+        // 0 — нет ссылки: в БД пишется NULL
+        private static object DbNullIfZero(int value) => value == 0 ? DBNull.Value : value;
+
+        // Пустая строка — NULL
+        private static object DbNullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value;
+
+        #endregion
+    }
+}

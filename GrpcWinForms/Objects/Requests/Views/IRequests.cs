@@ -13,7 +13,7 @@ namespace GrpcWinForms.Objects.Requests.Views
     {
         #region Общие свойства
         bool DialogMode { get; }
-        BindingList<StockOperation> Requests { get; set; }
+        BindingList<WhDocument> Requests { get; set; }
         int Row { get; set; }                   // Строка позиционирования в гриде
         IList<int> SelectedRows { get; set; }   // Список выделенных строк в гриде (номера строк)
 

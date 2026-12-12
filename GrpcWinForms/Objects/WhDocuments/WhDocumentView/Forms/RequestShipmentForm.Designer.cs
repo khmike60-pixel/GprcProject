@@ -1,0 +1,501 @@
+﻿namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
+{
+    partial class RequestShipmentForm
+    {
+        /// <summary>
+        /// Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        /// Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        /// Required method for Designer support - do not modify
+        /// the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            components = new System.ComponentModel.Container();
+            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestShipmentForm));
+            GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
+            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
+            c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
+            spHead = new C1.Win.SplitContainer.C1SplitterPanel();
+            btnOk = new Button();
+            btnCancel = new Button();
+            gbComment = new GroupBox();
+            tbComment = new TextBox();
+            gbBasic = new GroupBox();
+            lContract = new C1.Win.Input.C1Label();
+            sbContract = new SmartLib.Base.SmartBox.SmartBox(components);
+            gbSenderRecipient = new GroupBox();
+            lSender = new C1.Win.Input.C1Label();
+            cddSender = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
+            lRecipient = new C1.Win.Input.C1Label();
+            cbContragentType = new C1.Win.Input.C1ComboBox();
+            cddRecipient = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
+            lStockSender = new C1.Win.Input.C1Label();
+            tbStockSender = new GrpcWinForms.Controls.TreeBox.TreeBox(components);
+            gbRequest = new GroupBox();
+            lRequestNo = new C1.Win.Input.C1Label();
+            tbNo = new C1.Win.Input.C1TextBox();
+            lRequestDate = new C1.Win.Input.C1Label();
+            tbDate = new C1.Win.Calendar.C1DateEdit();
+            lShipmentDate = new C1.Win.Input.C1Label();
+            tbShipmentDate = new C1.Win.Calendar.C1DateEdit();
+            spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
+            productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
+            c1DockingTab1 = new C1.Win.Command.C1DockingTab();
+            c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
+            ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
+            c1SplitContainer1.SuspendLayout();
+            spHead.SuspendLayout();
+            gbComment.SuspendLayout();
+            gbBasic.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)lContract).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)sbContract).BeginInit();
+            gbSenderRecipient.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)lSender).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)cddSender).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lRecipient).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)cbContragentType).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)cddRecipient).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lStockSender).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tbStockSender).BeginInit();
+            gbRequest.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)lRequestNo).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tbNo).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lRequestDate).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tbDate).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lShipmentDate).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)tbShipmentDate).BeginInit();
+            spDetails.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)c1DockingTab1).BeginInit();
+            c1DockingTab1.SuspendLayout();
+            c1DockingTabPage1.SuspendLayout();
+            SuspendLayout();
+            // 
+            // c1SplitContainer1
+            // 
+            c1SplitContainer1.AutoSizeElement = C1.Framework.AutoSizeElement.Both;
+            c1SplitContainer1.Dock = DockStyle.Fill;
+            c1SplitContainer1.HeaderButtonBackColor = Color.Transparent;
+            c1SplitContainer1.Location = new Point(0, 0);
+            c1SplitContainer1.Name = "c1SplitContainer1";
+            c1SplitContainer1.Panels.Add(spHead);
+            c1SplitContainer1.Panels.Add(spDetails);
+            c1SplitContainer1.Size = new Size(1028, 488);
+            c1SplitContainer1.TabIndex = 2;
+            // 
+            // spHead
+            // 
+            spHead.Collapsible = true;
+            spHead.Controls.Add(btnOk);
+            spHead.Controls.Add(btnCancel);
+            spHead.Controls.Add(gbComment);
+            spHead.Controls.Add(gbBasic);
+            spHead.Controls.Add(gbSenderRecipient);
+            spHead.Controls.Add(gbRequest);
+            spHead.Height = 233;
+            spHead.Location = new Point(0, 21);
+            spHead.MinHeight = 233;
+            spHead.Name = "spHead";
+            spHead.Size = new Size(1028, 205);
+            spHead.SizeRatio = 48.163D;
+            spHead.TabIndex = 0;
+            spHead.Text = "Заголовок";
+            // 
+            // btnOk
+            // 
+            btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnOk.Location = new Point(861, 168);
+            btnOk.Name = "btnOk";
+            btnOk.Size = new Size(75, 23);
+            btnOk.TabIndex = 24;
+            btnOk.Text = "Ok";
+            btnOk.UseVisualStyleBackColor = true;
+            // 
+            // btnCancel
+            // 
+            btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnCancel.DialogResult = DialogResult.Cancel;
+            btnCancel.Location = new Point(942, 168);
+            btnCancel.Name = "btnCancel";
+            btnCancel.Size = new Size(75, 23);
+            btnCancel.TabIndex = 25;
+            btnCancel.Text = "Cancel";
+            btnCancel.UseVisualStyleBackColor = true;
+            // 
+            // gbComment
+            // 
+            gbComment.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            gbComment.Controls.Add(tbComment);
+            gbComment.Location = new Point(743, 12);
+            gbComment.Name = "gbComment";
+            gbComment.Padding = new Padding(6, 3, 6, 6);
+            gbComment.Size = new Size(277, 136);
+            gbComment.TabIndex = 22;
+            gbComment.TabStop = false;
+            gbComment.Text = "Комментарий";
+            // 
+            // tbComment
+            // 
+            tbComment.Dock = DockStyle.Fill;
+            tbComment.Location = new Point(6, 19);
+            tbComment.Multiline = true;
+            tbComment.Name = "tbComment";
+            tbComment.PlaceholderText = "Пожелания к отгрузке";
+            tbComment.ScrollBars = ScrollBars.Vertical;
+            tbComment.Size = new Size(265, 111);
+            tbComment.TabIndex = 0;
+            // 
+            // gbBasic
+            // 
+            gbBasic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbBasic.Controls.Add(lContract);
+            gbBasic.Controls.Add(sbContract);
+            gbBasic.Location = new Point(11, 150);
+            gbBasic.MinimumSize = new Size(726, 52);
+            gbBasic.Name = "gbBasic";
+            gbBasic.Size = new Size(726, 52);
+            gbBasic.TabIndex = 21;
+            gbBasic.TabStop = false;
+            gbBasic.Text = "Основание";
+            // 
+            // lContract
+            // 
+            lContract.Location = new Point(4, 19);
+            lContract.Name = "lContract";
+            lContract.Size = new Size(115, 21);
+            lContract.TabIndex = 15;
+            lContract.Text = "Контракт:";
+            lContract.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // sbContract
+            // 
+            sbContract.Location = new Point(124, 18);
+            sbContract.Name = "sbContract";
+            sbContract.Placeholder = "Контракт от даты";
+            sbContract.Size = new Size(314, 23);
+            sbContract.TabIndex = 16;
+            sbContract.Value = "";
+            // 
+            // gbSenderRecipient
+            // 
+            gbSenderRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbSenderRecipient.Controls.Add(lSender);
+            gbSenderRecipient.Controls.Add(cddSender);
+            gbSenderRecipient.Controls.Add(lRecipient);
+            gbSenderRecipient.Controls.Add(cbContragentType);
+            gbSenderRecipient.Controls.Add(cddRecipient);
+            gbSenderRecipient.Controls.Add(lStockSender);
+            gbSenderRecipient.Controls.Add(tbStockSender);
+            gbSenderRecipient.Location = new Point(11, 67);
+            gbSenderRecipient.MinimumSize = new Size(726, 79);
+            gbSenderRecipient.Name = "gbSenderRecipient";
+            gbSenderRecipient.Size = new Size(726, 79);
+            gbSenderRecipient.TabIndex = 20;
+            gbSenderRecipient.TabStop = false;
+            gbSenderRecipient.Text = "Отправитель / Получатель";
+            // 
+            // lSender
+            // 
+            lSender.Location = new Point(4, 17);
+            lSender.Name = "lSender";
+            lSender.Size = new Size(115, 21);
+            lSender.TabIndex = 6;
+            lSender.Text = "Отправитель:";
+            lSender.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // cddSender
+            // 
+            cddSender.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cddSender.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("cddSender.ButtonsSettings.CustomButton.Icon"));
+            cddSender.ButtonsSettings.CustomButton.Visible = true;
+            cddSender.DropDownAlign = C1.Framework.DropDownAlignment.Left;
+            cddSender.DropDownWidth = 300;
+            cddSender.GetDataSourceFunc = null;
+            cddSender.Location = new Point(124, 16);
+            cddSender.Name = "cddSender";
+            cddSender.Placeholder = "Своя организация";
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent1;
+            cddSender.Size = new Size(314, 23);
+            cddSender.TabIndex = 7;
+            cddSender.Value = "";
+            // 
+            // lRecipient
+            // 
+            lRecipient.Location = new Point(4, 46);
+            lRecipient.Name = "lRecipient";
+            lRecipient.Size = new Size(115, 21);
+            lRecipient.TabIndex = 10;
+            lRecipient.Text = "Получатель:";
+            lRecipient.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // cbContragentType
+            // 
+            cbContragentType.Location = new Point(124, 45);
+            cbContragentType.Name = "cbContragentType";
+            cbContragentType.Placeholder = "Тип получ.";
+            cbContragentType.Size = new Size(83, 23);
+            cbContragentType.TabIndex = 11;
+            cbContragentType.Value = "";
+            // 
+            // cddRecipient
+            // 
+            cddRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cddRecipient.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("cddRecipient.ButtonsSettings.CustomButton.Icon"));
+            cddRecipient.ButtonsSettings.CustomButton.Visible = true;
+            cddRecipient.DropDownAlign = C1.Framework.DropDownAlignment.Left;
+            cddRecipient.DropDownWidth = 300;
+            cddRecipient.GetDataSourceFunc = null;
+            cddRecipient.Location = new Point(213, 45);
+            cddRecipient.Name = "cddRecipient";
+            cddRecipient.Placeholder = "Физ. или юр. лицо";
+            contragent2.CountryId = 0;
+            contragent2.CountrySymbol = "";
+            contragent2.Entity = null;
+            contragent2.Id = 0;
+            contragent2.Name = "";
+            contragent2.Person = null;
+            contragent2.Prefix = "";
+            contragent2.Taxno = "";
+            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent2;
+            cddRecipient.Size = new Size(225, 23);
+            cddRecipient.TabIndex = 12;
+            cddRecipient.Value = "";
+            // 
+            // lStockSender
+            // 
+            lStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lStockSender.Location = new Point(440, 17);
+            lStockSender.Name = "lStockSender";
+            lStockSender.Size = new Size(99, 21);
+            lStockSender.TabIndex = 8;
+            lStockSender.Text = "Склад отгрузки:";
+            lStockSender.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // tbStockSender
+            // 
+            tbStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            tbStockSender.Location = new Point(542, 16);
+            tbStockSender.Name = "tbStockSender";
+            tbStockSender.Placeholder = "Склад / место отгрузки";
+            tbStockSender.Size = new Size(177, 23);
+            tbStockSender.TabIndex = 9;
+            tbStockSender.Value = "";
+            // 
+            // gbRequest
+            // 
+            gbRequest.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbRequest.Controls.Add(lRequestNo);
+            gbRequest.Controls.Add(tbNo);
+            gbRequest.Controls.Add(lRequestDate);
+            gbRequest.Controls.Add(tbDate);
+            gbRequest.Controls.Add(lShipmentDate);
+            gbRequest.Controls.Add(tbShipmentDate);
+            gbRequest.Font = new Font("Segoe UI", 9F);
+            gbRequest.Location = new Point(11, 12);
+            gbRequest.MinimumSize = new Size(726, 52);
+            gbRequest.Name = "gbRequest";
+            gbRequest.Size = new Size(726, 52);
+            gbRequest.TabIndex = 19;
+            gbRequest.TabStop = false;
+            gbRequest.Text = "Заявка";
+            // 
+            // lRequestNo
+            // 
+            lRequestNo.Location = new Point(4, 18);
+            lRequestNo.Name = "lRequestNo";
+            lRequestNo.Size = new Size(115, 21);
+            lRequestNo.TabIndex = 0;
+            lRequestNo.Text = "Номер заявки:";
+            lRequestNo.TextAlign = ContentAlignment.MiddleRight;
+            // 
+            // tbNo
+            // 
+            tbNo.Location = new Point(124, 18);
+            tbNo.Name = "tbNo";
+            tbNo.Size = new Size(83, 23);
+            tbNo.TabIndex = 1;
+            tbNo.Value = "";
+            // 
+            // lRequestDate
+            // 
+            lRequestDate.AutoSize = true;
+            lRequestDate.Location = new Point(216, 18);
+            lRequestDate.Name = "lRequestDate";
+            lRequestDate.Size = new Size(80, 21);
+            lRequestDate.TabIndex = 2;
+            lRequestDate.Text = "Дата заявки:";
+            // 
+            // tbDate
+            // 
+            tbDate.ButtonsSettings.UpDownButton.Visible = false;
+            tbDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            tbDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            tbDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.Location = new Point(324, 18);
+            tbDate.Name = "tbDate";
+            tbDate.Size = new Size(100, 23);
+            tbDate.TabIndex = 3;
+            // 
+            // lShipmentDate
+            // 
+            lShipmentDate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lShipmentDate.AutoSize = true;
+            lShipmentDate.Location = new Point(496, 18);
+            lShipmentDate.Name = "lShipmentDate";
+            lShipmentDate.Size = new Size(90, 21);
+            lShipmentDate.TabIndex = 4;
+            lShipmentDate.Text = "Дата отгрузки:";
+            // 
+            // tbShipmentDate
+            // 
+            tbShipmentDate.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            tbShipmentDate.ButtonsSettings.UpDownButton.Visible = false;
+            tbShipmentDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            tbShipmentDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            tbShipmentDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbShipmentDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbShipmentDate.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbShipmentDate.Location = new Point(618, 17);
+            tbShipmentDate.Name = "tbShipmentDate";
+            tbShipmentDate.Size = new Size(100, 23);
+            tbShipmentDate.TabIndex = 5;
+            // 
+            // spDetails
+            // 
+            spDetails.Controls.Add(productsGrid1);
+            spDetails.Height = 251;
+            spDetails.Location = new Point(0, 258);
+            spDetails.Name = "spDetails";
+            spDetails.Size = new Size(1028, 230);
+            spDetails.TabIndex = 1;
+            spDetails.Text = "Товары, работы, услуги";
+            // 
+            // productsGrid1
+            // 
+            productsGrid1.Dock = DockStyle.Fill;
+            productsGrid1.Location = new Point(0, 0);
+            productsGrid1.Name = "productsGrid1";
+            productsGrid1.Size = new Size(1028, 230);
+            productsGrid1.TabIndex = 0;
+            // 
+            // c1DockingTab1
+            // 
+            c1DockingTab1.Controls.Add(c1DockingTabPage1);
+            c1DockingTab1.Dock = DockStyle.Fill;
+            c1DockingTab1.Location = new Point(0, 0);
+            c1DockingTab1.Name = "c1DockingTab1";
+            c1DockingTab1.Size = new Size(1030, 516);
+            c1DockingTab1.TabIndex = 3;
+            // 
+            // c1DockingTabPage1
+            // 
+            c1DockingTabPage1.Controls.Add(c1SplitContainer1);
+            c1DockingTabPage1.Location = new Point(1, 27);
+            c1DockingTabPage1.Name = "c1DockingTabPage1";
+            c1DockingTabPage1.Size = new Size(1028, 488);
+            c1DockingTabPage1.TabIndex = 0;
+            c1DockingTabPage1.Text = "Основное";
+            // 
+            // RequestShipmentForm
+            // 
+            AcceptButton = btnOk;
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            CancelButton = btnCancel;
+            ClientSize = new Size(1030, 516);
+            Controls.Add(c1DockingTab1);
+            MinimumSize = new Size(1046, 555);
+            Name = "RequestShipmentForm";
+            StartPosition = FormStartPosition.CenterParent;
+            Text = "Заявка на отгрузку";
+            ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
+            c1SplitContainer1.ResumeLayout(false);
+            spHead.ResumeLayout(false);
+            gbComment.ResumeLayout(false);
+            gbBasic.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)lContract).EndInit();
+            ((System.ComponentModel.ISupportInitialize)sbContract).EndInit();
+            gbSenderRecipient.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)lSender).EndInit();
+            ((System.ComponentModel.ISupportInitialize)cddSender).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lRecipient).EndInit();
+            ((System.ComponentModel.ISupportInitialize)cbContragentType).EndInit();
+            ((System.ComponentModel.ISupportInitialize)cddRecipient).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lStockSender).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tbStockSender).EndInit();
+            gbRequest.ResumeLayout(false);
+            gbRequest.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)lRequestNo).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tbNo).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lRequestDate).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tbDate).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lShipmentDate).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tbShipmentDate).EndInit();
+            spDetails.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)c1DockingTab1).EndInit();
+            c1DockingTab1.ResumeLayout(false);
+            c1DockingTabPage1.ResumeLayout(false);
+            ResumeLayout(false);
+        }
+
+        #endregion
+
+        private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;
+        private C1.Win.SplitContainer.C1SplitterPanel spHead;
+        private C1.Win.SplitContainer.C1SplitterPanel spDetails;
+        private C1.Win.Command.C1DockingTab c1DockingTab1;
+        private C1.Win.Command.C1DockingTabPage c1DockingTabPage1;
+        private GroupBox gbRequest;
+        private C1.Win.Input.C1Label lRequestNo;
+        private C1.Win.Input.C1TextBox tbNo;
+        private C1.Win.Input.C1Label lRequestDate;
+        private C1.Win.Calendar.C1DateEdit tbDate;
+        private C1.Win.Input.C1Label lShipmentDate;
+        private C1.Win.Calendar.C1DateEdit tbShipmentDate;
+        private GroupBox gbSenderRecipient;
+        private C1.Win.Input.C1Label lSender;
+        private Contragents.Components.CompanyDropDown cddSender;
+        private C1.Win.Input.C1Label lRecipient;
+        private C1.Win.Input.C1ComboBox cbContragentType;
+        private Contragents.Components.CompanyDropDown cddRecipient;
+        private C1.Win.Input.C1Label lStockSender;
+        private GrpcWinForms.Controls.TreeBox.TreeBox tbStockSender;
+        private GroupBox gbBasic;
+        private C1.Win.Input.C1Label lContract;
+        private SmartLib.Base.SmartBox.SmartBox sbContract;
+        private GroupBox gbComment;
+        private TextBox tbComment;
+        private Button btnOk;
+        private Button btnCancel;
+        private Controls.ProductsGrid productsGrid1;
+    }
+}

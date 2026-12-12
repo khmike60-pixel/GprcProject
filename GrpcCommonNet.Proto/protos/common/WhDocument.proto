@@ -3,46 +3,66 @@
 option csharp_namespace = "GrpcCommonNet.Library.Common";
 
 import "google/protobuf/timestamp.proto";
-import "protos/common/documenttype.proto";
-import "protos/common/general.proto";
+import "protos/common/documenttype.proto";   // DocumentType, DocumentStatus, Checked
+import "protos/common/general.proto";        // DecimalValue
 import "protos/common/location.proto";
 import "protos/common/contragent.proto";
 import "protos/common/product.proto";
 import "protos/common/unit.proto";
 import "protos/common/currency.proto";
+import "protos/common/contract.proto";       // Contract.Contract
 
 package Common;
 
-
-message WhDocumentStatus {
+// Последняя дата статуса документа (whdocument_status_marks)
+message WhDocumentStatusMark {
 	int32 id = 1;
-	Common.DocumentType type = 2;
-	string status = 3;
+	Common.DocumentStatus status = 2;
+	Common.Checked set = 3;								// кто (id, аббревиатура) и когда последний раз перевёл в статус
 }
 
-// Строка складского документа WhDocumentLine
+// Строка складского документа (wh_document_lines)
 message WhDocumentLine {
 	int32 id = 1;
 	int32 wh_document_id = 2;
-	Common.Product product = 3;
-	Common.Unit unit = 4;
-	Common.DecimalValue quantity = 5;
-	Common.DecimalValue price = 6;
-	Common.DecimalValue sum = 7;
-	google.protobuf.Timestamp date_operation = 8;
-	Common.Currency currency = 9;
+	Common.Product product = 3;							// товар; артикул — из товара
+	Common.Unit unit = 4;								// Ед.изм.
+	Common.DecimalValue quantity = 5;					// Кол-во
+	Common.DecimalValue price = 6;						// Цена
+	Common.DecimalValue amount = 7;						// сумма без НДС
+	Common.DecimalValue vat_prc = 8;					// процент НДС
+	Common.DecimalValue sum_vat = 9;					// сумма НДС
+	Common.DecimalValue sum = 10;						// сумма с НДС
+	int32 order = 11;									// № строки
+	string name = 12;									// наименование в строке документа
+	string comment = 13;
+	Common.Checked created = 14;
+	Common.Checked updated = 15;
 }
 
-// Складской документ WhDocument
+// Складской документ (wh_documents)
 message WhDocument {
 	int32 id = 1;
 	Common.DocumentType type = 2;
-	string number = 3;
-	google.protobuf.Timestamp date = 4;
-	google.protobuf.Timestamp date_operation = 5;
-	Common.Location location_from = 6;
-	Common.Location location_to = 7;
-	Common.Contragent contragent_from = 8;
-	Common.Contragent contragent_to = 9;
-
+	string number = 3;									// пока вводится вручную
+	google.protobuf.Timestamp date = 4;					// дата документа
+	google.protobuf.Timestamp date_operation = 5;		// у ордера — дата проведения, у заявки — желаемая дата отгрузки
+	Common.Location location_from = 6;					// склад или место на складе отправителя
+	Common.Location location_to = 7;					// склад или место на складе получателя
+	Common.Contragent contragent_from = 8;				// Отправитель
+	Common.Contragent contragent_to = 9;				// Получатель
+	Common.DocumentStatus status = 10;					// текущий статус
+	bool is_own_transfer = 11;							// перемещение на собственный склад
+	Contract.Contract contract = 12;					// контракт (у ордера — контракт его заявки): id, номер, дата, наименование
+	WhDocument request = 13;							// заявка: id, тип, номер, дата
+	WhDocument basis = 14;								// документ-основание: id, тип, номер, дата
+	Common.Currency currency = 15;						// валюта сумм
+	string comment = 16;								// Комментарий
+	Common.Checked created = 17;						// дата ввода = created.date
+	Common.Checked updated = 18;
+	repeated WhDocumentLine lines = 19;					// только в ответе на чтение одного документа
+	repeated WhDocumentStatusMark status_marks = 20;	// только в ответе на чтение одного документа
+	Common.DecimalValue amount = 21;					// итоги по строкам (для списка)
+	Common.DecimalValue sum_vat = 22;					// итоги по строкам (для списка)
+	Common.DecimalValue sum = 23;
 }

@@ -6,6 +6,7 @@ using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Presenters;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
 using GrpcWinForms.Objects.Stocks.Repositories;
 
 
@@ -31,7 +32,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         #region Общие Свойства интерфейса
         public bool DialogMode { get; set; }
-        public BindingList<StockOperation> Operations { get; set; }
+        public BindingList<WhDocument> Documents { get; set; }
         public int Row { get; set; }
         public IList<int> SelectedRows { get; set; }
 
@@ -51,12 +52,19 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         #endregion
 
+        public event EventHandler? CreateRequested;
+        public event EventHandler? EditRequested;
+
         public WhDocumentsForm()
         {
             InitializeComponent();
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
             _presenter = new WhDocumentsPresenter(this);
             Setup();
+
+            NewToolStripButton.Click += (s, e) => CreateRequested?.Invoke(this, EventArgs.Empty);
+            EditToolStripButton.Click += (s, e) => EditRequested?.Invoke(this, EventArgs.Empty);
+            gridStockOperation.DoubleClick += gridStockOperation_DoubleClick;
 
         }
 
@@ -98,9 +106,73 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             tbPlaceFrom.InitialNode = treeItemFrom;
 
             _presenter.LoadWhDocuments();
-            gridStockOperation.DataSource = Operations;
+            gridStockOperation.DataSource = Documents;
 
         }
+
+        #region Создание и редактирование документов
+
+        public WhDocument? CurrentDocument
+        {
+            get
+            {
+                int row = gridStockOperation.Row;
+                if (row < gridStockOperation.Rows.Fixed || row >= gridStockOperation.Rows.Count) return null;
+                return gridStockOperation.Rows[row].DataSource as WhDocument;
+            }
+        }
+
+        /// <summary>Список типов под кнопкой «Новый»; выбранный тип передаётся в chosen.</summary>
+        public void ChooseDocumentType(IList<DocumentType> types, Action<DocumentType> chosen)
+        {
+            var menu = new ContextMenuStrip();
+            foreach (DocumentType type in types)
+            {
+                DocumentType item = type;
+                menu.Items.Add(new ToolStripMenuItem(item.Name, null, (s, e) => chosen(item)));
+            }
+            menu.Closed += (s, e) => menu.BeginInvoke(menu.Dispose);
+
+            Rectangle bounds = NewToolStripButton.Bounds;
+            menu.Show(toolStrip1, new Point(bounds.Left, bounds.Bottom));
+        }
+
+        public WhDocument? EditDocument(WhDocument document, bool isNew)
+        {
+            Form form;
+            try
+            {
+                form = WhDocumentFormFactory.Create(document.Type);
+            }
+            catch (InvalidOperationException ex)
+            {
+                ShowMessage(ex.Message, "Форма документа");
+                return null;
+            }
+
+            using (form)
+            {
+                var view = (IWhDocumentView)form;
+                view.IsNew = isNew;
+                view.Document = document.Clone();      // правим копию: отмена ничего не меняет
+                if (isNew) form.Text += " (новый)";
+
+                return form.ShowDialog(this) == DialogResult.OK ? view.Document : null;
+            }
+        }
+
+        public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
+
+        private void gridStockOperation_DoubleClick(object? sender, EventArgs e)
+        {
+            HitTestInfo hit = gridStockOperation.HitTest(gridStockOperation.PointToClient(Control.MousePosition));
+            if (hit.Row < gridStockOperation.Rows.Fixed) return;
+            if (CurrentDocument == null) return;
+
+            EditRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        #endregion
 
         public DocumentType Find(DocumentType type, List<TreeWhDocType> types)
         {

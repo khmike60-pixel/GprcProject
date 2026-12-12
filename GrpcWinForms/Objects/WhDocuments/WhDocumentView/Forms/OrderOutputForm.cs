@@ -1,20 +1,73 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using GrpcCommonNet.Library.Common;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
-    public partial class OrderOutputForm : Form
+    /// <summary>
+    /// Расходный ордер (тип Order_Output, DocumentType_Form = OrderOutputForm).
+    /// Дата операции ордера — дата проведения.
+    /// </summary>
+    public partial class OrderOutputForm : Form, IWhDocumentEditView
     {
+        private readonly WhDocumentPresenter presenter;
+
+        public WhDocument Document { get; set; } = new WhDocument();
+        public bool IsNew { get; set; }
+
+        public event EventHandler? ViewLoaded;
+        public event EventHandler? OkClicked;
+        public event EventHandler? CancelClicked;
+
         public OrderOutputForm()
         {
             InitializeComponent();
+            presenter = new WhDocumentPresenter(this);
+
+            Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
+            btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
+            btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
         }
+
+        #region IWhDocumentEditView
+
+        public string NumberText
+        {
+            get => tbNo.Text;
+            set => tbNo.Value = value;
+        }
+
+        public DateTime? DocumentDate
+        {
+            get => tbDate.Value is DateTime d ? d.Date : null;
+            set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+        }
+
+        /// <summary>Дата проведения (дата и время).</summary>
+        public DateTime? OperationDate
+        {
+            get => tbDateOperation.Value is DateTime d ? d : null;
+            set => tbDateOperation.Value = value.HasValue ? value.Value : DBNull.Value;
+        }
+
+        public Contragent? Sender
+        {
+            get => companyDropDown1.SelectedCompany;
+            set { if (value != null) companyDropDown1.SelectedCompany = value; }
+        }
+
+        public Contragent? Recipient
+        {
+            get => cddRecipient.SelectedCompany;
+            set { if (value != null) cddRecipient.SelectedCompany = value; }
+        }
+
+        public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
+
+        public void CloseWithResult(DialogResult result)
+        {
+            DialogResult = result;
+            Close();
+        }
+
+        #endregion
     }
 }

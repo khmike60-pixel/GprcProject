@@ -16,7 +16,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
     public static class WhDocumentsRepository
     {
 
-        public static async Task<List<StockOperation>> GetWhDocuments(
+        public static async Task<List<WhDocument>> GetWhDocuments(
                 Period period,
                 Contragent contragentTo,
                 Contragent contragentFrom,
@@ -25,10 +25,19 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
                 DocumentType type,
                 string number)
         {
-            List<StockOperation> operations = new List<StockOperation>();
-            
-            return operations;
+            // Пока сервиса складских документов нет — пустой список
+            List<WhDocument> documents = new List<WhDocument>();
+
+            return documents;
         }
+
+        /// <summary>
+        /// Сохранение складского документа (создание, если Id = 0, иначе изменение).
+        /// Пока не реализовано: на сервере ещё нет таблиц и сервиса складских документов.
+        /// </summary>
+        public static Task<WhDocument> SaveAsync(WhDocument document) =>
+            Task.FromException<WhDocument>(new NotSupportedException(
+                "Сохранение складских документов пока не реализовано: на сервере ещё нет таблиц и сервиса складских документов."));
 
         public static async Task<List<StockLocal>> GetStockLocalsAsync(Stock stock)
         {

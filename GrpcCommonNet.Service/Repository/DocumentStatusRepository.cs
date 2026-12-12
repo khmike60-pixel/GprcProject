@@ -116,36 +116,18 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Единственный метод удаления: каждый id — отдельный вызов cwatis.DocStatus_Delete,
-        /// чтобы запрет по одному статусу не мешал остальным. Удаляется только статус этого типа,
-        /// копии у подчинённых типов остаются. Отсутствующая запись считается удалённой.
+        /// Удаление статусов одним вызовом cwatis.DocStatus_Delete.
+        /// Удаляется только статус этого типа, копии у подчинённых типов остаются.
+        /// Статус, который используется документами, не удаляется. Отсутствующая запись считается удалённой.
         /// </summary>
-        /// <returns>Не удалённые id с причиной (сообщение БД).</returns>
+        /// <returns>Не удалённые id (причина пока не передаётся).</returns>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
         {
             try
             {
-                var undeleted = new List<UndeletedItem>();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-
-                foreach (int id in ids.Distinct())
-                {
-                    try
-                    {
-                        using var cmd = new MySqlCommand("cwatis.DocStatus_Delete", conn);
-                        cmd.CommandType = CommandType.StoredProcedure;
-                        cmd.Parameters.AddWithValue("p_id", id);
-                        await cmd.ExecuteNonQueryAsync();
-                    }
-                    catch (MySqlException ex)
-                    {
-                        undeleted.Add(new UndeletedItem { Id = id, Reason = ex.Message });
-                    }
-                }
-
-                return undeleted;
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocStatus_Delete", ids);
             }
             catch (Exception ex)
             {

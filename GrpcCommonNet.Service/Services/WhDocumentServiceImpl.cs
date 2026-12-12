@@ -1,0 +1,140 @@
+﻿using Grpc.Core;
+using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.WhDocument;
+using GrpcCommonNet.Service.Models;
+using GrpcCommonNet.Service.Repository;
+using Microsoft.AspNetCore.Authorization;
+using Status = GrpcCommonNet.Library.Common.Status;
+
+namespace GrpcCommonNet.Service.Services
+{
+    /// <summary>
+    /// Складские документы. Create, Update и SetStatus возвращают документ,
+    /// перечитанный из БД после сохранения.
+    /// </summary>
+    [Authorize]
+    public class WhDocumentServiceImpl : WhDocumentServices.WhDocumentServicesBase
+    {
+        private readonly WhDocumentRepository _repo;
+        private readonly ILogger<WhDocumentServiceImpl> _logger;
+
+        public WhDocumentServiceImpl(WhDocumentRepository repo, ILogger<WhDocumentServiceImpl> logger)
+        {
+            _repo = repo;
+            _logger = logger;
+        }
+
+        public override async Task<ListWhDocumentResponse> GetWhDocuments(WhDocumentFilterRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(GetWhDocuments), request, context);
+            try
+            {
+                var response = new ListWhDocumentResponse();
+                response.Documents.AddRange(await _repo.GetListAsync(request));
+                response.Result = new Result { Status = Status.Ok };
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListWhDocumentResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<WhDocumentResponse> GetWhDocument(WhDocumentRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(GetWhDocument), request, context);
+            try
+            {
+                var document = await _repo.GetByIdAsync(request.Id, request.FieldMask);
+                return document == null
+                    ? NotFound()
+                    : new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<WhDocumentResponse> CreateWhDocument(SaveWhDocumentRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(CreateWhDocument), request, context);
+            try
+            {
+                if (request.Document == null)
+                    return Error(new ArgumentException("Документ не передан"));
+                var document = await _repo.CreateAsync(request.Document, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<WhDocumentResponse> UpdateWhDocument(SaveWhDocumentRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(UpdateWhDocument), request, context);
+            try
+            {
+                if (request.Document == null)
+                    return Error(new ArgumentException("Документ не передан"));
+                var document = await _repo.UpdateAsync(request.Document, request.FieldMask, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<UndeletedIdsWhDocumentResponse> DeleteIdsWhDocument(DeleteIdsWhDocumentRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(DeleteIdsWhDocument), request, context);
+            try
+            {
+                var response = new UndeletedIdsWhDocumentResponse();
+                response.Undeleted.AddRange(await _repo.DeleteIdsAsync(request.Ids));
+                response.Result = new Result { Status = Status.Ok };
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new UndeletedIdsWhDocumentResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<WhDocumentResponse> SetWhDocumentStatus(SetWhDocumentStatusRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(SetWhDocumentStatus), request, context);
+            try
+            {
+                var document = await _repo.SetStatusAsync(request.Id, request.StatusId, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        private static WhDocumentResponse NotFound() =>
+            new() { Result = new Result { Status = Status.NotFound, Message = "Документ не найден" } };
+
+        private static WhDocumentResponse Error(Exception ex) =>
+            new() { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+
+        private UserData LogCall(string method, object request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"{method} called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+            return userData;
+        }
+    }
+}

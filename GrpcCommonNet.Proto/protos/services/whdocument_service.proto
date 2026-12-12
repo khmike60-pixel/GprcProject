@@ -1,0 +1,75 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "GrpcCommonNet.Library.WhDocument";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/field_mask.proto";
+import "protos/common/general.proto";
+import "protos/common/WhDocument.proto";
+
+package whdocument;
+
+// Складские документы (wh_documents, wh_document_lines, whdocument_status_marks).
+// Create, Update и SetStatus возвращают документ, перечитанный из БД после сохранения:
+// его могут изменить процедуры и триггеры.
+service WhDocumentServices {
+	// Список документов: заголовки и итоги, без строк и дат статусов
+	rpc GetWhDocuments(WhDocumentFilterRequest) returns (ListWhDocumentResponse);
+	// Один документ со строками и датами статусов
+	rpc GetWhDocument(WhDocumentRequest) returns (WhDocumentResponse);
+	// Создание: заголовок и строки одной транзакцией; начальный статус — DRAFT
+	rpc CreateWhDocument(SaveWhDocumentRequest) returns (WhDocumentResponse);
+	// Изменение полей из field_mask; "lines" в маске — строки заменяются целиком
+	rpc UpdateWhDocument(SaveWhDocumentRequest) returns (WhDocumentResponse);
+	// Единственный метод удаления: один документ — список из одного элемента
+	rpc DeleteIdsWhDocument(DeleteIdsWhDocumentRequest) returns (UndeletedIdsWhDocumentResponse);
+	// Перевод в другой статус по разрешённым переходам, с записью даты статуса
+	rpc SetWhDocumentStatus(SetWhDocumentStatusRequest) returns (WhDocumentResponse);
+}
+
+message WhDocumentFilterRequest {
+	string type_code = 1;								// ветка типов (WhDocuments, Request_Shipment, ...)
+	google.protobuf.Timestamp date_from = 2;
+	google.protobuf.Timestamp date_to = 3;
+	int32 contragent_from_id = 4;						// 0 — без отбора
+	int32 contragent_to_id = 5;
+	int32 location_from_id = 6;						// отбор с учётом вложенных мест
+	int32 location_to_id = 7;
+	string number = 8;									// вхождение
+	int32 status_id = 9;
+	google.protobuf.FieldMask field_mask = 10;			// поля документа в ответе
+}
+
+message ListWhDocumentResponse {
+	Common.Result result = 1;
+	repeated Common.WhDocument documents = 2;
+}
+
+message WhDocumentRequest {
+	int32 id = 1;
+	google.protobuf.FieldMask field_mask = 2;			// поля документа в ответе
+}
+
+message WhDocumentResponse {
+	Common.Result result = 1;
+	Common.WhDocument document = 2;
+}
+
+message SaveWhDocumentRequest {
+	Common.WhDocument document = 1;						// при создании — со строками (lines)
+	google.protobuf.FieldMask field_mask = 2;			// только для Update: какие поля менять; "lines" — заменить строки целиком
+}
+
+message DeleteIdsWhDocumentRequest {
+	repeated int32 ids = 1;
+}
+
+message UndeletedIdsWhDocumentResponse {
+	Common.Result result = 1;
+	repeated Common.UndeletedItem undeleted = 2;		// Не удалённые id с причиной
+}
+
+message SetWhDocumentStatusRequest {
+	int32 id = 1;										// документ
+	int32 status_id = 2;								// новый статус (из переходов текущего)
+}
