@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestShipmentForm));
+            GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
-            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -45,7 +45,6 @@
             lSender = new C1.Win.Input.C1Label();
             cddSender = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
             lRecipient = new C1.Win.Input.C1Label();
-            cbContragentType = new C1.Win.Input.C1ComboBox();
             cddRecipient = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
             lStockSender = new C1.Win.Input.C1Label();
             tbStockSender = new GrpcWinForms.Controls.TreeBox.TreeBox(components);
@@ -71,7 +70,6 @@
             ((System.ComponentModel.ISupportInitialize)lSender).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cddSender).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lRecipient).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)cbContragentType).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cddRecipient).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lStockSender).BeginInit();
             ((System.ComponentModel.ISupportInitialize)tbStockSender).BeginInit();
@@ -199,7 +197,6 @@
             gbSenderRecipient.Controls.Add(lSender);
             gbSenderRecipient.Controls.Add(cddSender);
             gbSenderRecipient.Controls.Add(lRecipient);
-            gbSenderRecipient.Controls.Add(cbContragentType);
             gbSenderRecipient.Controls.Add(cddRecipient);
             gbSenderRecipient.Controls.Add(lStockSender);
             gbSenderRecipient.Controls.Add(tbStockSender);
@@ -231,16 +228,16 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent1.CountryId = 0;
-            contragent1.CountrySymbol = "";
-            contragent1.Entity = null;
-            contragent1.Id = 0;
-            contragent1.Name = "";
-            contragent1.Person = null;
-            contragent1.Prefix = "";
-            contragent1.Taxno = "";
-            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent1;
+            contragent3.CountryId = 0;
+            contragent3.CountrySymbol = "";
+            contragent3.Entity = null;
+            contragent3.Id = 0;
+            contragent3.Name = "";
+            contragent3.Person = null;
+            contragent3.Prefix = "";
+            contragent3.Taxno = "";
+            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent3;
             cddSender.Size = new Size(314, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
@@ -254,15 +251,6 @@
             lRecipient.Text = "Получатель:";
             lRecipient.TextAlign = ContentAlignment.MiddleRight;
             // 
-            // cbContragentType
-            // 
-            cbContragentType.Location = new Point(124, 45);
-            cbContragentType.Name = "cbContragentType";
-            cbContragentType.Placeholder = "Тип получ.";
-            cbContragentType.Size = new Size(83, 23);
-            cbContragentType.TabIndex = 11;
-            cbContragentType.Value = "";
-            // 
             // cddRecipient
             // 
             cddRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -271,20 +259,20 @@
             cddRecipient.DropDownAlign = C1.Framework.DropDownAlignment.Left;
             cddRecipient.DropDownWidth = 300;
             cddRecipient.GetDataSourceFunc = null;
-            cddRecipient.Location = new Point(213, 45);
+            cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent2.CountryId = 0;
-            contragent2.CountrySymbol = "";
-            contragent2.Entity = null;
-            contragent2.Id = 0;
-            contragent2.Name = "";
-            contragent2.Person = null;
-            contragent2.Prefix = "";
-            contragent2.Taxno = "";
-            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent2;
-            cddRecipient.Size = new Size(225, 23);
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent1;
+            cddRecipient.Size = new Size(313, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
             // 
@@ -346,7 +334,7 @@
             // lRequestDate
             // 
             lRequestDate.AutoSize = true;
-            lRequestDate.Location = new Point(216, 18);
+            lRequestDate.Location = new Point(252, 19);
             lRequestDate.Name = "lRequestDate";
             lRequestDate.Size = new Size(80, 21);
             lRequestDate.TabIndex = 2;
@@ -358,9 +346,11 @@
             tbDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
             tbDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
             tbDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.Location = new Point(324, 18);
+            tbDate.Location = new Point(338, 19);
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
@@ -371,7 +361,7 @@
             lShipmentDate.AutoSize = true;
             lShipmentDate.Location = new Point(496, 18);
             lShipmentDate.Name = "lShipmentDate";
-            lShipmentDate.Size = new Size(90, 21);
+            lShipmentDate.Size = new Size(92, 21);
             lShipmentDate.TabIndex = 4;
             lShipmentDate.Text = "Дата отгрузки:";
             // 
@@ -382,7 +372,9 @@
             tbShipmentDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
             tbShipmentDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
             tbShipmentDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbShipmentDate.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbShipmentDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbShipmentDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbShipmentDate.FormatType = C1.Win.Input.FormatType.ShortDate;
             tbShipmentDate.Location = new Point(618, 17);
             tbShipmentDate.Name = "tbShipmentDate";
@@ -441,14 +433,16 @@
             c1SplitContainer1.ResumeLayout(false);
             spHead.ResumeLayout(false);
             gbComment.ResumeLayout(false);
+            gbComment.PerformLayout();
             gbBasic.ResumeLayout(false);
+            gbBasic.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)lContract).EndInit();
             ((System.ComponentModel.ISupportInitialize)sbContract).EndInit();
             gbSenderRecipient.ResumeLayout(false);
+            gbSenderRecipient.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)lSender).EndInit();
             ((System.ComponentModel.ISupportInitialize)cddSender).EndInit();
             ((System.ComponentModel.ISupportInitialize)lRecipient).EndInit();
-            ((System.ComponentModel.ISupportInitialize)cbContragentType).EndInit();
             ((System.ComponentModel.ISupportInitialize)cddRecipient).EndInit();
             ((System.ComponentModel.ISupportInitialize)lStockSender).EndInit();
             ((System.ComponentModel.ISupportInitialize)tbStockSender).EndInit();
@@ -483,10 +477,7 @@
         private C1.Win.Calendar.C1DateEdit tbShipmentDate;
         private GroupBox gbSenderRecipient;
         private C1.Win.Input.C1Label lSender;
-        private Contragents.Components.CompanyDropDown cddSender;
         private C1.Win.Input.C1Label lRecipient;
-        private C1.Win.Input.C1ComboBox cbContragentType;
-        private Contragents.Components.CompanyDropDown cddRecipient;
         private C1.Win.Input.C1Label lStockSender;
         private GrpcWinForms.Controls.TreeBox.TreeBox tbStockSender;
         private GroupBox gbBasic;
@@ -497,5 +488,7 @@
         private Button btnOk;
         private Button btnCancel;
         private Controls.ProductsGrid productsGrid1;
+        public Contragents.Components.CompanyDropDown cddRecipient;
+        private Contragents.Components.CompanyDropDown cddSender;
     }
 }

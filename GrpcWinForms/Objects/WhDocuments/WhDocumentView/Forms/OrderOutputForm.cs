@@ -1,4 +1,6 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.TreeBox;
+using GrpcWinForms.Objects.Contragents.Components;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
@@ -50,8 +52,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public Contragent? Sender
         {
-            get => companyDropDown1.SelectedCompany;
-            set { if (value != null) companyDropDown1.SelectedCompany = value; }
+            get => cddSender.SelectedCompany;
+            set { if (value != null) cddSender.SelectedCompany = value; }
         }
 
         public Contragent? Recipient
@@ -59,6 +61,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             get => cddRecipient.SelectedCompany;
             set { if (value != null) cddRecipient.SelectedCompany = value; }
         }
+
+        public CompanyDropDown CddSender { get => cddSender; set => cddSender = value; }
+        public CompanyDropDown CddRecipient { get => cddRecipient; set => cddRecipient = value; }
+        public TreeBox TbPlaceFrom { get => tbStockSender; set => tbStockSender = value; }
+        public TreeBox TbPlaceTo { get => tbStockRecipient; set => tbStockRecipient = value; }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 
@@ -69,5 +76,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         }
 
         #endregion
+
+        
     }
 }

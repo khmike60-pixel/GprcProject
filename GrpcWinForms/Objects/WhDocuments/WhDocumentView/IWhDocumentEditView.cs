@@ -1,4 +1,6 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.TreeBox;
+using GrpcWinForms.Objects.Contragents.Components;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
@@ -19,6 +21,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Получатель.</summary>
         Contragent? Recipient { get; set; }
 
+        CompanyDropDown CddSender  { get; set; }
+        CompanyDropDown CddRecipient { get; set; }
+
+        TreeBox TbPlaceFrom {  get; set; }
+        TreeBox TbPlaceTo  { get; set; }
+
+        
         void ShowMessage(string text, string caption = "");
         void CloseWithResult(System.Windows.Forms.DialogResult result);
 

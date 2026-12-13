@@ -51,9 +51,8 @@
             lContract = new C1.Win.Input.C1Label();
             gbSenderRecipient = new GroupBox();
             lSender = new C1.Win.Input.C1Label();
-            companyDropDown1 = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
+            cddSender = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
             lRecipient = new C1.Win.Input.C1Label();
-            cbContragentType = new C1.Win.Input.C1ComboBox();
             cddRecipient = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
             lStockSender = new C1.Win.Input.C1Label();
             tbStockRecipient = new GrpcWinForms.Controls.TreeBox.TreeBox(components);
@@ -67,9 +66,9 @@
             lDateOperation = new C1.Win.Input.C1Label();
             tbDateOperation = new C1.Win.Calendar.C1DateEdit();
             spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
+            productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
-            productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             toolStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
@@ -81,9 +80,8 @@
             ((System.ComponentModel.ISupportInitialize)lContract).BeginInit();
             gbSenderRecipient.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)lSender).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)companyDropDown1).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)cddSender).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lRecipient).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)cbContragentType).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cddRecipient).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lStockSender).BeginInit();
             ((System.ComponentModel.ISupportInitialize)tbStockRecipient).BeginInit();
@@ -281,9 +279,8 @@
             // 
             gbSenderRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             gbSenderRecipient.Controls.Add(lSender);
-            gbSenderRecipient.Controls.Add(companyDropDown1);
+            gbSenderRecipient.Controls.Add(cddSender);
             gbSenderRecipient.Controls.Add(lRecipient);
-            gbSenderRecipient.Controls.Add(cbContragentType);
             gbSenderRecipient.Controls.Add(cddRecipient);
             gbSenderRecipient.Controls.Add(lStockSender);
             gbSenderRecipient.Controls.Add(tbStockRecipient);
@@ -306,17 +303,17 @@
             lSender.Text = "Отправитель:";
             lSender.TextAlign = ContentAlignment.MiddleRight;
             // 
-            // companyDropDown1
+            // cddSender
             // 
-            companyDropDown1.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            companyDropDown1.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("companyDropDown1.ButtonsSettings.CustomButton.Icon"));
-            companyDropDown1.ButtonsSettings.CustomButton.Visible = true;
-            companyDropDown1.DropDownAlign = C1.Framework.DropDownAlignment.Left;
-            companyDropDown1.DropDownWidth = 300;
-            companyDropDown1.GetDataSourceFunc = null;
-            companyDropDown1.Location = new Point(124, 16);
-            companyDropDown1.Name = "companyDropDown1";
-            companyDropDown1.Placeholder = "Своя организация";
+            cddSender.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cddSender.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("cddSender.ButtonsSettings.CustomButton.Icon"));
+            cddSender.ButtonsSettings.CustomButton.Visible = true;
+            cddSender.DropDownAlign = C1.Framework.DropDownAlignment.Left;
+            cddSender.DropDownWidth = 300;
+            cddSender.GetDataSourceFunc = null;
+            cddSender.Location = new Point(124, 16);
+            cddSender.Name = "cddSender";
+            cddSender.Placeholder = "Своя организация";
             contragent1.CountryId = 0;
             contragent1.CountrySymbol = "";
             contragent1.Entity = null;
@@ -326,10 +323,10 @@
             contragent1.Prefix = "";
             contragent1.Taxno = "";
             contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            companyDropDown1.SelectedCompany = contragent1;
-            companyDropDown1.Size = new Size(314, 23);
-            companyDropDown1.TabIndex = 7;
-            companyDropDown1.Value = "";
+            cddSender.SelectedCompany = contragent1;
+            cddSender.Size = new Size(314, 23);
+            cddSender.TabIndex = 7;
+            cddSender.Value = "";
             // 
             // lRecipient
             // 
@@ -340,15 +337,6 @@
             lRecipient.Text = "Получатель:";
             lRecipient.TextAlign = ContentAlignment.MiddleRight;
             // 
-            // cbContragentType
-            // 
-            cbContragentType.Location = new Point(124, 45);
-            cbContragentType.Name = "cbContragentType";
-            cbContragentType.Placeholder = "Тип получ.";
-            cbContragentType.Size = new Size(83, 23);
-            cbContragentType.TabIndex = 10;
-            cbContragentType.Value = "";
-            // 
             // cddRecipient
             // 
             cddRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -357,7 +345,7 @@
             cddRecipient.DropDownAlign = C1.Framework.DropDownAlignment.Left;
             cddRecipient.DropDownWidth = 300;
             cddRecipient.GetDataSourceFunc = null;
-            cddRecipient.Location = new Point(213, 45);
+            cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
             contragent2.CountryId = 0;
@@ -370,7 +358,7 @@
             contragent2.Taxno = "";
             contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
             cddRecipient.SelectedCompany = contragent2;
-            cddRecipient.Size = new Size(225, 23);
+            cddRecipient.Size = new Size(313, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
             // 
@@ -452,7 +440,7 @@
             // lOrderDate
             // 
             lOrderDate.AutoSize = true;
-            lOrderDate.Location = new Point(216, 18);
+            lOrderDate.Location = new Point(230, 18);
             lOrderDate.Name = "lOrderDate";
             lOrderDate.Size = new Size(102, 21);
             lOrderDate.TabIndex = 2;
@@ -464,9 +452,11 @@
             tbDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
             tbDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
             tbDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            tbDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.Location = new Point(324, 18);
+            tbDate.Location = new Point(338, 17);
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
@@ -504,6 +494,14 @@
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
+            // productsGrid1
+            // 
+            productsGrid1.Dock = DockStyle.Fill;
+            productsGrid1.Location = new Point(0, 0);
+            productsGrid1.Name = "productsGrid1";
+            productsGrid1.Size = new Size(1028, 199);
+            productsGrid1.TabIndex = 0;
+            // 
             // c1DockingTab1
             // 
             c1DockingTab1.Controls.Add(c1DockingTabPage1);
@@ -521,14 +519,6 @@
             c1DockingTabPage1.Size = new Size(1028, 457);
             c1DockingTabPage1.TabIndex = 0;
             c1DockingTabPage1.Text = "Основное";
-            // 
-            // productsGrid1
-            // 
-            productsGrid1.Dock = DockStyle.Fill;
-            productsGrid1.Location = new Point(0, 0);
-            productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1028, 199);
-            productsGrid1.TabIndex = 0;
             // 
             // OrderOutputForm
             // 
@@ -554,9 +544,8 @@
             gbSenderRecipient.ResumeLayout(false);
             gbSenderRecipient.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)lSender).EndInit();
-            ((System.ComponentModel.ISupportInitialize)companyDropDown1).EndInit();
+            ((System.ComponentModel.ISupportInitialize)cddSender).EndInit();
             ((System.ComponentModel.ISupportInitialize)lRecipient).EndInit();
-            ((System.ComponentModel.ISupportInitialize)cbContragentType).EndInit();
             ((System.ComponentModel.ISupportInitialize)cddRecipient).EndInit();
             ((System.ComponentModel.ISupportInitialize)lStockSender).EndInit();
             ((System.ComponentModel.ISupportInitialize)tbStockRecipient).EndInit();
@@ -599,9 +588,8 @@
         private C1.Win.Calendar.C1DateEdit tbDateOperation;
         private C1.Win.Input.C1Label lDateOperation;
         private C1.Win.Input.C1Label lSender;
-        private C1.Win.Input.C1ComboBox cbContragentType;
         private C1.Win.Input.C1Label lRecipient;
-        private Contragents.Components.CompanyDropDown companyDropDown1;
+        private Contragents.Components.CompanyDropDown cddSender;
         private GrpcWinForms.Controls.TreeBox.TreeBox tbStockSender;
         private C1.Win.Input.C1Label lStockSender;
         private Contragents.Components.CompanyDropDown cddRecipient;

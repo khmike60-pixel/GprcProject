@@ -1,6 +1,9 @@
 ﻿using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.Contragent;
 using GrpcCommonNet.Proto.Utils;
+using GrpcWinForms.Controls.CompanyDropDown;
+using GrpcWinForms.GrpcUtils;
 using SmartLib;
 using System;
 using System.Collections.Generic;
@@ -44,6 +47,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
             List<StockLocal> locals = new List<StockLocal>();
             return locals;
         }
+
     };
         
 

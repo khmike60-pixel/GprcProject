@@ -144,7 +144,7 @@ namespace GrpcCommonNet.Service.Repository
                     command.Parameters.AddWithValue("@p_code", request.Location.Id);
                     command.Parameters.AddWithValue("@p_target_parentId", request.Location.ParentId);
                     command.Parameters.AddWithValue("@p_new_name", request.Location.Name);
-                    command.Parameters.AddWithValue("@p_new_name", request.Location.Data);
+                    command.Parameters.AddWithValue("@p_data", request.Location.Data);
                     
                     using (var rdr = await command.ExecuteReaderAsync())
                     {

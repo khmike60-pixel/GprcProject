@@ -30,6 +30,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
             _view.CreateRequested += (s, e) => OnCreateRequested();
             _view.EditRequested += (s, e) => OnEditRequested();
+            
         }
 
         #region Создание и редактирование документов

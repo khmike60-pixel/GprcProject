@@ -1,4 +1,6 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.TreeBox;
+using GrpcWinForms.Objects.Contragents.Components;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
@@ -17,6 +19,18 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public event EventHandler? OkClicked;
         public event EventHandler? CancelClicked;
 
+        public CompanyDropDown CddSender 
+        { 
+            get => cddSender;
+            set => cddSender = value; 
+        }
+
+        public CompanyDropDown CddRecipient
+        {
+            get => cddRecipient;
+            set => cddRecipient = value;
+        }
+
         public RequestShipmentForm()
         {
             InitializeComponent();
@@ -25,6 +39,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
             btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
             btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
+
         }
 
         #region IWhDocumentEditView
@@ -59,6 +74,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             get => cddRecipient.SelectedCompany;
             set { if (value != null) cddRecipient.SelectedCompany = value; }
         }
+
+        public TreeBox TbPlaceFrom { get => tbStockSender; set => tbStockSender = value; }
+        public TreeBox TbPlaceTo { get; set; }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 
