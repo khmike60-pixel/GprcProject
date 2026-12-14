@@ -13,7 +13,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         public int Id { get; set; }
         public int ParentId { get; set; }
         public string Name { get; set; }
-        public Place Place { get; set; }
+        public Location Location { get; set; }
 
     }
 }

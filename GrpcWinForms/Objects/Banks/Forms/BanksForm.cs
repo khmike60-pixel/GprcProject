@@ -136,7 +136,7 @@ namespace GrpcWinForms.Objects.Banks.Forms
             switch (gridBanks.Cols[e.Col].Name)
             {
                 case "colCode2":
-                    e.Value = _bank.Geolocation.Code2;
+                    e.Value = _bank.Country?.Code2;
                     break;
             }
         }

@@ -28,8 +28,6 @@
         /// </summary>
         private void InitializeComponent()
         {
-            txtNameLat = new C1.Win.Input.C1TextBox();
-            lblNameLat = new C1.Win.Input.C1Label();
             txtParent = new C1.Win.Input.C1TextBox();
             lblParent = new C1.Win.Input.C1Label();
             txtName = new C1.Win.Input.C1TextBox();
@@ -46,8 +44,6 @@
             btnCancel = new C1.Win.Input.C1Button();
             lType = new C1.Win.Input.C1Label();
             txtType = new C1.Win.Input.C1TextBox();
-            ((System.ComponentModel.ISupportInitialize)txtNameLat).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)lblNameLat).BeginInit();
             ((System.ComponentModel.ISupportInitialize)txtParent).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lblParent).BeginInit();
             ((System.ComponentModel.ISupportInitialize)txtName).BeginInit();
@@ -65,24 +61,6 @@
             ((System.ComponentModel.ISupportInitialize)lType).BeginInit();
             ((System.ComponentModel.ISupportInitialize)txtType).BeginInit();
             SuspendLayout();
-            // 
-            // txtNameLat
-            // 
-            txtNameLat.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtNameLat.Location = new Point(146, 99);
-            txtNameLat.Name = "txtNameLat";
-            txtNameLat.Size = new Size(427, 23);
-            txtNameLat.TabIndex = 7;
-            txtNameLat.Value = "";
-            // 
-            // lblNameLat
-            // 
-            lblNameLat.AutoSize = true;
-            lblNameLat.Location = new Point(14, 99);
-            lblNameLat.Name = "lblNameLat";
-            lblNameLat.Size = new Size(126, 21);
-            lblNameLat.TabIndex = 6;
-            lblNameLat.Text = "Наименование (Lat):";
             // 
             // txtParent
             // 
@@ -248,8 +226,6 @@
             Controls.Add(lblCodeDigit);
             Controls.Add(txtCode2);
             Controls.Add(lblCode2);
-            Controls.Add(txtNameLat);
-            Controls.Add(lblNameLat);
             Controls.Add(txtParent);
             Controls.Add(lblParent);
             Controls.Add(txtName);
@@ -258,8 +234,6 @@
             Name = "LocationForm";
             Text = "Страны,  регионы  и  города, места размещения";
             Load += LocationForm_Load;
-            ((System.ComponentModel.ISupportInitialize)txtNameLat).EndInit();
-            ((System.ComponentModel.ISupportInitialize)lblNameLat).EndInit();
             ((System.ComponentModel.ISupportInitialize)txtParent).EndInit();
             ((System.ComponentModel.ISupportInitialize)lblParent).EndInit();
             ((System.ComponentModel.ISupportInitialize)txtName).EndInit();
@@ -282,8 +256,6 @@
 
         #endregion
 
-        private C1.Win.Input.C1TextBox txtNameLat;
-        private C1.Win.Input.C1Label lblNameLat;
         private C1.Win.Input.C1TextBox txtParent;
         private C1.Win.Input.C1Label lblParent;
         private C1.Win.Input.C1TextBox txtName;

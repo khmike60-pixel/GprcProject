@@ -1,6 +1,5 @@
 ﻿using C1.Win.TreeView;
 using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.DocumentTypes.Repositories;
@@ -116,25 +115,24 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         }
 
         /// <summary>
-        /// Возвращает список мест хранения в виде дерева (TreePlace) на основе переданного объекта Place.
+        /// Возвращает список мест хранения в виде дерева (TreePlace) от переданного места.
         /// </summary>
-        /// <param name="place">Объект Place, для которого необходимо получить список всех вложенных мест хранения.</param>
-        /// <returns>Список объектов TreePlace, представляющих дерево мест хранения от объекта Place.</returns>
-        public async Task<List<TreePlace>> GetPlace(Place place)
+        /// <param name="place">Место (global_db.locations), для которого нужны все вложенные места хранения.</param>
+        /// <returns>Список объектов TreePlace, представляющих дерево мест хранения от этого места.</returns>
+        public async Task<List<TreePlace>> GetPlace(Location place)
         {
             try
             {
-                if (place == null) place = new();
-                List<GeoPlace> places = await StocksReposirory.GetGeoPlacesAsync(place);
+                List<Location> places = await StocksReposirory.GetPlacesAsync(place?.Id ?? 0);
 
                 List<TreePlace> items = new List<TreePlace>();
-                foreach (GeoPlace p in places)
+                foreach (Location p in places)
                 {
                     items.Add(new TreePlace()
                     {
                         Id = p.Id,
                         ParentId = p.ParentId,
-                        Name = p.Place.Name
+                        Name = p.Name
                     });
                 }
                 return items;

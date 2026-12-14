@@ -8,7 +8,6 @@ using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Library.Contragent;
 using GrpcCommonNet.Library.Currency;
 using GrpcCommonNet.Library.Department;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcCommonNet.Proto.Utils;
 using GrpcWinForms.Controls.CompanyDropDown;
 using GrpcWinForms.Controls.PeriodControl;
@@ -42,7 +41,7 @@ namespace GrpcWinForms.Objects.Test
     {
         private C1TreeView tree = new C1TreeView();
         private StocksReposirory _reposirory;
-        private List<GeoPlace> geoplaces = new();
+        private List<Location> places_ = new();
 
 
 
@@ -68,7 +67,7 @@ namespace GrpcWinForms.Objects.Test
                 {
                     Id = 2,
                     Name = "Центральный офис",
-                    Place = new Place
+                    Place = new Location
                     {
                         Id = 77,
                         Name = "Кичик Бешагач 86 (Центральный офис)"
@@ -76,18 +75,18 @@ namespace GrpcWinForms.Objects.Test
                 };
 
                 StocksReposirory reposirory = new StocksReposirory();
-                geoplaces = await StocksReposirory.GetGeoPlacesAsync(new Stock());
+                places_ = await StocksReposirory.GetPlacesAsync();
 
 
                 List<TreeItem> items = new List<TreeItem>();
-                foreach (GeoPlace g_place in geoplaces)
+                foreach (Location place in places_)
                 {
                     items.Add(
                         new TreeItem()
                         {
-                            Id = g_place.Id,
-                            ParentId = g_place.ParentId,
-                            Name = g_place.Place.Name
+                            Id = place.Id,
+                            ParentId = place.ParentId,
+                            Name = place.Name
                         }
                     );
 

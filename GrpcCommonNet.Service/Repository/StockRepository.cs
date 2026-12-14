@@ -27,11 +27,17 @@ public class StockRepository
             cmd.CommandText = $@"
             select 
                 s.*,
-                p.place_name,
-                g.Geolocation_Id, g.Geolocation_Name
+                p.location_name AS Place_Name, p.location_ids AS Place_Ids, p.location_names AS Place_Names,
+                g.location_id AS City_Id, g.location_name AS City_Name
             from cwatis.stocks s
-                left join global_db.places p on p.place_id = s.place_id
-                left join global_db.geolocations g on g.geolocation_id = p.place_GeolocationId
+                left join global_db.locations p on p.location_id = s.place_id
+                left join global_db.locations g on g.location_id = (
+                    select a.location_id
+                      from global_db.locations a
+                     where a.location_type < 2
+                       and FIND_IN_SET(a.location_id, p.location_ids) > 0
+                     order by CHAR_LENGTH(a.location_ids) desc
+                     limit 1)
             where 1 = 1
                 and (ifnull(@_name,'') = '' or s.stock_name like CONCAT('%',@_name,'%'))
             ";
@@ -67,15 +73,18 @@ public class StockRepository
         Stock stock = new();
         stock.Id = rdr["stock_Id"] == DBNull.Value? 0: Convert.ToInt32(rdr["stock_Id"]);
         stock.Name = rdr["stock_name"].ToString();
-        stock.Place = new Place()
+        stock.Place = new Location()
         {
             Id = rdr["place_Id"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["place_Id"]),
-            Name = rdr["place_name"].ToString()
+            Name = rdr["Place_Name"] == DBNull.Value ? string.Empty : rdr["Place_Name"].ToString(),
+            Ids = rdr["Place_Ids"] == DBNull.Value ? string.Empty : rdr["Place_Ids"].ToString(),
+            Names = rdr["Place_Names"] == DBNull.Value ? string.Empty : rdr["Place_Names"].ToString(),
+            Type = LocationType.LocationPlace
         };
-        stock.Geolocation = new Geolocation()
+        stock.City = new Location()
         {
-            Id = rdr["Geolocation_Id"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Geolocation_Id"]),
-            Name = rdr["Geolocation_Name"].ToString()
+            Id = rdr["City_Id"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["City_Id"]),
+            Name = rdr["City_Name"] == DBNull.Value ? string.Empty : rdr["City_Name"].ToString()
         };
         return stock;
     }

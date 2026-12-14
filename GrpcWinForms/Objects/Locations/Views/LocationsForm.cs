@@ -54,15 +54,20 @@ namespace GrpcWinForms.Objects.Locations.Views
             _presenter = new LocationsPresenter(this);
         }
 
-        private void LocationsForm_Load(object sender, EventArgs e)
+        private async void LocationsForm_Load(object sender, EventArgs e)
         {
-            _presenter.Refresh();
-            Level();
+            await RefreshTree();
         }
 
-        private void btnRefresh_Click(object sender, EventArgs e)
+        private async void btnRefresh_Click(object sender, EventArgs e)
         {
-            _presenter.Refresh();
+            await RefreshTree();
+        }
+
+        // Уровни считаются только после того, как дерево построено
+        private async Task RefreshTree()
+        {
+            await _presenter.Refresh();
             Level();
         }
 
@@ -101,11 +106,11 @@ namespace GrpcWinForms.Objects.Locations.Views
 
         private void Level()
         {
-            // Находим максимальный уровень среди всех строк, которые являются узлами
-            int maxLevel = grid.GetDepth()+1;
+            // Уровни 1..глубина дерева (как в формах товаров и типов документов)
+            int maxLevel = grid.GetDepth();
             btnLevels.DropDownItems.Clear();
 
-            for (int i = 0; i <= maxLevel; i++)
+            for (int i = 1; i <= maxLevel; i++)
             {
                 var levelItem = new ToolStripMenuItem($"Уровень {i}");
                 int level = i; // Локальная копия для замыкания

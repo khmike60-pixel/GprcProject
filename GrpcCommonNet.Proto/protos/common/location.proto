@@ -17,9 +17,10 @@ message Location {
 	int32 parent_id = 2;
 	Location Parent = 3;
 	string name = 4;
-	string name_lat = 5;
+	reserved 5;							// было name_lat
 	string ids = 6;
 	LocationType type = 7;
 	string names = 8;
-	google.protobuf.Struct data = 9;
+	google.protobuf.Struct data = 9;		// дополнительные данные: Code2, Code3, CodeDigit, SOATO, PhoneCode
+	string code2 = 10;						// Code2 из data (только чтение)
 }

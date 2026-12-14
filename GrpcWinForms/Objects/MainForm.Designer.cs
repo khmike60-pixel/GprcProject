@@ -73,7 +73,6 @@ namespace GrpcWinForms.Forms
             SalePurchaseRatesToolStripMenuItem = new ToolStripMenuItem();
             toolStripSeparator2 = new ToolStripSeparator();
             GeographAndPlacesToolStripMenuItem = new ToolStripMenuItem();
-            GeolocationsToolStripMenuItem = new ToolStripMenuItem();
             PlacesToolStripMenuItem = new ToolStripMenuItem();
             LocationToolStripMenuItem = new ToolStripMenuItem();
             toolStripSeparator5 = new ToolStripSeparator();
@@ -488,17 +487,10 @@ namespace GrpcWinForms.Forms
             // 
             // GeographAndPlacesToolStripMenuItem
             // 
-            GeographAndPlacesToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { GeolocationsToolStripMenuItem, PlacesToolStripMenuItem, LocationToolStripMenuItem });
+            GeographAndPlacesToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { PlacesToolStripMenuItem, LocationToolStripMenuItem });
             GeographAndPlacesToolStripMenuItem.Name = "GeographAndPlacesToolStripMenuItem";
             GeographAndPlacesToolStripMenuItem.Size = new Size(228, 22);
             GeographAndPlacesToolStripMenuItem.Text = "География и расположения";
-            // 
-            // GeolocationsToolStripMenuItem
-            // 
-            GeolocationsToolStripMenuItem.Name = "GeolocationsToolStripMenuItem";
-            GeolocationsToolStripMenuItem.Size = new Size(325, 22);
-            GeolocationsToolStripMenuItem.Text = "Страны и города";
-            GeolocationsToolStripMenuItem.Click += GeolocationsToolStripMenuItem_Click;
             // 
             // PlacesToolStripMenuItem
             // 
@@ -668,7 +660,6 @@ namespace GrpcWinForms.Forms
         private ToolStripMenuItem ProductsToolStripMenuItem;
         private ToolStripMenuItem UnitsToolStripMenuItem;
         private ToolStripMenuItem GeographAndPlacesToolStripMenuItem;
-        private ToolStripMenuItem GeolocationsToolStripMenuItem;
         private ToolStripMenuItem PlacesToolStripMenuItem;
         private ToolStripMenuItem контрагентыToolStripMenuItem;
         private ToolStripMenuItem ContragentsToolStripMenuItem;

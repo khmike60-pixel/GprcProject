@@ -1,7 +1,6 @@
 ﻿using C1.Win.FlexGrid;
 using C1.Win.TreeView;
 using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
@@ -47,8 +46,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         public DocumentType Type { get; set; }
         public string Number { get; set; }
         Stock IWhDocuments.StockTo { get; set; }
-        public Place PlaceTo { get; set; }
-        public Place PlaceFrom { get; set; }
+        public Location PlaceTo { get; set; }
+        public Location PlaceFrom { get; set; }
 
         #endregion
 
@@ -91,7 +90,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             tbType.DropDownWidth = 350;
 
             // Фильтрация по складам
-            PlaceTo = new Place() { Id = -1 }; // Ограничение для складов (должно быть пусто)
+            PlaceTo = new Location() { Id = -1 }; // Ограничение для складов (должно быть пусто)
 
             List<TreePlace> itemsTo  = await _presenter.GetPlace(PlaceTo);
             itemsTo.Insert(0, new TreePlace() { Name = "Отгрузка во вне", Id = -1, ParentId = 0 });
@@ -99,7 +98,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Отгрузка во вне" }; // Текущее значение
             tbPlaceTo.InitialNode = treeItemTo;
 
-            PlaceFrom = new Place() { Id = 4 }; // Ограничение по складу "А. Каххара, 19/21 (Полиграфия)"
+            PlaceFrom = new Location() { Id = 4 }; // Ограничение по складу "А. Каххара, 19/21 (Полиграфия)"
             List<TreePlace> itemsFrom = await _presenter.GetPlace(PlaceFrom);
             tbPlaceFrom.BuildTree(itemsFrom); // Для фильтра по реальным местам хранения корень нужен
             TreePlace treeItemFrom = new TreePlace() { Id = 4, ParentId = 3, Name = "А. Каххара, 19/21 (Полиграфия)" }; // Текущее значение

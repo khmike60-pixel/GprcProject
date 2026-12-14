@@ -10,7 +10,7 @@ import "google/protobuf/wrappers.proto";
 
 import "protos/common/general.proto";
 import "protos/common/salepurchasetype.proto";
-import "protos/common/geolocation.proto";
+import "protos/common/location.proto";
 
 
 service SalePurchaseTypeServices {
@@ -39,7 +39,7 @@ message SalePurchaseTypeResponse {
 }
 message ListSalePurchaseTypeRequest {
 	string name = 1;
-	Common.Geolocation country = 2;
+	Common.Location country = 2;
 	google.protobuf.FieldMask field_mask = 3;
 }
 message ListSalePurchaseTypeResponse {

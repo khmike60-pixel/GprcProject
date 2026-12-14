@@ -6,10 +6,13 @@ using GrpcCommonNet.Service.Models;
 using MySql.Data.MySqlClient;
 using System.Data;
 using System.Data.Common;
-using System.Xml.Linq;
 
 namespace GrpcCommonNet.Service.Repository
 {
+    /// <summary>
+    /// Места расположения: страны, регионы и города, склады и места глубже (global_db.locations).
+    /// Чтение — SQL здесь; запись — процедуры Sql/Locations (Location_Insert, Location_Update, Location_Delete).
+    /// </summary>
     public class LocationRepository
     {
         private readonly string _connectionString;
@@ -18,26 +21,26 @@ namespace GrpcCommonNet.Service.Repository
         public LocationRepository(ILogger<LocationRepository> logger, IConfiguration configuration)
         {
             _logger = logger;
-            _connectionString = configuration.GetConnectionString("MySql");
+            _connectionString = configuration.GetConnectionString("MySql") ?? "";
         }
 
-        #region Методы работы с Location (страны, города, регионы, ..., склады, ..., полки
+        #region Методы работы с Location (страны, города, регионы, ..., склады, ..., полки)
 
         public async Task<Location> GetLocationAsync(LocationRequest request, UserData userData)
         {
             try
             {
-                Location location = new Location();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = $@"SELECT * FROM global_db.geolocations g where g.GeoLocation_Id = {request.Id}";
+                cmd.CommandText = "SELECT * FROM global_db.locations l WHERE l.location_id = @Id";
+                cmd.Parameters.AddWithValue("@Id", request.Id);
                 using var rdr = await cmd.ExecuteReaderAsync();
 
-                request.FieldMask.Merge(FillLocation(rdr), location);
+                if (!await rdr.ReadAsync())
+                    throw new InvalidOperationException("Место расположения не найдено");
 
-                return location;
+                return ApplyMask(FillLocation(rdr), request.FieldMask);
             }
             catch (Exception ex)
             {
@@ -45,80 +48,52 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        /// <summary>
+        /// Список для дерева: места нужного типа, чьё название содержит строку,
+        /// и все их предки (чтобы дерево строилось от корня).
+        /// Тип: страна — только страны; город — города; место — склады и места глубже.
+        /// </summary>
         public async Task<List<Location>> ListLocationAsync(ListLocationRequest request, UserData userData)
         {
             try
             {
-                List<Location> locations = new List<Location>();
+                var locations = new List<Location>();
 
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using (var cmd = conn.CreateCommand())
+                using var cmd = conn.CreateCommand();
+                cmd.CommandText = @"
+                    WITH RECURSIVE matched AS (
+                        SELECT l.location_id, l.location_ParentId
+                          FROM global_db.locations l
+                         WHERE l.location_type = @type
+                           AND (IFNULL(@string, '') = '' OR l.location_name LIKE CONCAT('%', @string, '%'))
+                    ),
+                    ancestors AS (
+                        SELECT m.location_id AS id, m.location_ParentId AS pid
+                          FROM matched m
+                        UNION
+                        SELECT l.location_id, l.location_ParentId
+                          FROM global_db.locations l
+                          JOIN ancestors a ON l.location_id = a.pid
+                    )
+                    SELECT l.*
+                      FROM global_db.locations l
+                      JOIN (SELECT DISTINCT id FROM ancestors) r ON r.id = l.location_id
+                     ORDER BY l.location_names";
+
+                int type = request.Type switch
                 {
-                    cmd.CommandText = $@"
-                with recursive matched as (
-		            select
-			            g.`GeoLocation_Id`,
-			            g.`GeoLocation_ParentId`
-		            from global_db.geolocations g
-		            where 1 = 1
-			            and g.Geolocation_Type = @type
-			            and g.`GeoLocation_Name` like CONCAT('%', @string, '%')
-                ),
-                ancestors as (
-	                select
-			            m.`GeoLocation_Id` as id,
-			            m.`GeoLocation_ParentId` as pid
-		            from matched m
-		            union
-		            select
-			            g.`GeoLocation_Id`,
-			            g.`GeoLocation_ParentId`
-		            from global_db.geolocations g
-			            inner join ancestors a on FIND_IN_SET(g.`GeoLocation_Id`, a.pid)
-		            where
-			            a.pid is not null
-	            ),
-	            result_ids as (
-		            select
-			            distinct id
-            		from ancestors
-	            )
-                select
-	                g.*
-                from global_db.geolocations g
-                    inner join result_ids r on r.id = g.`GeoLocation_Id`
-                where 1 = 1
-	                or (@type = 0 and g.`Geolocation_Type` = 0)
-	                or (@type = 1 and g.`Geolocation_Type` >= 1)
-	                or (@type = 2 and g.`Geolocation_Type` >= 2)
-                order by g.`GeoLocation_Names`;                
-                ";
+                    LocationType.LocationCity => 1,
+                    LocationType.LocationPlace => 2,
+                    _ => 0
+                };
+                cmd.Parameters.AddWithValue("@string", request.Name ?? "");
+                cmd.Parameters.AddWithValue("@type", type);
 
-
-                    int? type =
-                        request.Type == LocationType.LocationCountry ? 0 :
-                        request.Type == LocationType.LocationCity ? 1 :
-                        request.Type == LocationType.LocationPlace ? 2 :
-                        null;
-
-                    cmd.Parameters.AddWithValue("@string", request.Name);
-                    cmd.Parameters.AddWithValue("@type", type);
-                    //                cmd.Parameters.AddWithValue("@locationId", request.Location.Id);
-
-                    using var rdr = await cmd.ExecuteReaderAsync();
-                    while (await rdr.ReadAsync())
-                    {
-                        Location location_origin = FillLocation(rdr);
-                        Location location = new();
-                        if (request.FieldMask != null && request.FieldMask.Paths.Count != 0)
-                        {
-                            request.FieldMask.Merge(location_origin, location);
-                        }
-                        else location = location_origin;
-                        locations.Add(location);
-                    }
-                }
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    locations.Add(ApplyMask(FillLocation(rdr), request.FieldMask));
 
                 return locations;
             }
@@ -128,162 +103,125 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        public async Task<Location> UpdateLocationAsync(UpdateLocationRequest request,UserData userData)
+        /// <summary>Изменение через global_db.Location_Update: родитель (0 — не менять), название, данные.</summary>
+        public async Task<Location> UpdateLocationAsync(UpdateLocationRequest request, UserData userData)
         {
             try
             {
-                Location location = new();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
 
-                // Процедур обновления
-                using (MySqlCommand command = new MySqlCommand("global_db.Location_update", conn))
-                {
-                    command.CommandType = CommandType.StoredProcedure;
-                    command.Parameters.AddWithValue("@p_code", request.Location.Id);
-                    command.Parameters.AddWithValue("@p_target_parentId", request.Location.ParentId);
-                    command.Parameters.AddWithValue("@p_new_name", request.Location.Name);
-                    command.Parameters.AddWithValue("@p_data", request.Location.Data);
-                    
-                    using (var rdr = await command.ExecuteReaderAsync())
-                    {
-                        if (await rdr.ReadAsync())
-                        {
-                            if (request.FieldMask == null || request.FieldMask.Paths.Count == 0)
-                                location = FillLocation(rdr);
-                            else
-                                request.FieldMask.Merge(FillLocation(rdr), location);
-                        }
-                    }
-                }
-                return location;
+                using var command = new MySqlCommand("global_db.Location_Update", conn);
+                command.CommandType = CommandType.StoredProcedure;
+                command.Parameters.AddWithValue("p_id", request.Location.Id);
+                command.Parameters.AddWithValue("p_target_parentId", request.Location.ParentId);
+                command.Parameters.AddWithValue("p_new_name", request.Location.Name ?? "");
+                command.Parameters.AddWithValue("p_data", DataToJson(request.Location.Data));
+
+                using var rdr = await command.ExecuteReaderAsync();
+                if (!await rdr.ReadAsync())
+                    throw new InvalidOperationException("Место расположения не найдено");
+
+                return ApplyMask(FillLocation(rdr), request.FieldMask);
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в GetLocationAsync: " + ex.Message);
+                throw new Exception("Ошибка в UpdateLocationAsync: " + ex.Message);
             }
         }
 
-        public async Task<List<int>> DeleteLocationAsync(DeleteLocationRequest  request, UserData userData)
+        /// <summary>
+        /// Удаление по списку одним вызовом global_db.Location_Delete.
+        /// Не удаляются места с потомками вне списка и места, на которые есть ссылки.
+        /// </summary>
+        /// <returns>Не удалённые id.</returns>
+        public async Task<List<int>> DeleteLocationAsync(DeleteLocationRequest request, UserData userData)
         {
             try
             {
-                List<int> undeletedIds = new();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-
-                using (var cmd = conn.CreateCommand())
-                {
-                    cmd.CommandText = $@"
-                    DELETE IGNORE FROM global_db.geolocations 
-                    WHERE FIND_IN_SET(GeoLocation_Id, @p_ids_list) > 0;
-
-                    SELECT 
-                        g.GeoLocation_Id
-                    FROM global_db.geolocations g
-                    WHERE FIND_IN_SET(g.GeoLocation_Id, @p_ids_list) > 0
-                    Order by g.GeoLocation_Names
-                    ;";
-
-                    string p_ids_list = string.Empty;
-                    foreach (int id in request.Ids)
-                    {
-                        if (string.IsNullOrEmpty(p_ids_list))
-                            p_ids_list += id.ToString();
-                        else
-                            p_ids_list += "," + id.ToString();
-                    }
-
-                    cmd.Parameters.AddWithValue("@p_ids_list", p_ids_list);
-
-                    using var rdr = await cmd.ExecuteReaderAsync();
-                    while (await rdr.ReadAsync())
-                    {
-                        undeletedIds.Add(
-                            rdr["GeoLocation_Id"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["GeoLocation_Id"])
-                            );
-                    }
-                }
-
-                return undeletedIds;
+                var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "global_db.Location_Delete", request.Ids);
+                return undeleted.Select(u => u.Id).ToList();
             }
             catch (Exception ex)
             {
                 throw new Exception("Ошибка в DeleteLocationAsync: " + ex.Message);
             }
-
         }
 
+        /// <summary>Создание через global_db.Location_Insert. Тип проверяется по родителю.</summary>
         public async Task<Location> CreateLocationAsync(CreateLocationRequest request, UserData userData)
         {
             try
             {
-                Location location = new();
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
 
-                // Процедур создания
-                using (MySqlCommand command = new MySqlCommand("global_db.Location_Insert", conn))
-                {
-                    command.CommandType = CommandType.StoredProcedure;
-                    command.Parameters.AddWithValue("@p_parent_id", request.Location.ParentId);
-                    command.Parameters.AddWithValue("@p_name", request.Location.Name);
-                    command.Parameters.AddWithValue("@p_type", request.Location.Type);
-                    command.Parameters.AddWithValue("@p_data", request.Location.Data);
+                using var command = new MySqlCommand("global_db.Location_Insert", conn);
+                command.CommandType = CommandType.StoredProcedure;
+                command.Parameters.AddWithValue("p_parent_id", request.Location.ParentId);
+                command.Parameters.AddWithValue("p_name", request.Location.Name ?? "");
+                command.Parameters.AddWithValue("p_type", (int)request.Location.Type);
+                command.Parameters.AddWithValue("p_data", DataToJson(request.Location.Data));
 
-                    using (var rdr = await command.ExecuteReaderAsync())
-                    {
-                        if (await rdr.ReadAsync())
-                        {
-                            location = FillLocation(rdr);
-                        }
-                    }
-                }
+                using var rdr = await command.ExecuteReaderAsync();
+                if (!await rdr.ReadAsync())
+                    throw new InvalidOperationException("Место расположения не создано");
 
-                return location ;
+                return FillLocation(rdr);
             }
             catch (Exception ex)
             {
                 throw new Exception("Ошибка в CreateLocationAsync: " + ex.Message);
             }
-
         }
 
         #endregion
 
         #region Метод маппинга
+
         public Location FillLocation(DbDataReader rdr)
         {
-            Location location = new();
-
-            location.Id = Convert.ToInt32(rdr["GeoLocation_Id"]);
-
-            location.ParentId = rdr["GeoLocation_ParentId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["GeoLocation_ParentId"]);
-            location.Parent = new Location()
+            var location = new Location
             {
-                Id = location.ParentId
+                Id = Convert.ToInt32(rdr["location_id"]),
+                ParentId = rdr["location_ParentId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["location_ParentId"]),
+                Ids = rdr["location_ids"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_ids"]) ?? "",
+                Names = rdr["location_names"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_names"]) ?? "",
+                Name = rdr["location_name"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_name"]) ?? ""
             };
-            location.Ids = rdr["GeoLocation_Ids"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["GeoLocation_Ids"]);
-            location.Names = rdr["GeoLocation_Names"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["GeoLocation_Names"]);
-            location.Name = rdr["GeoLocation_Name"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["GeoLocation_Name"]);
-            location.NameLat = rdr["GeoLocation_NameLat"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["GeoLocation_NameLat"]);
+            location.Parent = new Location { Id = location.ParentId };
 
-            int type = rdr["GeoLocation_Type"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["GeoLocation_Type"]);
-            switch (type)
+            int type = rdr["location_type"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["location_type"]);
+            location.Type = type switch
             {
-                case 0: location.Type = LocationType.LocationCountry; break;
-                case 1: location.Type = LocationType.LocationCity; break;
-                case 2: location.Type = LocationType.LocationPlace; break;
-            }
+                1 => LocationType.LocationCity,
+                2 => LocationType.LocationPlace,
+                _ => LocationType.LocationCountry
+            };
 
-            string jsonString = rdr["GeoLocation_Data"] == DBNull.Value ? "{}" : rdr["GeoLocation_Data"].ToString();
-            location.Data = JsonParser.Default.Parse<Struct>(jsonString);
+            string json = rdr["location_data"] == DBNull.Value ? "{}" : rdr["location_data"].ToString() ?? "{}";
+            location.Data = JsonParser.Default.Parse<Struct>(string.IsNullOrWhiteSpace(json) ? "{}" : json);
+            if (location.Data.Fields.TryGetValue("Code2", out var code2) && code2.KindCase == Value.KindOneofCase.StringValue)
+                location.Code2 = code2.StringValue;
 
             return location;
         }
+
+        private static Location ApplyMask(Location source, FieldMask? mask)
+        {
+            if (mask == null || mask.Paths.Count == 0)
+                return source;
+            var result = new Location();
+            mask.Merge(source, result);
+            return result;
+        }
+
+        // Struct -> JSON для процедур; пусто — данные не меняются (Update) / {} (Insert)
+        private static object DataToJson(Struct? data) =>
+            data == null || data.Fields.Count == 0 ? DBNull.Value : JsonFormatter.Default.Format(data);
+
         #endregion
     }
 }

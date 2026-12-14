@@ -17,7 +17,6 @@ namespace GrpcWinForms.Objects.Locations.Views
         string LocationParentName { get; set; }
         string LocationTypeString { get; set; }
         string LocationName { get; set; }
-        string LocationNameLat { get; set; }
         string LocationCode2 { get; set; }
         string LocationCode3 { get; set; }
         string LocationCodeDigit { get; set; }

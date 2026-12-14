@@ -26,9 +26,9 @@ public class BankRepository
             cmd.CommandText = $@"
                 SELECT 
                     b.*, 
-                    g.GeoLocation_Code2, g.GeoLocation_Name
+                    CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2, g.location_name AS Country_Name
                     FROM global_db.m_bank b 
-                    LEFT JOIN global_db.geolocations g ON b.ID_M_GEOCOUNTRY_REG = g.GEOLOCATION_Id
+                    LEFT JOIN global_db.locations g ON g.location_id = b.ID_M_GEOCOUNTRY_REG
                     where b.ID_M_BANK = {id}";
             using var rdr = await cmd.ExecuteReaderAsync();
             Bank bank = new Bank();
@@ -53,9 +53,9 @@ public class BankRepository
             await conn.OpenAsync();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = $@"
-            SELECT b.*, g.GeoLocation_Code2, g.GeoLocation_Name
+            SELECT b.*, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2, g.location_name AS Country_Name
             FROM global_db.m_bank b 
-                LEFT JOIN global_db.geolocations g ON b.ID_M_GEOCOUNTRY_REG = g.GEOLOCATION_Id
+                LEFT JOIN global_db.locations g ON g.location_id = b.ID_M_GEOCOUNTRY_REG
             where 1 = 1 
                 and (@Name IS NULL OR b.NameBank LIKE CONCAT('%', @Name, '%'))
                 AND (IFNULL(@Mfo,'') = '' OR b.Mfo LIKE CONCAT('%', @Mfo, '%'))
@@ -90,9 +90,9 @@ public class BankRepository
             using (var cmd = conn.CreateCommand())
             {
                 cmd.CommandText = $@"
-                SELECT b.*, g.GeoLocation_Code2, g.GeoLocation_Name
+                SELECT b.*, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2, g.location_name AS Country_Name
                     FROM global_db.m_bank b 
-                        LEFT JOIN global_db.geolocations g ON b.ID_M_GEOCOUNTRY_REG = g.GEOLOCATION_Id
+                        LEFT JOIN global_db.locations g ON g.location_id = b.ID_M_GEOCOUNTRY_REG
                     WHERE 1 = 1
                         AND (IFNULL(@name,'') = '' OR b.NameBank LIKE CONCAT('%', @name, '%'))
                         AND (IFNULL(@mfo,'') = '' OR b.MFO = @mfo)
@@ -162,12 +162,12 @@ public class BankRepository
 	                @super_short,
 	                @micros_code,
 	                @micros_code_confirm,
-	                @geolocation_id,
+	                @country_id,
 	                @comment
                     );
-                SELECT b.*, g.GeoLocation_Code2, g.GeoLocation_Name
+                SELECT b.*, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2, g.location_name AS Country_Name
                     FROM global_db.m_bank b 
-                    LEFT JOIN global_db.geolocations g ON b.ID_M_GEOCOUNTRY_REG = g.GEOLOCATION_Id
+                    LEFT JOIN global_db.locations g ON g.location_id = b.ID_M_GEOCOUNTRY_REG
                     where b.ID_M_BANK = LAST_INSERT_ID()";
 
             cmd.Parameters.AddWithValue("@name", request.Bank.Name ?? String.Empty);
@@ -178,7 +178,7 @@ public class BankRepository
             cmd.Parameters.AddWithValue("@micros_code", request.Bank.MicrosCode ?? String.Empty);
             cmd.Parameters.AddWithValue("@micros_code_confirm", request.Bank.MicrosCodeConfirm);
 
-            cmd.Parameters.AddWithValue("@geolocation_id", request.Bank.Geolocation == null ? null : request.Bank.Geolocation.Id);
+            cmd.Parameters.AddWithValue("@country_id", request.Bank.Country == null ? null : request.Bank.Country.Id);
             cmd.Parameters.AddWithValue("@comment", request.Bank.Comment ?? String.Empty);
 
 
@@ -212,12 +212,12 @@ public class BankRepository
 	                b.SuperShort = IFNULL(@super_short,b.SuperShort),
 	                b.MicrosCode = IFNULL(@micros_code,b.MicrosCode),
 	                b.MicrosCodeConfirm = IFNULL(@micros_code_confirm,b.MicrosCodeConfirm),
-	                b.ID_M_GEOCOUNTRY_REG = IFNULL(@geolocation_id,b.ID_M_GEOCOUNTRY_REG),
+	                b.ID_M_GEOCOUNTRY_REG = IFNULL(@country_id,b.ID_M_GEOCOUNTRY_REG),
 	                b.Comment = IFNULL(@comment,b.Comment)
                 WHERE b.ID_M_BANK  = @id;
-                SELECT b.*, g.GeoLocation_Code2, g.GeoLocation_Name
+                SELECT b.*, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2, g.location_name AS Country_Name
                     FROM global_db.m_bank b 
-                    LEFT JOIN global_db.geolocations g ON b.ID_M_GEOCOUNTRY_REG = g.GEOLOCATION_Id
+                    LEFT JOIN global_db.locations g ON g.location_id = b.ID_M_GEOCOUNTRY_REG
                     where b.ID_M_BANK = @id";
 
             cmd.Parameters.AddWithValue("@id",  request.Bank.Id);
@@ -229,7 +229,7 @@ public class BankRepository
             cmd.Parameters.AddWithValue("@micros_code", !request.Bank.HasMicrosCode ? null : request.Bank.MicrosCode);
             cmd.Parameters.AddWithValue("@micros_code_confirm", !request.Bank.HasMicrosCodeConfirm ? null : request.Bank.MicrosCodeConfirm);
 
-            cmd.Parameters.AddWithValue("@geolocation_id", request.Bank.Geolocation == null ? null : request.Bank.Geolocation.Id);
+            cmd.Parameters.AddWithValue("@country_id", request.Bank.Country == null ? null : request.Bank.Country.Id);
             cmd.Parameters.AddWithValue("@comment", !request.Bank.HasComment ? null : request.Bank.Comment);
 
 
@@ -326,11 +326,12 @@ public class BankRepository
         bank.MicrosCode = rdr["MicrosCode"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["MicrosCode"]);
         bank.MicrosCodeConfirm = rdr["MicrosCodeConfirm"] == DBNull.Value ? false : Convert.ToBoolean(rdr["MicrosCodeConfirm"]);
         bank.Comment = rdr["Comment"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["Comment"]);
-        bank.Geolocation = new Geolocation
+        bank.Country = new Location
         {
             Id = rdr["ID_M_GEOCOUNTRY_REG"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEOCOUNTRY_REG"]),
-            Code2 = rdr["GeoLocation_Code2"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["GeoLocation_Code2"]),
-            Name = rdr["GeoLocation_Name"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["GeoLocation_Name"])
+            Type = LocationType.LocationCountry,
+            Code2 = rdr["Country_Code2"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["Country_Code2"]),
+            Name = rdr["Country_Name"] == DBNull.Value ? String.Empty : Convert.ToString(rdr["Country_Name"])
         };
         return bank;
     }

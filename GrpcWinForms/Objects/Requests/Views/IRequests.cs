@@ -27,8 +27,8 @@ namespace GrpcWinForms.Objects.Requests.Views
         Stock StockFrom { get; set; }
         DocumentType Type { get; set; }
         string Number { get; set; }
-        Place PlaceTo { get; set; }
-        Place PlaceFrom { get; set; }
+        Location PlaceTo { get; set; }
+        Location PlaceFrom { get; set; }
 
         #endregion
 

@@ -1,5 +1,4 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Objects.Currencies.Presenters;
 using GrpcWinForms.Objects.Stocks.Models;
 using GrpcWinForms.Objects.Stocks.Presenters;
@@ -75,7 +74,7 @@ namespace GrpcWinForms.Objects.Stocks.Views
             Stock stock = gridStocks.Rows[e.Row].DataSource as Stock;
             switch (gridStocks.Cols[e.Col].Name)
             {
-                case "GeoName":
+                case "PlaceName":
                     e.Value = stock.Place.Name; break;
             }
         }

@@ -35,25 +35,64 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.CddSender.GetDataSourceFuncAsync = WhDocumentRepository.LoadOurCompany;
             view.CddRecipient.GetDataSourceFuncAsync = WhDocumentRepository.LoadCompany;
 
+            bool hasPlaceFrom = false;
+            bool hasPlaceTo = false;
+
             switch (view.GetType().Name)
             {
-                case string s when s.Contains("Out"):
+                case "RequestShipmentForm":
+                    // Заявка на огрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
+                    hasPlaceFrom = true; hasPlaceTo = false;
                     break;
-                case string s when s.Contains("Input"):
+                case "RequestInputForm":
+                    // Заявка на поступление: склад отгрузки (откуда) не нужен, склад поступления (куда) нужен.
+                    hasPlaceFrom = false; hasPlaceTo = true;
                     break;
+                case "RequestReserveForm":
+                    // Заявка на бронирование: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
+                    hasPlaceFrom = true; hasPlaceTo = false;
+                    break;
+                case "OrderOutputForm":
+                    // Ордер на отгрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
+                    hasPlaceFrom = true; hasPlaceTo = false;
+                    break;
+                case "OrderInputForm":
+                    // Ордер на поступление: склад отгрузки (откуда) не нужен, склад поступления (куда) нужен.
+                    hasPlaceFrom = false; hasPlaceTo = true;
+                    break;
+
             }
 
-
-            List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Place() { Id = 401 });
-            view.TbPlaceFrom.BuildTree(itemsFrom);
-            TreePlace treeItemFrom = new TreePlace() { Id = 4, ParentId = 3, Name = "А. Каххара, 19/21 (Полиграфия)" }; // Текущее значение
-            view.TbPlaceFrom.InitialNode = treeItemFrom;
-
-            if (view.TbPlaceTo != null)
+            // Заполняем склад / место хранения отгрузки (откуда).
+            if (hasPlaceFrom)
             {
-                TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Отгрузка во вне" }; // Текущее значение
-                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Place() { Id = -1 });
-                itemsTo.Insert(0, new TreePlace() { Name = "Отгрузка во вне", Id = -1, ParentId = 0 });
+                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 });
+                view.TbPlaceFrom.BuildTree(itemsFrom);
+                TreePlace treeItemFrom = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; // Текущее значение
+                view.TbPlaceFrom.InitialNode = treeItemFrom;
+            }
+            else
+            {
+                TreePlace treeItemFrom = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
+                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
+                itemsFrom.Insert(0, new TreePlace() { Name = "Во вне", Id = -1, ParentId = 0 });
+                view.TbPlaceFrom.BuildTree(itemsFrom);
+                view.TbPlaceFrom.InitialNode = treeItemFrom;
+            }
+
+            // Заполняем склад / место хранения поступления (куда).
+            if (hasPlaceTo)
+            {
+                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 });
+                view.TbPlaceTo.BuildTree(itemsTo);
+                TreePlace treeItemTo = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; // Текущее значение
+                view.TbPlaceTo.InitialNode = treeItemTo;
+            }
+            else 
+            { 
+                TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
+                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
+                itemsTo.Insert(0, new TreePlace() { Name = "Во вне", Id = -1, ParentId = 0 });
                 view.TbPlaceTo.BuildTree(itemsTo);
                 view.TbPlaceTo.InitialNode = treeItemTo;
             }

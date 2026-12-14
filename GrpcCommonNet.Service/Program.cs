@@ -133,7 +133,6 @@ try
     builder.Services.AddSingleton<ContragentRepository>();
     builder.Services.AddSingleton<CurrencyRepository>(); // or AddScoped<...>()
     builder.Services.AddSingleton<DepartmentRepository>(); // or AddScoped<...>()
-    builder.Services.AddSingleton<GeolocationRepository>();
     builder.Services.AddSingleton<ProductRepository>();
     builder.Services.AddSingleton<UnitRepository>();
     builder.Services.AddSingleton<UserRepository>();
@@ -178,7 +177,6 @@ try
     app.MapGrpcService<ContragentServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<CurrencyServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<DepartmentServiceImpl>().RequireAuthorization("DefaultPolicy");
-    app.MapGrpcService<GeolocationServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<ProductServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<UnitServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<UserServiceImpl>().RequireAuthorization("DefaultPolicy");

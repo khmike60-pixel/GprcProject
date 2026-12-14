@@ -6,7 +6,7 @@ import "google/protobuf/wrappers.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/struct.proto";
 
-import "protos/common/geolocation.proto";
+import "protos/common/location.proto";
 import "protos/common/currency.proto";
 import "protos/common/general.proto";
 
@@ -34,7 +34,7 @@ message CurrencyUsing {
 message SalePurchaseType{
 	google.protobuf.Int32Value id = 1;			
 	string name = 2;							// Комментарий с описанием записи 
-	Common.Geolocation country = 3;				// Страна продажи/покупки
+	Common.Location country = 3;				// Страна продажи/покупки
 	Common.Currency currency =4;				// Валюта страны продажи/покупки
 	Common.Currency currency_main = 5;			// Основная валюта
 	Common.Currency currency_salary = 6;		// Валюта учета при выдаче

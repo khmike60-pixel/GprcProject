@@ -1,40 +1,31 @@
 ﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Insert`(
-    IN p_parent_id INT,          -- идентификатор родителя (может быть NULL или 0 для корня)
-    IN p_name VARCHAR(255),      -- наименование новой локации
-    IN p_data JSON               -- дополнительные данные в формате JSON
-)
+  IN p_parent_id INT,           -- родитель; NULL или 0 — корень (только для страны)
+  IN p_name      VARCHAR(250),  -- наименование
+  IN p_type      INT,           -- 0 страна, 1 регион/город/район, 2 склад и глубже
+  IN p_data      TEXT)          -- дополнительные данные JSON (коды, телефон); NULL — {}
     MODIFIES SQL DATA
-BEGIN
-    DECLARE v_new_id INT;
+begin
+-- ---------------------------------------------------------------------
+-- Создание места расположения в global_db.locations.
+--   * Тип проверяется по родителю (Location__CheckParent).
+--   * Пути location_ids / location_names строятся по родителю.
+-- Результат: созданная строка locations.
+-- Используется: LocationRepository.CreateAsync
+-- ---------------------------------------------------------------------
+  DECLARE v_parent INT DEFAULT NULLIF(p_parent_id, 0);
+  DECLARE v_id     INT;
 
-    -- 1. Вставляем запись с базовыми параметрами. 
-    -- Если p_parent_id передан как 0, преобразуем его в NULL (для корневых элементов)
-    INSERT INTO geolocations (
-        GeoLocation_ParentId, 
-        GeoLocation_Name, 
-        Geolocation_Data
-    )
-    VALUES (
-        IF(p_parent_id = 0, NULL, p_parent_id), 
-        p_name, 
-        p_data
-    );
+  IF TRIM(IFNULL(p_name, '')) = '' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Не указано наименование места расположения';
+  END IF;
 
-    -- 2. Получаем автоматически сгенерированный ID только что вставленной записи
-    SET v_new_id = LAST_INSERT_ID();
+  CALL global_db.Location__CheckParent(NULL, p_type, v_parent);
 
-    -- 3. Формируем пути Ids и Names на основе родительских данных и обновляем запись.
-    -- Используем CONCAT_WS и TRIM(BOTH), чтобы пути не содержали лишних знаков по краям
-    UPDATE geolocations t
-    LEFT JOIN geolocations p ON t.GeoLocation_ParentId = p.GeoLocation_Id
-    SET 
-        t.GeoLocation_Ids = TRIM(BOTH ',' FROM CONCAT_WS(',', NULLIF(p.GeoLocation_Ids, ''), v_new_id)),
-        t.GeoLocation_Names = TRIM(BOTH ' / ' FROM CONCAT_WS(' / ', NULLIF(p.GeoLocation_Names, ''), t.GeoLocation_Name))
-    WHERE t.GeoLocation_Id = v_new_id;
+  INSERT INTO global_db.locations (location_ParentId, location_name, location_type, location_data)
+  VALUES (v_parent, TRIM(p_name), p_type, IF(TRIM(IFNULL(p_data, '')) = '', JSON_OBJECT(), CAST(p_data AS JSON)));
 
-    -- 4. Возвращаем бэкенду полную созданную запись с уже выстроенными путями
-    SELECT * 
-    FROM geolocations 
-    WHERE GeoLocation_Id = v_new_id;
+  SET v_id = LAST_INSERT_ID();
+  CALL global_db.Location__RebuildPaths(v_id);
 
+  SELECT * FROM global_db.locations WHERE location_id = v_id;
 END

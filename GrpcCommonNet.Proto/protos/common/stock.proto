@@ -2,13 +2,13 @@
 
 option csharp_namespace = "GrpcCommonNet.Library.Common";
 
-import "protos/common/geolocation.proto";
+import "protos/common/location.proto";
 
 package Common;
 
 message Stock {
 	int32 id = 1;
 	string name = 2;
-	Common.Place place = 3;
-	Common.Geolocation geolocation = 4;
+	Common.Location place = 3;			// место склада (global_db.locations, тип 2)
+	Common.Location city = 4;			// ближайший город/страна над местом
 }

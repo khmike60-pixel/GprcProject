@@ -23,7 +23,8 @@ namespace GrpcWinForms.Objects.Locations.Presenters
             _view = view ?? throw new ArgumentNullException(nameof(view));
         }
 
-        public async void Refresh()
+        /// <summary>Перестраивает дерево мест; завершается, когда дерево построено.</summary>
+        public async Task Refresh()
         {
             try
             {

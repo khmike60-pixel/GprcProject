@@ -1,5 +1,4 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Objects.Currencies.Views.Interfaces;
 using GrpcWinForms.Objects.Stocks.Models;
 using GrpcWinForms.Objects.Stocks.Repositories;
@@ -41,13 +40,12 @@ namespace GrpcWinForms.Objects.Stocks.Presenters
         {
             try
             {
-                List<GeoPlace> geoplaces = await StocksReposirory.GetGeoPlacesAsync(stock);
-                //_view.GeoPlaces = new BindingList<GeoPlace>(geoplaces);
+                List<Location> places = await StocksReposirory.GetPlacesAsync(stock?.Place?.Id ?? 0);
                 List<TreePlace> tree = new();
-                foreach (GeoPlace geoplace in geoplaces)
+                foreach (Location place in places)
                 {
                     TreePlace item = new TreePlace()
-                    { Id = geoplace.Id, ParentId = geoplace.ParentId, Name = geoplace.Place.Name };
+                    { Id = place.Id, ParentId = place.ParentId, Name = place.Name };
                     tree.Add(item);
                 }
                 
@@ -62,13 +60,13 @@ namespace GrpcWinForms.Objects.Stocks.Presenters
             }
         }
 
-        public async Task<List<TreePlace>> Builder(BindingList<GeoPlace> places)
+        public async Task<List<TreePlace>> Builder(BindingList<Location> places)
         {
             List<TreePlace> tree = new();
-            foreach (GeoPlace geoplace in places)
+            foreach (Location place in places)
             {
                 TreePlace item = new TreePlace()
-                { Id = geoplace.Id, ParentId = geoplace.ParentId, Name = geoplace.Place.Name };
+                { Id = place.Id, ParentId = place.ParentId, Name = place.Name };
                 tree.Add(item);
             }
             return tree;

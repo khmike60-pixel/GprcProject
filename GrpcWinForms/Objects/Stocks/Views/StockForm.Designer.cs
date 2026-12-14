@@ -31,13 +31,13 @@
             components = new System.ComponentModel.Container();
             lName = new C1.Win.Input.C1Label();
             txtNameStock = new C1.Win.Input.C1TextBox();
-            lGeolocation = new C1.Win.Input.C1Label();
+            lLocation = new C1.Win.Input.C1Label();
             sbPlace = new SmartLib.Base.SmartBox.SmartBox(components);
             btnOk = new C1.Win.Input.C1Button();
             btnCancel = new C1.Win.Input.C1Button();
             ((System.ComponentModel.ISupportInitialize)lName).BeginInit();
             ((System.ComponentModel.ISupportInitialize)txtNameStock).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)lGeolocation).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lLocation).BeginInit();
             ((System.ComponentModel.ISupportInitialize)sbPlace).BeginInit();
             ((System.ComponentModel.ISupportInitialize)btnOk).BeginInit();
             ((System.ComponentModel.ISupportInitialize)btnCancel).BeginInit();
@@ -61,14 +61,14 @@
             txtNameStock.TabIndex = 1;
             txtNameStock.Value = "";
             // 
-            // lGeolocation
+            // lLocation
             // 
-            lGeolocation.AutoSize = true;
-            lGeolocation.Location = new Point(18, 39);
-            lGeolocation.Name = "lGeolocation";
-            lGeolocation.Size = new Size(157, 21);
-            lGeolocation.TabIndex = 2;
-            lGeolocation.Text = "Место положение склада:";
+            lLocation.AutoSize = true;
+            lLocation.Location = new Point(18, 39);
+            lLocation.Name = "lLocation";
+            lLocation.Size = new Size(157, 21);
+            lLocation.TabIndex = 2;
+            lLocation.Text = "Место положение склада:";
             // 
             // sbPlace
             // 
@@ -107,7 +107,7 @@
             Controls.Add(btnCancel);
             Controls.Add(btnOk);
             Controls.Add(sbPlace);
-            Controls.Add(lGeolocation);
+            Controls.Add(lLocation);
             Controls.Add(txtNameStock);
             Controls.Add(lName);
             MinimumSize = new Size(425, 143);
@@ -116,7 +116,7 @@
             Load += StockForm_Load;
             ((System.ComponentModel.ISupportInitialize)lName).EndInit();
             ((System.ComponentModel.ISupportInitialize)txtNameStock).EndInit();
-            ((System.ComponentModel.ISupportInitialize)lGeolocation).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lLocation).EndInit();
             ((System.ComponentModel.ISupportInitialize)sbPlace).EndInit();
             ((System.ComponentModel.ISupportInitialize)btnOk).EndInit();
             ((System.ComponentModel.ISupportInitialize)btnCancel).EndInit();
@@ -128,7 +128,7 @@
 
         private C1.Win.Input.C1Label lName;
         private C1.Win.Input.C1TextBox txtNameStock;
-        private C1.Win.Input.C1Label lGeolocation;
+        private C1.Win.Input.C1Label lLocation;
         private SmartLib.Base.SmartBox.SmartBox sbPlace;
         private C1.Win.Input.C1Button btnOk;
         private C1.Win.Input.C1Button btnCancel;

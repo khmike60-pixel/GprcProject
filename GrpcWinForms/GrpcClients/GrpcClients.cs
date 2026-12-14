@@ -7,7 +7,6 @@ using GrpcCommonNet.Library.Contragent;
 using GrpcCommonNet.Library.Application;
 using GrpcCommonNet.Library.User;
 using GrpcCommonNet.Library.Product;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Library.ApplicationUser;
 using GrpcCommonNet.Library.DocumentType;
@@ -31,7 +30,6 @@ namespace GrpcWinForms.GrpcClients
         private static ContractServices.ContractServicesClient _contract;
         private static ContragentServices.ContragentServicesClient _contragent;
         private static CurrencyServices.CurrencyServicesClient _currency;
-        private static GeolocationServices.GeolocationServicesClient _geolocation;
         private static ProductServices.ProductServicesClient _product;
         private static UnitServices.UnitServicesClient _unit;
         private static UserServices.UserServicesClient _user;
@@ -55,8 +53,6 @@ namespace GrpcWinForms.GrpcClients
             _contragent ??= new ContragentServices.ContragentServicesClient(MainClass.Invoker);
         public static CurrencyServices.CurrencyServicesClient Currency =>
             _currency ??= new CurrencyServices.CurrencyServicesClient(MainClass.Invoker);
-        public static GeolocationServices.GeolocationServicesClient Geolocation =>
-            _geolocation ??= new GeolocationServices.GeolocationServicesClient(MainClass.Invoker);
         public static ProductServices.ProductServicesClient Product =>
             _product ??= new ProductServices.ProductServicesClient(MainClass.Invoker);
         public static UnitServices.UnitServicesClient Unit =>

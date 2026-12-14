@@ -16,7 +16,6 @@ using GrpcWinForms.Objects.Departaments;
 using GrpcWinForms.Objects.Departaments.Forms;
 using GrpcWinForms.Objects.DocumentTypes.Views.Forms;
 using GrpcWinForms.Objects.Employees.Forms;
-using GrpcWinForms.Objects.Geolocations.Views;
 using GrpcWinForms.Objects.Locations.Views;
 using GrpcWinForms.Objects.OurCompanies.Forms;
 using GrpcWinForms.Objects.Products.ProductsForm;
@@ -138,16 +137,6 @@ namespace GrpcWinForms.Forms
         private void географияToolStripMenuItem_Click(object sender, EventArgs e)
         {
 
-        }
-
-        private void GeolocationsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            foreach (Form child in MdiChildren)
-            {
-                if (child is GeolocationForm) { child.Activate(); return; }
-            }
-            var f = new GeolocationForm { MdiParent = this };
-            f.Show();
         }
 
         private void RatesToolStripMenuItem_Click(object sender, EventArgs e)

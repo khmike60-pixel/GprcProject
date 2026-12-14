@@ -32,13 +32,6 @@
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(OrderOutputForm));
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
-            toolStrip1 = new ToolStrip();
-            NewToolStripButton = new ToolStripButton();
-            DoubleToolStripButton = new ToolStripButton();
-            EditToolStripButton = new ToolStripButton();
-            DeleteToolStripButton = new ToolStripButton();
-            RefreshToolStripButton = new ToolStripButton();
-            toolStripSeparator1 = new ToolStripSeparator();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -69,7 +62,6 @@
             productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
-            toolStrip1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
@@ -100,67 +92,6 @@
             c1DockingTabPage1.SuspendLayout();
             SuspendLayout();
             // 
-            // toolStrip1
-            // 
-            toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { NewToolStripButton, DoubleToolStripButton, EditToolStripButton, DeleteToolStripButton, RefreshToolStripButton, toolStripSeparator1 });
-            toolStrip1.Location = new Point(0, 0);
-            toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(1030, 31);
-            toolStrip1.TabIndex = 1;
-            toolStrip1.Text = "toolStrip1";
-            // 
-            // NewToolStripButton
-            // 
-            NewToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            NewToolStripButton.Image = Properties.Resources.icons8_документ_50;
-            NewToolStripButton.ImageTransparentColor = Color.Magenta;
-            NewToolStripButton.Name = "NewToolStripButton";
-            NewToolStripButton.Size = new Size(28, 28);
-            NewToolStripButton.Text = "Новый";
-            // 
-            // DoubleToolStripButton
-            // 
-            DoubleToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            DoubleToolStripButton.Enabled = false;
-            DoubleToolStripButton.Image = Properties.Resources.icons8_скопировать_50;
-            DoubleToolStripButton.ImageTransparentColor = Color.Magenta;
-            DoubleToolStripButton.Name = "DoubleToolStripButton";
-            DoubleToolStripButton.Size = new Size(28, 28);
-            DoubleToolStripButton.Text = "Дублировать";
-            // 
-            // EditToolStripButton
-            // 
-            EditToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            EditToolStripButton.Image = Properties.Resources.icons8_редактирование_файла_50;
-            EditToolStripButton.ImageTransparentColor = Color.Magenta;
-            EditToolStripButton.Name = "EditToolStripButton";
-            EditToolStripButton.Size = new Size(28, 28);
-            EditToolStripButton.Text = "Редактировать";
-            // 
-            // DeleteToolStripButton
-            // 
-            DeleteToolStripButton.DisplayStyle = ToolStripItemDisplayStyle.Image;
-            DeleteToolStripButton.Image = Properties.Resources.icons8_удалить_файл_50;
-            DeleteToolStripButton.ImageTransparentColor = Color.Magenta;
-            DeleteToolStripButton.Name = "DeleteToolStripButton";
-            DeleteToolStripButton.Size = new Size(28, 28);
-            DeleteToolStripButton.Text = "Удалить";
-            // 
-            // RefreshToolStripButton
-            // 
-            RefreshToolStripButton.Alignment = ToolStripItemAlignment.Right;
-            RefreshToolStripButton.Image = Properties.Resources.icons8_refresh_50;
-            RefreshToolStripButton.ImageTransparentColor = Color.Magenta;
-            RefreshToolStripButton.Name = "RefreshToolStripButton";
-            RefreshToolStripButton.Size = new Size(89, 28);
-            RefreshToolStripButton.Text = "Обновить";
-            // 
-            // toolStripSeparator1
-            // 
-            toolStripSeparator1.Name = "toolStripSeparator1";
-            toolStripSeparator1.Size = new Size(6, 31);
-            // 
             // c1SplitContainer1
             // 
             c1SplitContainer1.AutoSizeElement = C1.Framework.AutoSizeElement.Both;
@@ -170,7 +101,7 @@
             c1SplitContainer1.Name = "c1SplitContainer1";
             c1SplitContainer1.Panels.Add(spHead);
             c1SplitContainer1.Panels.Add(spDetails);
-            c1SplitContainer1.Size = new Size(1028, 457);
+            c1SplitContainer1.Size = new Size(1028, 488);
             c1SplitContainer1.TabIndex = 2;
             // 
             // spHead
@@ -182,11 +113,11 @@
             spHead.Controls.Add(gbBasic);
             spHead.Controls.Add(gbSenderRecipient);
             spHead.Controls.Add(gbOrderData);
-            spHead.Height = 233;
+            spHead.Height = 249;
             spHead.Location = new Point(0, 21);
             spHead.MinHeight = 233;
             spHead.Name = "spHead";
-            spHead.Size = new Size(1028, 205);
+            spHead.Size = new Size(1028, 221);
             spHead.SizeRatio = 51.435D;
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
@@ -359,7 +290,7 @@
             contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
             cddRecipient.SelectedCompany = contragent2;
             cddRecipient.Size = new Size(313, 23);
-            cddRecipient.TabIndex = 12;
+            cddRecipient.TabIndex = 11;
             cddRecipient.Value = "";
             // 
             // lStockSender
@@ -367,19 +298,19 @@
             lStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lStockSender.Location = new Point(440, 17);
             lStockSender.Name = "lStockSender";
-            lStockSender.Size = new Size(99, 21);
+            lStockSender.Size = new Size(70, 21);
             lStockSender.TabIndex = 8;
-            lStockSender.Text = "Склад  отпр.:";
+            lStockSender.Text = "Со склада:";
             lStockSender.TextAlign = ContentAlignment.MiddleRight;
             // 
             // tbStockRecipient
             // 
             tbStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockRecipient.Location = new Point(542, 45);
+            tbStockRecipient.Location = new Point(516, 45);
             tbStockRecipient.Name = "tbStockRecipient";
             tbStockRecipient.Placeholder = "Склад / место получателя";
-            tbStockRecipient.Size = new Size(177, 23);
-            tbStockRecipient.TabIndex = 14;
+            tbStockRecipient.Size = new Size(203, 23);
+            tbStockRecipient.TabIndex = 13;
             tbStockRecipient.Value = "";
             // 
             // lStockRecipient
@@ -387,18 +318,18 @@
             lStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lStockRecipient.Location = new Point(440, 46);
             lStockRecipient.Name = "lStockRecipient";
-            lStockRecipient.Size = new Size(99, 21);
-            lStockRecipient.TabIndex = 13;
-            lStockRecipient.Text = "Склад  получ.:";
+            lStockRecipient.Size = new Size(70, 21);
+            lStockRecipient.TabIndex = 12;
+            lStockRecipient.Text = "На склад:";
             lStockRecipient.TextAlign = ContentAlignment.MiddleRight;
             // 
             // tbStockSender
             // 
             tbStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockSender.Location = new Point(542, 16);
+            tbStockSender.Location = new Point(516, 16);
             tbStockSender.Name = "tbStockSender";
             tbStockSender.Placeholder = "Склад / место отправителя ";
-            tbStockSender.Size = new Size(177, 23);
+            tbStockSender.Size = new Size(203, 23);
             tbStockSender.TabIndex = 9;
             tbStockSender.Value = "";
             // 
@@ -487,10 +418,10 @@
             // spDetails
             // 
             spDetails.Controls.Add(productsGrid1);
-            spDetails.Height = 220;
-            spDetails.Location = new Point(0, 258);
+            spDetails.Height = 235;
+            spDetails.Location = new Point(0, 274);
             spDetails.Name = "spDetails";
-            spDetails.Size = new Size(1028, 199);
+            spDetails.Size = new Size(1028, 214);
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
@@ -499,16 +430,16 @@
             productsGrid1.Dock = DockStyle.Fill;
             productsGrid1.Location = new Point(0, 0);
             productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1028, 199);
+            productsGrid1.Size = new Size(1028, 214);
             productsGrid1.TabIndex = 0;
             // 
             // c1DockingTab1
             // 
             c1DockingTab1.Controls.Add(c1DockingTabPage1);
             c1DockingTab1.Dock = DockStyle.Fill;
-            c1DockingTab1.Location = new Point(0, 31);
+            c1DockingTab1.Location = new Point(0, 0);
             c1DockingTab1.Name = "c1DockingTab1";
-            c1DockingTab1.Size = new Size(1030, 485);
+            c1DockingTab1.Size = new Size(1030, 516);
             c1DockingTab1.TabIndex = 3;
             // 
             // c1DockingTabPage1
@@ -516,7 +447,7 @@
             c1DockingTabPage1.Controls.Add(c1SplitContainer1);
             c1DockingTabPage1.Location = new Point(1, 27);
             c1DockingTabPage1.Name = "c1DockingTabPage1";
-            c1DockingTabPage1.Size = new Size(1028, 457);
+            c1DockingTabPage1.Size = new Size(1028, 488);
             c1DockingTabPage1.TabIndex = 0;
             c1DockingTabPage1.Text = "Основное";
             // 
@@ -526,12 +457,9 @@
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(1030, 516);
             Controls.Add(c1DockingTab1);
-            Controls.Add(toolStrip1);
             MinimumSize = new Size(1046, 555);
             Name = "OrderOutputForm";
             Text = "Расходный документ";
-            toolStrip1.ResumeLayout(false);
-            toolStrip1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
             c1SplitContainer1.ResumeLayout(false);
             spHead.ResumeLayout(false);
@@ -564,18 +492,9 @@
             c1DockingTab1.ResumeLayout(false);
             c1DockingTabPage1.ResumeLayout(false);
             ResumeLayout(false);
-            PerformLayout();
         }
 
         #endregion
-
-        private ToolStrip toolStrip1;
-        private ToolStripButton NewToolStripButton;
-        private ToolStripButton DoubleToolStripButton;
-        private ToolStripButton EditToolStripButton;
-        private ToolStripButton DeleteToolStripButton;
-        private ToolStripButton RefreshToolStripButton;
-        private ToolStripSeparator toolStripSeparator1;
         private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;
         private C1.Win.SplitContainer.C1SplitterPanel spHead;
         private C1.Win.SplitContainer.C1SplitterPanel spDetails;

@@ -135,7 +135,7 @@
     <value>17, 17</value>
   </metadata>
   <data name="gridStocks.ColumnInfo" xml:space="preserve">
-    <value>4,1,0,0,0,-1,Columns:0{Width:23;MinWidth:50;Caption:"...";AllowMerging:True;}	1{Width:50;MinWidth:50;MaxWidth:50;Name:"Id";Caption:"Id";AllowMerging:True;Style:"DataType:System.Int32;TextAlign:GeneralCenter;";StyleFixed:"TextAlign:CenterCenter;";}	2{Width:132;StarWidth:"*";MinWidth:80;Name:"Name";Caption:"Наименование склада";AllowMerging:True;Style:"DataType:System.String;TextAlign:LeftCenter;ImageAlign:CenterCenter;";StyleFixed:"TextAlign:CenterCenter;";}	3{Width:132;StarWidth:"*";MinWidth:80;Name:"GeoName";Caption:"Место размещения";}	</value>
+    <value>4,1,0,0,0,-1,Columns:0{Width:23;MinWidth:50;Caption:"...";AllowMerging:True;}	1{Width:50;MinWidth:50;MaxWidth:50;Name:"Id";Caption:"Id";AllowMerging:True;Style:"DataType:System.Int32;TextAlign:GeneralCenter;";StyleFixed:"TextAlign:CenterCenter;";}	2{Width:132;StarWidth:"*";MinWidth:80;Name:"Name";Caption:"Наименование склада";AllowMerging:True;Style:"DataType:System.String;TextAlign:LeftCenter;ImageAlign:CenterCenter;";StyleFixed:"TextAlign:CenterCenter;";}	3{Width:132;StarWidth:"*";MinWidth:80;Name:"PlaceName";Caption:"Место размещения";}	</value>
   </data>
   <data name="gridStocks.SelectedRows" mimetype="application/x-microsoft.net.object.binary.base64">
     <value>

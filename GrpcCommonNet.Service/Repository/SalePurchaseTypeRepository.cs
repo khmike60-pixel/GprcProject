@@ -41,13 +41,13 @@ select
     mcu.Abbrev CurrencyMainCode, -- основная валюта
     scu.Abbrev CurrencySalaryCode, -- валюта выдачи з/п
     ccu.Abbrev CurrencyCrossCode, -- кросс-валюта
-    g.GeoLocation_MCode, g.GeoLocation_Code2
+    g.location_name AS Country_Name, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2
 FROM global_db.rfr_country_currency spc 
     left join global_db.rfr_currency cu on cu.currencyId = spc.currencyId
     left join global_db.rfr_currency mcu on spc.main_currency_Id = mcu.currencyId
     left join global_db.rfr_currency scu on spc.salary_currency_Id = scu.currencyId
     left join global_db.rfr_currency ccu on spc.cross_rate_currency_id = ccu.currencyId
-    left join global_db.geolocations g on g.geolocation_id = spc.ID_M_COUNTRY
+    left join global_db.locations g on g.location_id = spc.ID_M_GEOCOUNTRY
 WHERE 1 = 1
     and spc.id = {request.Id};"
             ;
@@ -82,13 +82,13 @@ select
     mcu.Abbrev CurrencyMainCode, -- основная валюта
     scu.Abbrev CurrencySalaryCode, -- валюта выдачи з/п
     ccu.Abbrev CurrencyCrossCode, -- кросс-валюта
-    g.GeoLocation_MCode, g.GeoLocation_Code2
+    g.location_name AS Country_Name, CASE WHEN JSON_TYPE(JSON_EXTRACT(g.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(g.location_data, '$.Code2')) END AS Country_Code2
 FROM global_db.rfr_country_currency spc 
     left join global_db.rfr_currency cu on cu.currencyId = spc.currencyId
     left join global_db.rfr_currency mcu on spc.main_currency_Id = mcu.currencyId
     left join global_db.rfr_currency scu on spc.salary_currency_Id = scu.currencyId
     left join global_db.rfr_currency ccu on spc.cross_rate_currency_id = ccu.currencyId
-    left join global_db.geolocations g on g.geolocation_id = spc.ID_M_GEOCOUNTRY
+    left join global_db.locations g on g.location_id = spc.ID_M_GEOCOUNTRY
 WHERE 1 = 1
     and (ifnull(@name,'') = '' or spc.comment like CONCAT('%',@name,'%'))
 ";
@@ -224,14 +224,14 @@ WHERE 1 = 1
     public SalePurchaseType FillSalePurchaseType(DbDataReader rdr)
     {
         SalePurchaseType salePurchaseType = new SalePurchaseType();
-        salePurchaseType.Country = new Geolocation();
+        salePurchaseType.Country = new Location();
         salePurchaseType.Currency = new Currency();
 
         if (HasColumn(rdr, "id")) { salePurchaseType.Id = rdr["id"] == DBNull.Value ? null : Convert.ToInt32(rdr["id"]); }
         if (HasColumn(rdr, "comment")) { salePurchaseType.Name = rdr["comment"].ToString(); }
         if (HasColumn(rdr, "ID_M_COUNTRY")) { salePurchaseType.Country.Id = rdr["ID_M_COUNTRY"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_COUNTRY"]); }
-        if (HasColumn(rdr, "GeoLocation_MCode")) { salePurchaseType.Country.Name = rdr["GeoLocation_MCode"].ToString(); }
-        if (HasColumn(rdr, "GeoLocation_Code2")) { salePurchaseType.Country.Code2 = rdr["GeoLocation_Code2"].ToString(); }
+        if (HasColumn(rdr, "Country_Name")) { salePurchaseType.Country.Name = rdr["Country_Name"].ToString(); }
+        if (HasColumn(rdr, "Country_Code2")) { salePurchaseType.Country.Code2 = rdr["Country_Code2"].ToString(); }
         if (HasColumn(rdr, "currencyId")) { salePurchaseType.Currency.Id = rdr["currencyId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["currencyId"]); }
         if (HasColumn(rdr, "CurrencyCode")) { salePurchaseType.Currency.Abbrev = rdr["CurrencyCode"].ToString(); }
 
@@ -305,13 +305,13 @@ WHERE 1 = 1
         }
         if (HasColumn(rdr, "ID_M_GEOCOUNTRY")) 
         {
-            if (salePurchaseType.Country == null) salePurchaseType.Country = new Geolocation();
+            if (salePurchaseType.Country == null) salePurchaseType.Country = new Location();
             salePurchaseType.Country.Id = rdr["ID_M_GEOCOUNTRY"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEOCOUNTRY"]);
         }
-        if (HasColumn(rdr, "GeoLocation_MCode"))
+        if (HasColumn(rdr, "Country_Name"))
         {
-            if (salePurchaseType.Country == null) salePurchaseType.Country= new Geolocation();
-            salePurchaseType.Country.Name = rdr["GeoLocation_MCode"].ToString();
+            if (salePurchaseType.Country == null) salePurchaseType.Country = new Location();
+            salePurchaseType.Country.Name = rdr["Country_Name"].ToString();
         }
 
 

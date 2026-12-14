@@ -19,6 +19,8 @@
 begin
 -- ---------------------------------------------------------------------
 -- Создание заголовка складского документа.
+--   * Создать документ можно только у типа с формой (DocumentType_Form),
+--     в том числе у типа-группы.
 --   * Документ создаётся в статусе DRAFT своего типа; дата статуса
 --     записывается в whdocument_status_marks.
 --   * Заявка (p_request_id) должна быть документом типа 'Request_%'.
@@ -35,6 +37,12 @@ begin
 
   IF p_date IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Не указана дата документа';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM cwatis.documenttypes t
+                  WHERE t.DocumentType_Id = p_type_id
+                    AND IFNULL(TRIM(t.DocumentType_Form), '') <> '') THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Для типа документа не указана форма: создать документ этого типа нельзя';
   END IF;
 
   SELECT s.DocumentStatus_Id INTO v_draft_id

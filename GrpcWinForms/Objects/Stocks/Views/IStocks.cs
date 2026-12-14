@@ -1,5 +1,4 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Objects.Stocks.Models;
 using System;
 using System.Collections.Generic;

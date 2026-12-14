@@ -1,5 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Objects.Geolocations.Views;
+using GrpcWinForms.Objects.Locations.Views;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -23,12 +23,12 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
 
         private void cbCountry_ModalButtonClick(object sender, EventArgs e)
         {
-            using (LocationsForm geolocationForm = new LocationsForm())
+            using (LocationsForm locationsForm = new LocationsForm() { DialogMode = true })
             {
 
-                if (geolocationForm.DialogResult == DialogResult.OK)
+                if (locationsForm.DialogResult == DialogResult.OK)
                 { 
-                    Geolocation country = geolocationForm.SelectedItem as Geolocation;
+                    Location? country = locationsForm.CurrentLocation;
 
                 }
             }

@@ -1,6 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contragent;
-using GrpcCommonNet.Library.Geolocation;
 using GrpcWinForms.Controls.CompanyDropDown;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Objects.Stocks.Repositories;
@@ -74,21 +73,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories
         }
 
         // Метод получения доступных складов и мест расположений
-        public static async Task<List<TreePlace>> GetPlaces(Place place)
+        public static async Task<List<TreePlace>> GetPlaces(Location place)
         {
             try
             {
-                if (place == null) place = new();
-                List<GeoPlace> places = await StocksReposirory.GetGeoPlacesAsync(place);
+                List<Location> places = await StocksReposirory.GetPlacesAsync(place?.Id ?? 0);
 
                 List<TreePlace> items = new List<TreePlace>();
-                foreach (GeoPlace p in places)
+                foreach (Location p in places)
                 {
                     items.Add(new TreePlace()
                     {
                         Id = p.Id,
                         ParentId = p.ParentId,
-                        Name = p.Place.Name
+                        Name = p.Name
                     });
                 }
                 return items;

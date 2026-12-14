@@ -51,7 +51,7 @@ public class ContragentRepository
             s.WhoSetStatus , -- subject 33
             s.WhenSetStatus , -- subject 34
             s.ID_M_GEOCOUNTRY , -- subject 35
-            c.GeoLocation_Code2, -- geolocation country 36
+            c.Country_Code2, -- country 36
 
             e.ID_M_ENT , -- entity 37
             e.ID_M_SUBJ , -- entity 38
@@ -167,7 +167,7 @@ public class ContragentRepository
 
     private readonly string sqlFrom = @"
         from global_db.m_subject s
-            left join global_db.geolocations c on s.ID_M_GEOCOUNTRY = c.GeoLocation_Id 
+            left join global_db.locations c on c.location_id = s.ID_M_GEOCOUNTRY 
         LEFT JOIN global_db.m_entity e ON e.ID_M_ENT =
             (SELECT e2.ID_M_ENT
                 FROM global_db.m_entity e2
@@ -229,11 +229,11 @@ public class ContragentRepository
                         p.DATE_BEG as PersonActualDate,
 	                    s.TIN_SUBJ,
 	                    s.PIN_SUBJ,
-                        c.Geolocation_Code2
+                        CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END AS Country_Code2
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                 ";
 
             cmd.CommandText += $@"
@@ -311,18 +311,18 @@ public class ContragentRepository
                         p.DATE_BEG as PersonActualDate,
 	                    s.TIN_SUBJ,
 	                    s.PIN_SUBJ,
-                        c.Geolocation_Code2
+                        CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END AS Country_Code2
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                 ";
             cmd.CommandText += $@"
                                 WHERE 1 = 1
                                     AND (@contragentName is null or @contragentName = '' or s.MCODE_SUBJ LIKE CONCAT('%',@contragentName,'%'))
                                     AND (@contragentTaxno is null or @contragentTaxno = '' or s.TIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%') OR s.PIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%'))
                                     AND (s.TYPE_SUBJ in ({_contragentFilter}))
-                                    AND (@countrySymbol is null or @countrySymbol = '' or c.GeoLocation_Code2 LIKE CONCAT('%',@countrySymbol,'%')) ";
+                                    AND (@countrySymbol is null or @countrySymbol = '' or CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END LIKE CONCAT('%',@countrySymbol,'%')) ";
 
             cmd.Parameters.AddWithValue("@contragentName", contragentName);
             cmd.Parameters.AddWithValue("@contragentTaxno", contragentTaxno);
@@ -402,18 +402,18 @@ public class ContragentRepository
                         p.DATE_BEG as PersonActualDate,
 	                    s.TIN_SUBJ,
 	                    s.PIN_SUBJ,
-                        c.Geolocation_Code2
+                        CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END AS Country_Code2
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                 ";
             cmd.CommandText += $@"
                                 WHERE 1 = 1
                                     AND (@contragentName is null or @contragentName = '' or s.MCODE_SUBJ LIKE CONCAT('%',@contragentName,'%'))
                                     AND (@contragentTaxno is null or @contragentTaxno = '' or s.TIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%') OR s.PIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%'))
                                     AND (s.TYPE_SUBJ in ({_contragentFilter}))
-                                    AND (@countrySymbol is null or @countrySymbol = '' or c.GeoLocation_Code2 LIKE CONCAT('%',@countrySymbol,'%')) 
+                                    AND (@countrySymbol is null or @countrySymbol = '' or CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END LIKE CONCAT('%',@countrySymbol,'%')) 
                                     AND (@prefixNotEmpty = 0 or (s.Prefix is not null and s.Prefix <> '')) 
                                     AND (ifnull(@prefix,'') = '' or s.Prefix like CONCAT('%',@prefix,'%'))"
                                     ;
@@ -554,14 +554,14 @@ public class ContragentRepository
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                 ";
             cmd.CommandText += $@"
                                 WHERE 1 = 1
                                     AND (@contragentName is null or @contragentName = '' or s.MCODE_SUBJ LIKE CONCAT('%',@contragentName,'%'))
                                     AND (@contragentTaxno is null or @contragentTaxno = '' or s.TIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%') OR s.PIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%'))
                                     AND (s.TYPE_SUBJ in ({_contragentFilter}))
-                                    AND (@countrySymbol is null or @countrySymbol = '' or c.GeoLocation_Code2 LIKE CONCAT('%',@countrySymbol,'%')) ";
+                                    AND (@countrySymbol is null or @countrySymbol = '' or CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END LIKE CONCAT('%',@countrySymbol,'%')) ";
 
             cmd.Parameters.AddWithValue("@contragentName", contragentName);
             cmd.Parameters.AddWithValue("@contragentTaxno", contragentTaxno);
@@ -624,7 +624,7 @@ public class ContragentRepository
                     cmd.Parameters.AddWithValue("_SOATO", contragent.Entity.EntitySoato);
                     cmd.Parameters.AddWithValue("_KFS", contragent.Entity.EntityKfs);
                     cmd.Parameters.AddWithValue("_KOPF", contragent.Entity.EntityKopf);
-                    cmd.Parameters.AddWithValue("_ID_M_GEO", contragent.Entity.EntityGeolocationId);
+                    cmd.Parameters.AddWithValue("_ID_M_GEO", contragent.Entity.EntityLocationId);
                     cmd.Parameters.AddWithValue("_ID_M_GEOLOCATIONS", 0);
                     cmd.Parameters.AddWithValue("_Post", contragent.Entity.EntityContactorPosition);
                     cmd.Parameters.AddWithValue("_HeadName", "");
@@ -789,11 +789,11 @@ public class ContragentRepository
                         p.DATE_BEG as PersonActualDate,
 	                    s.TIN_SUBJ,
 	                    s.PIN_SUBJ,
-                        c.Geolocation_Code2
+                        CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END AS Country_Code2
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                         RIGHT JOIN refers.m_oursubject oc ON oc.ID_M_SUBJ = s.ID_M_SUBJ
                 ";
 
@@ -872,11 +872,11 @@ public class ContragentRepository
                         p.DATE_BEG as PersonActualDate,
                         s.TIN_SUBJ,
                         s.PIN_SUBJ,
-                        c.Geolocation_Code2
+                        CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END AS Country_Code2
                     FROM global_db.m_subject s
                         LEFT JOIN Entity e ON e.ID_M_SUBJ = s.ID_M_SUBJ AND e.rn = 1 AND s.TYPE_SUBJ = 0
                         LEFT JOIN Person p ON p.ID_M_SUBJ = s.ID_M_SUBJ AND p.rn = 1 AND s.TYPE_SUBJ = 1
-                        LEFT JOIN global_db.Geolocations c ON c.GeoLocation_Id = s.ID_M_GEOCOUNTRY
+                        LEFT JOIN global_db.locations c ON c.location_id = s.ID_M_GEOCOUNTRY
                         RIGHT JOIN refers.m_oursubject oc ON oc.ID_M_SUBJ = s.ID_M_SUBJ
                 ";
 
@@ -885,7 +885,7 @@ public class ContragentRepository
                                     AND (@contragentName is null or @contragentName = '' or s.MCODE_SUBJ LIKE CONCAT('%',@contragentName,'%'))
                                     AND (@contragentTaxno is null or @contragentTaxno = '' or s.TIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%') OR s.PIN_SUBJ LIKE CONCAT('%',@contragentTaxno,'%'))
                                     AND (s.TYPE_SUBJ in ({_contragentFilter}))
-                                    AND (@countrySymbol is null or @countrySymbol = '' or c.GeoLocation_Code2 LIKE CONCAT('%',@countrySymbol,'%')) ";
+                                    AND (@countrySymbol is null or @countrySymbol = '' or CASE WHEN JSON_TYPE(JSON_EXTRACT(c.location_data, '$.Code2')) = 'STRING' THEN JSON_UNQUOTE(JSON_EXTRACT(c.location_data, '$.Code2')) END LIKE CONCAT('%',@countrySymbol,'%')) ";
 
             cmd.CommandText += $@"
                                 ORDER BY s.MCODE_SUBJ ";
@@ -986,7 +986,7 @@ public class ContragentRepository
 
         entity.EntityGeocountryId = rdr["ID_M_GEOCOUNTRY"] == DBNull.Value ? 0 : Convert.ToInt64(rdr["ID_M_GEOCOUNTRY"]);
         entity.EntityGeocountryIdRsd = rdr["ID_M_GEOCOUNTRY_RSD"] == DBNull.Value ? 0 : Convert.ToInt64(rdr["ID_M_GEOCOUNTRY_RSD"]);
-        entity.EntityGeolocationId = rdr["ID_M_GEO"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEO"]);
+        entity.EntityLocationId = rdr["ID_M_GEO"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEO"]);
 
         return entity;
     }
@@ -1066,7 +1066,7 @@ public class ContragentRepository
                 break;
         }
         contragent.Prefix = rdr["Prefix"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Prefix"]);
-        contragent.CountrySymbol = rdr["GeoLocation_Code2"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["GeoLocation_Code2"]);
+        contragent.CountrySymbol = rdr["Country_Code2"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Country_Code2"]);
         contragent.CountryId = rdr["ID_M_GEOCOUNTRY"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEOCOUNTRY"]);
 
         // s.RWSOrgId , -- subject 22

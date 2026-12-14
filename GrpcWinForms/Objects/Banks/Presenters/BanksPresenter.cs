@@ -31,7 +31,7 @@ namespace GrpcWinForms.Objects.Banks.Presenters
                     Name = _view.ShortFilter ?? string.Empty,
                     FieldMask = new FieldMask()
                 };
-                request.FieldMask.Paths.AddRange(new[] { "id", "name", "geolocation", "short", "bank_code" });
+                request.FieldMask.Paths.AddRange(new[] { "id", "name", "country", "short", "bank_code" });
 
                 var response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.Bank.GetListBankAsync(request).ResponseAsync);
@@ -89,7 +89,7 @@ namespace GrpcWinForms.Objects.Banks.Presenters
                     Name = bank.Name + " 1",
                     Short = bank.Short,
                     BankCode = bank.BankCode,
-                    Geolocation = bank.Geolocation
+                    Country = bank.Country
                 };
 
                 var request = new CreateBankRequest() { Bank = copy };

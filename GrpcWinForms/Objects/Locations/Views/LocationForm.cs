@@ -81,7 +81,6 @@ namespace GrpcWinForms.Objects.Locations.Views
         public string LocationCodeDigit { get => txtCodeDig.Text; set => txtCodeDig.Text = value; }
         public string LocationSOATO { get => txtCode3.Text; set => txtCode3.Text = value; }
         public string LocationPhoneCode { get => txtPhone.Text; set => txtPhone.Text = value; }
-        public string LocationNameLat { get => txtNameLat.Text; set => txtNameLat.Text = value; }
         public string LocationTypeString 
         { get
             {
@@ -122,7 +121,6 @@ namespace GrpcWinForms.Objects.Locations.Views
             try
             {
                 LocationName = CurrentLocation.Name;
-                LocationNameLat = CurrentLocation.NameLat;
                 LocationParentName = CurrentLocation.Names;
                 LocationType = CurrentLocation.Type;
 
@@ -189,7 +187,6 @@ namespace GrpcWinForms.Objects.Locations.Views
             Location location = new()
             {
                 Name = txtName.Text,
-                NameLat = txtNameLat.Text,
                 ParentId = CurrentLocation.ParentId,
                 Parent = CurrentLocation.Parent,
                 Type = CurrentLocation.Type,

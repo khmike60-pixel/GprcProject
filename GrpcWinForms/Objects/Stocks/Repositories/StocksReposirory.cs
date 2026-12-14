@@ -1,5 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcCommonNet.Library.Geolocation;
+using GrpcCommonNet.Library.Location;
 using GrpcCommonNet.Library.Stock;
 using GrpcWinForms.GrpcUtils;
 using System;
@@ -29,38 +29,36 @@ namespace GrpcWinForms.Objects.Stocks.Repositories
             }
         }
 
-        public static async Task<List<GeoPlace>> GetGeoPlacesAsync(Stock stock)
+        /// <summary>
+        /// Места хранения (global_db.locations, тип 2) для дерева.
+        /// rootId > 0 — только это место и вложенные в него; 0 — все места.
+        /// Если родитель места не входит в список (город или место вне ветки), ParentId = 0.
+        /// </summary>
+        public static async Task<List<Location>> GetPlacesAsync(int rootId = 0)
         {
             try
             {
-                TreePlaceRequest request = new TreePlaceRequest() { Id = stock == null || stock.Place == null ? 0: stock.Place.Id};
-                TreePlaceResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Geolocation.GetTreePlaceAsync(request).ResponseAsync);
-                if (response.Result.Status == Status.Ok) return new List<GeoPlace>(response.TreePlaces);
-                else return new List<GeoPlace>();
+                ListLocationRequest request = new ListLocationRequest() { Type = LocationType.LocationPlace };
+                ListLocationResponse response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Location.GetListLocationAsync(request).ResponseAsync);
+                if (response.Result.Status != Status.Ok)
+                    throw new Exception(response.Result.Message);
+
+                List<Location> places = response.Locations
+                    .Where(l => l.Type == LocationType.LocationPlace)
+                    .Where(l => rootId == 0 || ("," + l.Ids + ",").Contains("," + rootId + ","))
+                    .ToList();
+
+                HashSet<int> ids = places.Select(p => p.Id).ToHashSet();
+                foreach (Location place in places)
+                    if (!ids.Contains(place.ParentId)) place.ParentId = 0;
+
+                return places;
             }
             catch (Exception ex)
             {
                 throw new Exception($"Ошибка при получении списка мест хранения: {ex.Message}", ex);
             }
-
-        }
-
-        public static async Task<List<GeoPlace>> GetGeoPlacesAsync(Place place)
-        {
-            try
-            {
-                TreePlaceRequest request = new TreePlaceRequest() { Id = place.Id };
-                TreePlaceResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Geolocation.GetTreePlaceAsync(request).ResponseAsync);
-                if (response.Result.Status == Status.Ok) return new List<GeoPlace>(response.TreePlaces);
-                else return new List<GeoPlace>();
-            }
-            catch (Exception ex)
-            {
-                throw new Exception($"Ошибка при получении списка мест хранения: {ex.Message}", ex);
-            }
-
         }
     }
 }

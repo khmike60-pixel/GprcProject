@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestShipmentForm));
-            GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
+            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -59,6 +59,8 @@
             productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
+            tbStockRecipient = new GrpcWinForms.Controls.TreeBox.TreeBox(components);
+            lStockRecipient = new C1.Win.Input.C1Label();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
@@ -84,6 +86,8 @@
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).BeginInit();
             c1DockingTab1.SuspendLayout();
             c1DockingTabPage1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)tbStockRecipient).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lStockRecipient).BeginInit();
             SuspendLayout();
             // 
             // c1SplitContainer1
@@ -158,7 +162,7 @@
             tbComment.PlaceholderText = "Пожелания к отгрузке";
             tbComment.ScrollBars = ScrollBars.Vertical;
             tbComment.Size = new Size(265, 111);
-            tbComment.TabIndex = 0;
+            tbComment.TabIndex = 23;
             // 
             // gbBasic
             // 
@@ -194,6 +198,8 @@
             // gbSenderRecipient
             // 
             gbSenderRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbSenderRecipient.Controls.Add(tbStockRecipient);
+            gbSenderRecipient.Controls.Add(lStockRecipient);
             gbSenderRecipient.Controls.Add(lSender);
             gbSenderRecipient.Controls.Add(cddSender);
             gbSenderRecipient.Controls.Add(lRecipient);
@@ -228,16 +234,16 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent3.CountryId = 0;
-            contragent3.CountrySymbol = "";
-            contragent3.Entity = null;
-            contragent3.Id = 0;
-            contragent3.Name = "";
-            contragent3.Person = null;
-            contragent3.Prefix = "";
-            contragent3.Taxno = "";
-            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent3;
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent1;
             cddSender.Size = new Size(314, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
@@ -262,16 +268,16 @@
             cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent1.CountryId = 0;
-            contragent1.CountrySymbol = "";
-            contragent1.Entity = null;
-            contragent1.Id = 0;
-            contragent1.Name = "";
-            contragent1.Person = null;
-            contragent1.Prefix = "";
-            contragent1.Taxno = "";
-            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent1;
+            contragent2.CountryId = 0;
+            contragent2.CountrySymbol = "";
+            contragent2.Entity = null;
+            contragent2.Id = 0;
+            contragent2.Name = "";
+            contragent2.Person = null;
+            contragent2.Prefix = "";
+            contragent2.Taxno = "";
+            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent2;
             cddRecipient.Size = new Size(313, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
@@ -281,18 +287,18 @@
             lStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lStockSender.Location = new Point(440, 17);
             lStockSender.Name = "lStockSender";
-            lStockSender.Size = new Size(99, 21);
+            lStockSender.Size = new Size(70, 21);
             lStockSender.TabIndex = 8;
-            lStockSender.Text = "Склад отгрузки:";
+            lStockSender.Text = "Со склада:";
             lStockSender.TextAlign = ContentAlignment.MiddleRight;
             // 
             // tbStockSender
             // 
             tbStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockSender.Location = new Point(542, 16);
+            tbStockSender.Location = new Point(516, 16);
             tbStockSender.Name = "tbStockSender";
             tbStockSender.Placeholder = "Склад / место отгрузки";
-            tbStockSender.Size = new Size(177, 23);
+            tbStockSender.Size = new Size(202, 23);
             tbStockSender.TabIndex = 9;
             tbStockSender.Value = "";
             // 
@@ -417,6 +423,26 @@
             c1DockingTabPage1.TabIndex = 0;
             c1DockingTabPage1.Text = "Основное";
             // 
+            // tbStockRecipient
+            // 
+            tbStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            tbStockRecipient.Location = new Point(516, 44);
+            tbStockRecipient.Name = "tbStockRecipient";
+            tbStockRecipient.Placeholder = "Склад / место получателя";
+            tbStockRecipient.Size = new Size(202, 23);
+            tbStockRecipient.TabIndex = 14;
+            tbStockRecipient.Value = "";
+            // 
+            // lStockRecipient
+            // 
+            lStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lStockRecipient.Location = new Point(441, 45);
+            lStockRecipient.Name = "lStockRecipient";
+            lStockRecipient.Size = new Size(70, 21);
+            lStockRecipient.TabIndex = 13;
+            lStockRecipient.Text = "На склад:";
+            lStockRecipient.TextAlign = ContentAlignment.MiddleRight;
+            // 
             // RequestShipmentForm
             // 
             AcceptButton = btnOk;
@@ -458,6 +484,8 @@
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).EndInit();
             c1DockingTab1.ResumeLayout(false);
             c1DockingTabPage1.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)tbStockRecipient).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lStockRecipient).EndInit();
             ResumeLayout(false);
         }
 
@@ -490,5 +518,7 @@
         private Controls.ProductsGrid productsGrid1;
         public Contragents.Components.CompanyDropDown cddRecipient;
         private Contragents.Components.CompanyDropDown cddSender;
+        private GrpcWinForms.Controls.TreeBox.TreeBox tbStockRecipient;
+        private C1.Win.Input.C1Label lStockRecipient;
     }
 }
