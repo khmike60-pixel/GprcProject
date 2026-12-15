@@ -8,25 +8,6 @@ using GrpcWinForms.Models;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 {
-    /// <summary>Строки документа для события грида (новые строки или строки к удалению).</summary>
-    public class LinesEventArgs : EventArgs
-    {
-        public IReadOnlyList<WhDocumentLine> Lines { get; }
-        public LinesEventArgs(IReadOnlyList<WhDocumentLine> lines) => Lines = lines;
-    }
-
-    /// <summary>Изменённая в ячейке строка и изменённые поля (имена как в proto WhDocumentLine).</summary>
-    public class LineEditedEventArgs : EventArgs
-    {
-        public WhDocumentLine Line { get; }
-        public IReadOnlyList<string> Fields { get; }
-        public LineEditedEventArgs(WhDocumentLine line, IReadOnlyList<string> fields)
-        {
-            Line = line;
-            Fields = fields;
-        }
-    }
-
     /// <summary>
     /// Строки складского документа. Сам грид ничего не сохраняет: он сообщает о добавлении, изменении
     /// и удалении строк событиями, а презентер формы сразу сохраняет их на сервере и показывает
@@ -74,7 +55,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             grid.AllowEditing = true;
 
             // Колонки (заданы в дизайнере) привязываются к свойствам WhDocumentLineRow по имени
-            string[] names = { "", "Order", "Name", "Article", "Unit", "Quantity", "Price", "Amount", "VatPrc", "SumVat", "Sum" };
+            string[] names = { "...", "Order", "Name", "Article", "Unit", "Quantity", "Price", "Amount", "VatPrc", "SumVat", "Sum" };
             for (int c = 0; c < names.Length && c < grid.Cols.Count; c++)
                 grid.Cols[c].Name = names[c];
 
@@ -270,4 +251,28 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
         #endregion
     }
+
+
+    /// <summary>Строки документа для события грида (новые строки или строки к удалению).</summary>
+    public class LinesEventArgs : EventArgs
+    {
+        public IReadOnlyList<WhDocumentLine> Lines { get; }
+        public LinesEventArgs(IReadOnlyList<WhDocumentLine> lines) => Lines = lines;
+    }
+
+
+
+    /// <summary>Изменённая в ячейке строка и изменённые поля (имена как в proto WhDocumentLine).</summary>
+    public class LineEditedEventArgs : EventArgs
+    {
+        public WhDocumentLine Line { get; }
+        public IReadOnlyList<string> Fields { get; }
+        public LineEditedEventArgs(WhDocumentLine line, IReadOnlyList<string> fields)
+        {
+            Line = line;
+            Fields = fields;
+        }
+    }
+
+
 }

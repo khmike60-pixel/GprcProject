@@ -81,4 +81,5 @@ message Product {
 	google.protobuf.Timestamp last_request_datetime = 39;	//  `LastRequestDateTime` datetime DEFAULT NULL COMMENT 'Время последнего запроса',
 	Common.DecimalValue profit_base_pl_percent = 40;	//  `PL_Profit_Base_PRC` decimal(5,2) DEFAULT '0.00' COMMENT 'Базовая рентабельность, %',
 	bool is_archived = 41;						//  `Card_Show_Flag` tinyint DEFAULT '0' COMMENT 'Признак товаров 0 - не архивные,1 - архивные',
+	Common.Unit unit = 42;						// "Полноценный" Unit - единица измерений
 }

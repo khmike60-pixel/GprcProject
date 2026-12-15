@@ -38,6 +38,13 @@
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
             gridProducts = new SmartLib.SmartGrid(components);
+            tsProduct = new ToolStrip();
+            btnProductNew = new ToolStripButton();
+            btnProductDuplicate = new ToolStripButton();
+            btnProductEdit = new ToolStripButton();
+            btnProductDelete = new ToolStripButton();
+            btnProductRefresh = new ToolStripButton();
+            toolStripSeparator2 = new ToolStripSeparator();
             c1SplitterPanel1 = new C1.Win.SplitContainer.C1SplitterPanel();
             smartGrid1 = new SmartLib.SmartGrid(components);
             toolStrip1 = new ToolStrip();
@@ -51,13 +58,14 @@
             toolStripButtonPath = new ToolStripButton();
             panel1 = new Panel();
             checkIncludeInvisible = new CheckBox();
-            labelAbbrev = new Label();
-            textAbbrev = new TextBox();
+            Наименование = new Label();
+            txtName = new TextBox();
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             c1SplitterPanel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridProducts).BeginInit();
+            tsProduct.SuspendLayout();
             c1SplitterPanel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)smartGrid1).BeginInit();
             toolStrip1.SuspendLayout();
@@ -67,11 +75,10 @@
             // panel2
             // 
             panel2.Controls.Add(c1SplitContainer1);
-            panel2.Controls.Add(toolStrip1);
             panel2.Dock = DockStyle.Fill;
-            panel2.Location = new Point(0, 68);
+            panel2.Location = new Point(0, 36);
             panel2.Name = "panel2";
-            panel2.Size = new Size(988, 382);
+            panel2.Size = new Size(988, 414);
             panel2.TabIndex = 3;
             // 
             // c1SplitContainer1
@@ -80,11 +87,11 @@
             c1SplitContainer1.Dock = DockStyle.Fill;
             c1SplitContainer1.EnlargeCollapsingHandle = true;
             c1SplitContainer1.HeaderButtonBackColor = Color.Transparent;
-            c1SplitContainer1.Location = new Point(0, 31);
+            c1SplitContainer1.Location = new Point(0, 0);
             c1SplitContainer1.Name = "c1SplitContainer1";
             c1SplitContainer1.Panels.Add(c1SplitterPanel2);
             c1SplitContainer1.Panels.Add(c1SplitterPanel1);
-            c1SplitContainer1.Size = new Size(988, 351);
+            c1SplitContainer1.Size = new Size(988, 414);
             c1SplitContainer1.SplitterWidth = 2;
             c1SplitContainer1.TabIndex = 3;
             // 
@@ -92,16 +99,18 @@
             // 
             c1SplitterPanel2.Collapsible = true;
             c1SplitterPanel2.Controls.Add(gridProducts);
+            c1SplitterPanel2.Controls.Add(tsProduct);
             c1SplitterPanel2.Dock = C1.Win.SplitContainer.PanelDockStyle.Right;
             c1SplitterPanel2.Location = new Point(309, 0);
             c1SplitterPanel2.Name = "c1SplitterPanel2";
-            c1SplitterPanel2.Size = new Size(679, 351);
+            c1SplitterPanel2.Size = new Size(679, 414);
             c1SplitterPanel2.SizeRatio = 70D;
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Width = 690;
             // 
             // gridProducts
             // 
+            gridProducts.AllowEditing = false;
             gridProducts.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
             gridProducts.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
             gridProducts.AllowNodeMove = false;
@@ -116,25 +125,91 @@
             gridProducts.Footers.Descriptions.Add(footerDescription1);
             gridProducts.Footers.Fixed = true;
             gridProducts.IdName = null;
-            gridProducts.Location = new Point(0, 0);
+            gridProducts.Location = new Point(0, 31);
             gridProducts.Name = "gridProducts";
             gridProducts.Rows.Count = 51;
             gridProducts.SelectedRows = (List<int>)resources.GetObject("gridProducts.SelectedRows");
             gridProducts.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            gridProducts.Size = new Size(679, 351);
+            gridProducts.Size = new Size(679, 383);
             gridProducts.SortingType = SmartLib.SortingType.Descending;
             gridProducts.StyleInfo = resources.GetString("gridProducts.StyleInfo");
             gridProducts.TabIndex = 0;
+            // 
+            // tsProduct
+            // 
+            tsProduct.ImageScalingSize = new Size(24, 24);
+            tsProduct.Items.AddRange(new ToolStripItem[] { btnProductNew, btnProductDuplicate, btnProductEdit, btnProductDelete, btnProductRefresh, toolStripSeparator2 });
+            tsProduct.Location = new Point(0, 0);
+            tsProduct.Name = "tsProduct";
+            tsProduct.Size = new Size(679, 31);
+            tsProduct.TabIndex = 1;
+            tsProduct.Text = "toolStrip2";
+            // 
+            // btnProductNew
+            // 
+            btnProductNew.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnProductNew.Image = Properties.Resources.icons8_документ_50;
+            btnProductNew.ImageTransparentColor = Color.Magenta;
+            btnProductNew.Name = "btnProductNew";
+            btnProductNew.Size = new Size(28, 28);
+            btnProductNew.Text = "Новый";
+            btnProductNew.Click += btnProductNew_Click;
+            // 
+            // btnProductDuplicate
+            // 
+            btnProductDuplicate.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnProductDuplicate.Image = Properties.Resources.icons8_скопировать_50;
+            btnProductDuplicate.ImageTransparentColor = Color.Magenta;
+            btnProductDuplicate.Name = "btnProductDuplicate";
+            btnProductDuplicate.Size = new Size(28, 28);
+            btnProductDuplicate.Text = "Дублировать";
+            btnProductDuplicate.Click += btnProductDuplicate_Click;
+            // 
+            // btnProductEdit
+            // 
+            btnProductEdit.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnProductEdit.Image = Properties.Resources.icons8_редактирование_файла_50;
+            btnProductEdit.ImageTransparentColor = Color.Magenta;
+            btnProductEdit.Name = "btnProductEdit";
+            btnProductEdit.Size = new Size(28, 28);
+            btnProductEdit.Text = "Редактировать";
+            btnProductEdit.Click += btnProductEdit_Click;
+            // 
+            // btnProductDelete
+            // 
+            btnProductDelete.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnProductDelete.Image = Properties.Resources.icons8_удалить_файл_50;
+            btnProductDelete.ImageTransparentColor = Color.Magenta;
+            btnProductDelete.Name = "btnProductDelete";
+            btnProductDelete.Size = new Size(28, 28);
+            btnProductDelete.Text = "Удалить";
+            btnProductDelete.Click += btnProductDelete_Click;
+            // 
+            // btnProductRefresh
+            // 
+            btnProductRefresh.Alignment = ToolStripItemAlignment.Right;
+            btnProductRefresh.Image = Properties.Resources.icons8_refresh_50;
+            btnProductRefresh.ImageTransparentColor = Color.Magenta;
+            btnProductRefresh.Name = "btnProductRefresh";
+            btnProductRefresh.Size = new Size(89, 28);
+            btnProductRefresh.Text = "Обновить";
+            btnProductRefresh.Click += btnProductRefresh_Click;
+            // 
+            // toolStripSeparator2
+            // 
+            toolStripSeparator2.Name = "toolStripSeparator2";
+            toolStripSeparator2.Size = new Size(6, 31);
             // 
             // c1SplitterPanel1
             // 
             c1SplitterPanel1.Collapsible = true;
             c1SplitterPanel1.Controls.Add(smartGrid1);
+            c1SplitterPanel1.Controls.Add(toolStrip1);
             c1SplitterPanel1.Dock = C1.Win.SplitContainer.PanelDockStyle.Left;
             c1SplitterPanel1.KeepRelativeSize = false;
             c1SplitterPanel1.Location = new Point(0, 0);
             c1SplitterPanel1.Name = "c1SplitterPanel1";
-            c1SplitterPanel1.Size = new Size(296, 351);
+            c1SplitterPanel1.Size = new Size(296, 414);
             c1SplitterPanel1.SizeRatio = 30D;
             c1SplitterPanel1.TabIndex = 0;
             c1SplitterPanel1.Width = 296;
@@ -155,12 +230,12 @@
             smartGrid1.Footers.Descriptions.Add(footerDescription2);
             smartGrid1.Footers.Fixed = true;
             smartGrid1.IdName = null;
-            smartGrid1.Location = new Point(0, 0);
+            smartGrid1.Location = new Point(0, 31);
             smartGrid1.Name = "smartGrid1";
             smartGrid1.Rows.Count = 51;
             smartGrid1.SelectedRows = (List<int>)resources.GetObject("smartGrid1.SelectedRows");
             smartGrid1.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            smartGrid1.Size = new Size(296, 351);
+            smartGrid1.Size = new Size(296, 383);
             smartGrid1.SortingType = SmartLib.SortingType.Descending;
             smartGrid1.StyleInfo = resources.GetString("smartGrid1.StyleInfo");
             smartGrid1.TabIndex = 3;
@@ -172,7 +247,7 @@
             toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(988, 31);
+            toolStrip1.Size = new Size(296, 31);
             toolStrip1.TabIndex = 0;
             toolStrip1.Text = "toolStrip1";
             // 
@@ -251,40 +326,41 @@
             // panel1
             // 
             panel1.Controls.Add(checkIncludeInvisible);
-            panel1.Controls.Add(labelAbbrev);
-            panel1.Controls.Add(textAbbrev);
+            panel1.Controls.Add(Наименование);
+            panel1.Controls.Add(txtName);
             panel1.Dock = DockStyle.Top;
             panel1.Location = new Point(0, 0);
             panel1.Name = "panel1";
-            panel1.Size = new Size(988, 68);
+            panel1.Size = new Size(988, 36);
             panel1.TabIndex = 2;
             // 
             // checkIncludeInvisible
             // 
             checkIncludeInvisible.AutoSize = true;
             checkIncludeInvisible.CheckAlign = ContentAlignment.MiddleRight;
-            checkIncludeInvisible.Location = new Point(117, 9);
+            checkIncludeInvisible.Location = new Point(563, 8);
             checkIncludeInvisible.Name = "checkIncludeInvisible";
             checkIncludeInvisible.Size = new Size(45, 19);
             checkIncludeInvisible.TabIndex = 2;
             checkIncludeInvisible.Text = "Все";
             checkIncludeInvisible.UseVisualStyleBackColor = true;
             // 
-            // labelAbbrev
+            // Наименование
             // 
-            labelAbbrev.AutoSize = true;
-            labelAbbrev.Location = new Point(20, 9);
-            labelAbbrev.Name = "labelAbbrev";
-            labelAbbrev.Size = new Size(48, 15);
-            labelAbbrev.TabIndex = 1;
-            labelAbbrev.Text = "Валюта";
+            Наименование.AutoSize = true;
+            Наименование.Location = new Point(20, 10);
+            Наименование.Name = "Наименование";
+            Наименование.Size = new Size(93, 15);
+            Наименование.TabIndex = 1;
+            Наименование.Text = "Наименование:";
             // 
-            // textAbbrev
+            // txtName
             // 
-            textAbbrev.Location = new Point(74, 6);
-            textAbbrev.Name = "textAbbrev";
-            textAbbrev.Size = new Size(37, 23);
-            textAbbrev.TabIndex = 0;
+            txtName.Location = new Point(119, 6);
+            txtName.Name = "txtName";
+            txtName.PlaceholderText = "Наименование краткое, полное, арттикул";
+            txtName.Size = new Size(272, 23);
+            txtName.TabIndex = 0;
             // 
             // ProductsForm
             // 
@@ -297,12 +373,15 @@
             Text = "Номенклатура";
             Load += ProductsForm_Load;
             panel2.ResumeLayout(false);
-            panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
             c1SplitContainer1.ResumeLayout(false);
             c1SplitterPanel2.ResumeLayout(false);
+            c1SplitterPanel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)gridProducts).EndInit();
+            tsProduct.ResumeLayout(false);
+            tsProduct.PerformLayout();
             c1SplitterPanel1.ResumeLayout(false);
+            c1SplitterPanel1.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)smartGrid1).EndInit();
             toolStrip1.ResumeLayout(false);
             toolStrip1.PerformLayout();
@@ -323,8 +402,8 @@
         private ToolStripSeparator toolStripSeparator1;
         private Panel panel1;
         private CheckBox checkIncludeInvisible;
-        private Label labelAbbrev;
-        private TextBox textAbbrev;
+        private Label Наименование;
+        private TextBox txtName;
         private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel2;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel1;
@@ -332,5 +411,12 @@
         private ToolStripButton toolStripButtonPath;
         private SmartLib.SmartGrid smartGrid1;
         private SmartLib.SmartGrid gridProducts;
+        private ToolStrip tsProduct;
+        private ToolStripButton btnProductNew;
+        private ToolStripButton btnProductDuplicate;
+        private ToolStripButton btnProductEdit;
+        private ToolStripButton btnProductDelete;
+        private ToolStripButton btnProductRefresh;
+        private ToolStripSeparator toolStripSeparator2;
     }
 }

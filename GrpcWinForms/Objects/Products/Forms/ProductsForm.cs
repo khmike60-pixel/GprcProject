@@ -20,7 +20,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 {
     public partial class ProductsForm : Form
     {
-        private Loader loaderCatalog = new Loader();
+        //private Loader loaderCatalog = new Loader();
         private BindingList<CatalogLine> catalogLines;
         private int maxLevel = 0;
 
@@ -49,8 +49,8 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             InitializeComponent();
             //loaderCatalog.Parent = smartGrid;
             //loaderCatalog.Size = smartGrid.Size;
-            loaderCatalog.Parent = smartGrid1;
-            loaderCatalog.Size = smartGrid1.Size;
+            //loaderCatalog.Parent = smartGrid1;
+            //loaderCatalog.Size = smartGrid1.Size;
 
             if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
             SetupProducts();
@@ -81,7 +81,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
         }
 
         /// <summary>Поля товара для списка и строк документа (полный товар не нужен, а весь каталог — это тысячи строк).</summary>
-        private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id" };
+        private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id", "unit" };
 
         /// <summary>
         /// Товары узла каталога и всех его детей. Корневая строка «...» — весь каталог (catalog_id = 0).
@@ -95,15 +95,21 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             TreeCatalog? node = smartGrid1.Rows[row].Node?.Key as TreeCatalog
                                 ?? smartGrid1.Rows[row].DataSource as TreeCatalog;
             int catalogId = node != null && node.Id > 0 ? node.Id : 0;
-            if (catalogId == currentCatalogId) return;
+            //if (catalogId == currentCatalogId) return;
             currentCatalogId = catalogId;
 
             int request = ++productsRequest;
-            Utils.SetBusy(true, this);
+            Utils.SetBusy(true, gridProducts);
             try
             {
-                var filter = new ProductFilterRequest { CatalogId = catalogId, FieldMask = new FieldMask() };
+                var filter = new ProductFilterRequest 
+                { 
+                    CatalogId = catalogId,
+                    NameCode = txtName.Text,
+                    FieldMask = new FieldMask()  
+                };
                 filter.FieldMask.Paths.AddRange(ProductListFields);
+
                 ListProductsResponse response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.Product.ListProductsAsync(filter).ResponseAsync);
                 if (request != productsRequest) return;           // уже выбран другой узел
@@ -111,10 +117,8 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(response.Result.Message)
                         ? "сервер не вернул список товаров" : response.Result.Message);
 
-                Dictionary<int, Unit> units = await UnitsCache.GetAsync();
-                var rows = response.Products
-                    .Select(p => new ProductRow(p, units.TryGetValue((int)p.UnitId, out Unit? u) ? u.Short : string.Empty))
-                    .ToList();
+                var rows = response.Products.Select(p => new ProductRow(p)).ToList();
+
                 if (request != productsRequest) return;
 
                 gridProducts.SelectedRows?.Clear();
@@ -129,7 +133,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
             finally
             {
-                if (request == productsRequest) Utils.SetBusy(false, this);   // ответ на старый запрос курсор не снимает
+                if (request == productsRequest) Utils.SetBusy(false, gridProducts);   // ответ на старый запрос курсор не снимает
             }
         }
 
@@ -166,7 +170,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
         public async void RefreshProducts()
         {
-            loaderCatalog.ShowLoader();
+            //loaderCatalog.ShowLoader();
             Utils.SetBusy(true, this);
             try
             {
@@ -185,19 +189,20 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 request.FieldMask.Paths.Add("is_product_kind");
                 request.FieldMask.Paths.Add("is_list");
 
-                TreeCatalogResponse response = await GrpcRetry.CallAsync(() => 
+                TreeCatalogResponse response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.Product.TreeCatalogAsync(request).ResponseAsync);
 
                 BindingList<TreeCatalog> treeCatalogs = new BindingList<TreeCatalog>();
 
                 foreach (var item in response.Catalog)
-                    treeCatalogs.Add(new TreeCatalog() {
+                    treeCatalogs.Add(new TreeCatalog()
+                    {
                         Id = item.Id,
                         Name = item.Name,
                         ParentId = item.ParentId,
                         ParentIds = item.ParentIds,
                         ParentNames = item.ParentNames
-                });
+                    });
 
                 smartGrid1.BuildTree(treeCatalogs);
 
@@ -213,7 +218,6 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                     {
                         smartGrid1.BeginUpdate();
                         smartGrid1.ExpandByLevel(level);
-                        //if (toolStripButtonPath.Checked) toolStripButtonPath.Checked = false;
                         smartGrid1.EndUpdate();
                     };
                     toolStripButtonLevels.DropDownItems.Add(levelItem);
@@ -233,7 +237,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 MessageBox.Show(ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             Utils.SetBusy(false, this);
-            loaderCatalog.HideLoader();
+            //loaderCatalog.HideLoader();
         }
 
         private async void ProductsForm_Load(object sender, EventArgs e)
@@ -257,7 +261,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             {
                 smartGrid1.BeginUpdate();
                 foreach (var row in smartGrid1.Rows.Cast<Row>())
-                        if (row.IsNode) row.Visible = true;
+                    if (row.IsNode) row.Visible = true;
                 smartGrid1.EndUpdate();
             }
             else
@@ -319,6 +323,30 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
         }
 
+        private void btnProductNew_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Метод не реализован");
+        }
+
+        private void btnProductDuplicate_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Метод не реализован");
+        }
+
+        private void btnProductEdit_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Метод не реализован");
+        }
+
+        private void btnProductDelete_Click(object sender, EventArgs e)
+        {
+            MessageBox.Show("Метод не реализован");
+        }
+
+        private void btnProductRefresh_Click(object sender, EventArgs e)
+        {
+            this.LoadProductsAsync();
+        }
     }
 
     public class TreeCatalog : SmartLib.ITreeData

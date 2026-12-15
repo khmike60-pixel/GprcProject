@@ -124,22 +124,12 @@
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
             // 
-            // btnApply
-            // 
-            btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnApply.Location = new Point(976, 168);
-            btnApply.Name = "btnApply";
-            btnApply.Size = new Size(75, 23);
-            btnApply.TabIndex = 26;
-            btnApply.Text = "Применить";
-            btnApply.UseVisualStyleBackColor = true;
-            // 
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnOk.Location = new Point(814, 168);
+            btnOk.Location = new Point(802, 169);
             btnOk.Name = "btnOk";
-            btnOk.Size = new Size(75, 23);
+            btnOk.Size = new Size(80, 23);
             btnOk.TabIndex = 24;
             btnOk.Text = "Ok";
             btnOk.UseVisualStyleBackColor = true;
@@ -147,12 +137,22 @@
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnCancel.Location = new Point(895, 169);
+            btnCancel.Location = new Point(888, 169);
             btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(75, 23);
+            btnCancel.Size = new Size(80, 23);
             btnCancel.TabIndex = 23;
             btnCancel.Text = "Cancel";
             btnCancel.UseVisualStyleBackColor = true;
+            // 
+            // btnApply
+            // 
+            btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnApply.Location = new Point(974, 169);
+            btnApply.Name = "btnApply";
+            btnApply.Size = new Size(80, 23);
+            btnApply.TabIndex = 26;
+            btnApply.Text = "Применить";
+            btnApply.UseVisualStyleBackColor = true;
             // 
             // sumContractControl1
             // 

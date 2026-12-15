@@ -136,9 +136,10 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = @"
-                    select P.*, TM.*
+                    select P.*, TM.*, u.Rem Rem
                     from global_db.rfr_goods_tree P
 	                    LEFT JOIN global_db.good_trademarks TM ON TM.Id = P.GoodTrademarkId
+                        left join global_db.rfr_units u on p.UnitId =u.UnitId
                     where 1 = 1
 	                    and (P.IsGood = 1 or P.IsWork = 1 or P.IsService = 1)
 	                    AND (@_CatalogId = 0 OR FIND_IN_SET(@_CatalogId, P.ParentIds) > 0)
@@ -199,7 +200,12 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
                 OurCode = Str(rdr, "OurGoodCode"),
                 NameOur = Str(rdr, "Name"),
                 NamePricelist = Str(rdr, "PLName"),
-                PurchaseQty = MyConvert.ToDecimalValueField(rdr, "QtyForPrice_Purchase_Global", schema)
+                PurchaseQty = MyConvert.ToDecimalValueField(rdr, "QtyForPrice_Purchase_Global", schema),
+                Unit = new Unit
+                {
+                    Id = Int(rdr, "UnitId"),
+                    Rem = Str(rdr, "Rem")
+                }
             };
             return product;
         }

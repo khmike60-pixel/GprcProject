@@ -233,8 +233,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             // Документ уже открыт — активируем его форму
             if (!isNew && document.Id > 0)
             {
-                Form? opened = System.Windows.Forms.Application.OpenForms.Cast<Form>()
-                    .FirstOrDefault(f => f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id);
+                FormCollection forms = System.Windows.Forms.Application.OpenForms;
+                Form? opened = null;
+                foreach (var f in forms)
+                    if (f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id)
+                    {
+                        opened = (Form)f; break;
+                    }
+
                 if (opened != null)
                 {
                     opened.Activate();

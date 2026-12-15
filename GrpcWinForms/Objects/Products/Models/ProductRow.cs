@@ -14,6 +14,12 @@ namespace GrpcWinForms.Objects.Products.Models
             Unit = unit ?? string.Empty;
         }
 
+        public ProductRow(Product product)
+        {
+            Product = product ?? throw new ArgumentNullException(nameof(product));
+            Unit = product.Unit?.Rem ?? string.Empty;
+        }
+
         public int Id => Product.Id;
         public string Code => Product.Name;                 // мнемокод (MCode)
         public string Name => string.IsNullOrWhiteSpace(Product.NameOur) ? Product.Name : Product.NameOur;

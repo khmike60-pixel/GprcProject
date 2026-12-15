@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestReserveForm));
-            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
+            GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -122,22 +122,12 @@
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
             // 
-            // btnApply
-            // 
-            btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnApply.Location = new Point(976, 168);
-            btnApply.Name = "btnApply";
-            btnApply.Size = new Size(75, 23);
-            btnApply.TabIndex = 26;
-            btnApply.Text = "Применить";
-            btnApply.UseVisualStyleBackColor = true;
-            // 
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnOk.Location = new Point(814, 168);
+            btnOk.Location = new Point(802, 169);
             btnOk.Name = "btnOk";
-            btnOk.Size = new Size(75, 23);
+            btnOk.Size = new Size(80, 23);
             btnOk.TabIndex = 24;
             btnOk.Text = "Ok";
             btnOk.UseVisualStyleBackColor = true;
@@ -146,12 +136,22 @@
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnCancel.DialogResult = DialogResult.Cancel;
-            btnCancel.Location = new Point(895, 168);
+            btnCancel.Location = new Point(888, 169);
             btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(75, 23);
+            btnCancel.Size = new Size(80, 23);
             btnCancel.TabIndex = 25;
             btnCancel.Text = "Cancel";
             btnCancel.UseVisualStyleBackColor = true;
+            // 
+            // btnApply
+            // 
+            btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnApply.Location = new Point(974, 169);
+            btnApply.Name = "btnApply";
+            btnApply.Size = new Size(80, 23);
+            btnApply.TabIndex = 26;
+            btnApply.Text = "Применить";
+            btnApply.UseVisualStyleBackColor = true;
             // 
             // gbComment
             // 
@@ -266,16 +266,16 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent2.CountryId = 0;
-            contragent2.CountrySymbol = "";
-            contragent2.Entity = null;
-            contragent2.Id = 0;
-            contragent2.Name = "";
-            contragent2.Person = null;
-            contragent2.Prefix = "";
-            contragent2.Taxno = "";
-            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent2;
+            contragent3.CountryId = 0;
+            contragent3.CountrySymbol = "";
+            contragent3.Entity = null;
+            contragent3.Id = 0;
+            contragent3.Name = "";
+            contragent3.Person = null;
+            contragent3.Prefix = "";
+            contragent3.Taxno = "";
+            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent3;
             cddSender.Size = new Size(309, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
@@ -300,16 +300,16 @@
             cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent3.CountryId = 0;
-            contragent3.CountrySymbol = "";
-            contragent3.Entity = null;
-            contragent3.Id = 0;
-            contragent3.Name = "";
-            contragent3.Person = null;
-            contragent3.Prefix = "";
-            contragent3.Taxno = "";
-            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent3;
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent1;
             cddRecipient.Size = new Size(308, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
@@ -399,7 +399,7 @@
             lShipmentDate.AutoSize = true;
             lShipmentDate.Location = new Point(530, 18);
             lShipmentDate.Name = "lShipmentDate";
-            lShipmentDate.Size = new Size(92, 21);
+            lShipmentDate.Size = new Size(79, 21);
             lShipmentDate.TabIndex = 4;
             lShipmentDate.Text = "Дата брони:";
             // 
