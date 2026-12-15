@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Delete_Places`(IN _Place_Id int)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Delete_Places`(IN _Place_Id int)
 BEGIN
 -- Совместимость: places заменена на locations (тип 2). Ссылки на удаляемое
 -- место переводятся на родительское место (если родитель — город, ссылка

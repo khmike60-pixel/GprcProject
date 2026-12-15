@@ -150,7 +150,7 @@ namespace GrpcWinForms.Objects.Test
         public string Name { get; set ; }
     }
 
-    public class TreeItem : ITreeData
+    public class TreeItem : ITreeBoxData
     {
         public int Id { get ; set; }
         public int ParentId { get; set; }

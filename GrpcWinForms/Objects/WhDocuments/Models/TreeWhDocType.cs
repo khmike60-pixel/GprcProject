@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.WhDocuments.Models
 {
-    public class TreeWhDocType : ITreeData
+    public class TreeWhDocType : ITreeBoxData
     {
         public int Id { get; set; }
         public int ParentId { get; set; }

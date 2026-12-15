@@ -1,9 +1,9 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
   IN  p_document_id INT,
   IN  p_order       INT,
   IN  p_good_id     INT,
   IN  p_name        VARCHAR(255),
-  IN  p_unit_id     INT,
+  IN  p_unit_id     INT,            -- не используется: ед. изм. берётся из товара
   IN  p_qty         DECIMAL(20,2),
   IN  p_price       DECIMAL(20,2),
   IN  p_amount      DECIMAL(20,2),
@@ -20,6 +20,8 @@ begin
 --   * Добавлять можно только в документ в статусе DRAFT.
 --   * p_order — номер строки, уникален в документе. 0 или NULL —
 --     следующий после последнего.
+--   * Единица измерения берётся ТОЛЬКО из товара (rfr_goods_tree.UnitId);
+--     p_unit_id оставлен для совместимости и не используется.
 --   * Суммы приходят готовыми из клиента и не пересчитываются.
 --   * Своей транзакции нет: вызывается в транзакции репозитория.
 -- Результат: p_id — Id новой строки.
@@ -28,6 +30,8 @@ begin
   DECLARE v_code  VARCHAR(30);
   DECLARE v_found INT DEFAULT 0;
   DECLARE v_order INT DEFAULT NULLIF(p_order, 0);
+  DECLARE v_good  INT DEFAULT 0;
+  DECLARE v_unit  INT DEFAULT NULL;
 
   SELECT 1, s.DocumentStatus_Code INTO v_found, v_code
     FROM cwatis.wh_documents d
@@ -44,6 +48,17 @@ begin
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'В строке документа не указан товар';
   END IF;
 
+  SELECT 1, NULLIF(g.UnitId, 0) INTO v_good, v_unit
+    FROM global_db.rfr_goods_tree g
+   WHERE g.MGoodGroupId = p_good_id;
+
+  IF v_good = 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Товар строки не найден в справочнике товаров';
+  END IF;
+  IF v_unit IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У товара не указана единица измерения';
+  END IF;
+
   IF v_order IS NULL THEN
     SELECT IFNULL(MAX(l.WhDocLine_Order), 0) + 1 INTO v_order
       FROM cwatis.wh_document_lines l
@@ -58,7 +73,7 @@ begin
           WhDocLine_Qty, WhDocLine_Price, WhDocLine_Amount, WhDocLine_VatPrc,
           WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment,
           create_at, create_by, create_userid)
-  VALUES (p_document_id, v_order, p_good_id, NULLIF(p_name, ''), NULLIF(p_unit_id, 0),
+  VALUES (p_document_id, v_order, p_good_id, NULLIF(p_name, ''), v_unit,
           IFNULL(p_qty, 0), p_price, p_amount, p_vat_prc,
           p_sum_vat, p_sum, NULLIF(p_comment, ''),
           NOW(), p_user_by, NULLIF(p_user_id, 0));

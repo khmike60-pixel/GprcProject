@@ -123,6 +123,10 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
         #endregion
 
         #region Методы получение данных "товаров"
+        /// <summary>
+        /// Товары (работы, услуги) по фильтру. catalog_id — только товары этой ветки каталога
+        /// (ParentIds товара содержит узел); 0 — без отбора по каталогу.
+        /// </summary>
         public async Task<List<Product>> ListAsync(ProductFilterRequest request, UserData userData)
         {
             List<Product> products = new List<Product>();
@@ -131,52 +135,34 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
-                cmd.CommandText = sqlTree;         // Получение временной таблицы Tmp с нужными id
-                cmd.CommandText += $@"
+                cmd.CommandText = @"
                     select P.*, TM.*
                     from global_db.rfr_goods_tree P
 	                    LEFT JOIN global_db.good_trademarks TM ON TM.Id = P.GoodTrademarkId
                     where 1 = 1
 	                    and (P.IsGood = 1 or P.IsWork = 1 or P.IsService = 1)
+	                    AND (@_CatalogId = 0 OR FIND_IN_SET(@_CatalogId, P.ParentIds) > 0)
 	                    AND (REPLACE(TRIM(IFNULL(@_MCode, '')), '%', '') = ''
 		                    OR P.MCode LIKE CONCAT('%',@_MCode,'%')
 		                    OR P.Name LIKE CONCAT('%',@_MCode,'%'))
 	                    AND (IFNULL(@_ProducerId, 0) = 0 OR P.ProducerId = @_ProducerId)
-	                    AND (REPLACE(TRIM(IFNULL(@_ProducerGoodCode, '')), '%', '') = '' OR P.ProducerGoodCode LIKE CONCAT('%',@_ProducerGoodCode,'%'))
-	                    AND (REPLACE(TRIM(IFNULL(@_OurGoodCode, '')), '%', '') = '' OR P.OurGoodCode LIKE CONCAT('%',@_OurGoodCode,'%'))
-	                    AND (REPLACE(TRIM(IFNULL(@_GoodTradeMarkName, '')), '%', '') = '' OR TM.Name LIKE CONCAT('%',@_GoodTradeMarkName,'%'))
-	                    AND (@_Act = 0
-		                    OR (@_Act = 1  AND P.Card_Show_Flag = 0 )
-		                    OR (@_Act = 2  AND P.Card_Show_Flag = 1 )
-		                    OR (@_Act = 3  AND P.Card_Show_Flag = 2 )
-	                    )
-                        order by P.ParentMCodes, P.Name;";
-                cmd.Parameters.AddWithValue("@_MCode", request.NameCode);
-                cmd.Parameters.AddWithValue("@_ID", 0);
-                cmd.Parameters.AddWithValue("@_IsWork", 0);
-                cmd.Parameters.AddWithValue("@_TotalNotNull", null);
-                cmd.Parameters.AddWithValue("@_ProducerGoodCode", "");
-                cmd.Parameters.AddWithValue("@_OurGoodCode", "");
-                cmd.Parameters.AddWithValue("@_GoodTradeMarkName", "");
-                cmd.Parameters.AddWithValue("@_Act", 0);
-                cmd.Parameters.AddWithValue("@_ShowAllTree", null);
-                cmd.Parameters.AddWithValue("_ProducerId", null);
-
+	                    AND (IFNULL(@_TrademarkId, 0) = 0 OR P.GoodTrademarkId = @_TrademarkId)
+                    order by P.ParentMCodes, P.Name;";
+                cmd.Parameters.AddWithValue("@_MCode", request.NameCode ?? string.Empty);
+                cmd.Parameters.AddWithValue("@_CatalogId", request.CatalogId);
+                cmd.Parameters.AddWithValue("@_ProducerId", request.ProducerId);
+                cmd.Parameters.AddWithValue("@_TrademarkId", request.TrademarkId);
 
                 using var rdr = await cmd.ExecuteReaderAsync();
-                DataTable schemaTable = rdr.GetSchemaTable();
+                DataTable? schemaTable = rdr.GetSchemaTable();
 
                 while (await rdr.ReadAsync())
-                {
-                    Product product = new Product();
-                    product = ProductFill(rdr,  schemaTable);
-                    products.Add(product);
-                }
+                    products.Add(ProductFill(rdr, schemaTable));
                 return products;
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в ListAsync:", ex);
+                throw new Exception("Ошибка в ListAsync: " + ex.Message, ex);
             }
         }
 
@@ -198,34 +184,36 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
             return catalogLine;
         }
 
-        private Product ProductFill(DbDataReader rdr, DataTable  schema)
+        private Product ProductFill(DbDataReader rdr, DataTable? schema)
         {
-            Product product = new Product();
-
-            product.Id = rdr["MGoodGroupId"] == null ? 0 : Convert.ToInt32(rdr["MGoodGroupId"]);
-            product.Name = rdr["MCode"] == null ? string.Empty : Convert.ToString(rdr["MGoodGroupId"]);
-            product.ParentId = rdr["ParentId"] == null ? 0 : Convert.ToInt32(rdr["ParentId"]);
-            product.ParentIds = rdr["ParentIds"] == null ? string.Empty : Convert.ToString(rdr["ParentIds"]);
-            product.ParentIds = rdr["ParentMCodes"] == null ? string.Empty : Convert.ToString(rdr["ParentMCodes"]);
-            //product.IsProductKind = rdr["IsGoodKind"] == null ? false : Convert.ToBoolean(rdr["IsGoodKind"]);
-            //product.IsList = rdr["IsGood"] == null ? false : Convert.ToBoolean(rdr["IsGood"]);
-            if (rdr["IsService"] != null && Convert.ToBoolean(rdr["IsService"]) == true) 
-                product.Type = TypeProduct.Service;
-            else 
-                product.Type = TypeProduct.Goods;
-            product.UnitId = rdr["UnitId"] == null ? 0 : Convert.ToInt64(rdr["UnitId"]);
-            product.ProducerCode  = rdr["ProducerGoodCode"] == null ? string.Empty : Convert.ToString(rdr["ProducerGoodCode"]);
-            product.OurCode = rdr["OurGoodCode"] == null ? string.Empty : Convert.ToString(rdr["OurGoodCode"]);
-            product.NameOur = rdr["Name"] == null ? string.Empty : Convert.ToString(rdr["Name"]);
-            product.NamePricelist = rdr["PLName"] == null ? string.Empty : Convert.ToString(rdr["PLName"]);
-            
-            decimal units = rdr["QtyForPrice_Purchase_Global"] == null ? 0 : Convert.ToDecimal(rdr["QtyForPrice_Purchase_Global"]);
-            int scale = (int)schema.Rows[16]["NumericScale"];
-            product.PurchaseQty = rdr["QtyForPrice_Purchase_Global"] == null ? 
-                MyConvert.ToDecimalValue(0, scale) : 
-                MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["QtyForPrice_Purchase_Global"]), scale); 
-
+            Product product = new Product
+            {
+                Id = Int(rdr, "MGoodGroupId"),
+                Name = Str(rdr, "MCode"),
+                ParentId = Int(rdr, "ParentId"),
+                ParentIds = Str(rdr, "ParentIds"),
+                ParentNames = Str(rdr, "ParentMCodes"),
+                Type = Int(rdr, "IsService") != 0 ? TypeProduct.Service : TypeProduct.Goods,
+                UnitId = Int(rdr, "UnitId"),
+                ProducerCode = Str(rdr, "ProducerGoodCode"),
+                OurCode = Str(rdr, "OurGoodCode"),
+                NameOur = Str(rdr, "Name"),
+                NamePricelist = Str(rdr, "PLName"),
+                PurchaseQty = MyConvert.ToDecimalValueField(rdr, "QtyForPrice_Purchase_Global", schema)
+            };
             return product;
+        }
+
+        private static int Int(DbDataReader rdr, string field)
+        {
+            object value = rdr[field];
+            return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
+        }
+
+        private static string Str(DbDataReader rdr, string field)
+        {
+            object value = rdr[field];
+            return value == null || value == DBNull.Value ? string.Empty : Convert.ToString(value) ?? string.Empty;
         }
 
         #endregion

@@ -25,6 +25,14 @@ service WhDocumentServices {
 	rpc DeleteIdsWhDocument(DeleteIdsWhDocumentRequest) returns (UndeletedIdsWhDocumentResponse);
 	// Перевод в другой статус по разрешённым переходам, с записью даты статуса
 	rpc SetWhDocumentStatus(SetWhDocumentStatusRequest) returns (WhDocumentResponse);
+
+	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
+	// Добавление строк в конец документа (order = 0 — следующий номер)
+	rpc CreateWhDocumentLines(CreateWhDocumentLinesRequest) returns (WhDocumentResponse);
+	// Изменение одной строки: поля из field_mask (order, name, quantity, price, amount, vat_prc, sum_vat, sum, comment)
+	rpc UpdateWhDocumentLine(UpdateWhDocumentLineRequest) returns (WhDocumentResponse);
+	// Удаление строк документа по списку Id; не удалённые возвращаются с причиной
+	rpc DeleteIdsWhDocumentLine(DeleteIdsWhDocumentLineRequest) returns (DeleteIdsWhDocumentLineResponse);
 }
 
 message WhDocumentFilterRequest {
@@ -72,4 +80,25 @@ message UndeletedIdsWhDocumentResponse {
 message SetWhDocumentStatusRequest {
 	int32 id = 1;										// документ
 	int32 status_id = 2;								// новый статус (из переходов текущего)
+}
+
+message CreateWhDocumentLinesRequest {
+	int32 document_id = 1;
+	repeated Common.WhDocumentLine lines = 2;
+}
+
+message UpdateWhDocumentLineRequest {
+	Common.WhDocumentLine line = 1;						// Id строки и новые значения
+	google.protobuf.FieldMask field_mask = 2;			// какие поля менять; пусто — все изменяемые
+}
+
+message DeleteIdsWhDocumentLineRequest {
+	int32 document_id = 1;
+	repeated int32 ids = 2;
+}
+
+message DeleteIdsWhDocumentLineResponse {
+	Common.Result result = 1;
+	repeated Common.UndeletedItem undeleted = 2;		// Не удалённые строки с причиной
+	Common.WhDocument document = 3;						// Документ после удаления
 }

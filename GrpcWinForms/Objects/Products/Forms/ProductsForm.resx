@@ -117,6 +117,20 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
+  <data name="gridProducts.ColumnInfo" xml:space="preserve">
+    <value>6,1,0,0,0,-1,Columns:0{Caption:"...";AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	1{Width:200;Name:"Code";Caption:"Мнемокод";AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	2{Width:204;StarWidth:"*";Name:"Name";Caption:"Наименование";AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	3{Name:"Article";Caption:"Артикул";AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	4{Name:"Unit";Caption:"Ед.изм.";AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	5{Name:"Id";Caption:"Id";Visible:False;AllowMerging:True;StyleFixed:"TextAlign:CenterCenter;";}	</value>
+  </data>
+  <data name="gridProducts.SelectedRows" mimetype="application/x-microsoft.net.object.binary.base64">
+    <value>
+        AAEAAAD/////AQAAAAAAAAAEAQAAAH5TeXN0ZW0uQ29sbGVjdGlvbnMuR2VuZXJpYy5MaXN0YDFbW1N5
+        c3RlbS5JbnQzMiwgbXNjb3JsaWIsIFZlcnNpb249NC4wLjAuMCwgQ3VsdHVyZT1uZXV0cmFsLCBQdWJs
+        aWNLZXlUb2tlbj1iNzdhNWM1NjE5MzRlMDg5XV0DAAAABl9pdGVtcwVfc2l6ZQhfdmVyc2lvbgcAAAgI
+        CAkCAAAAAAAAAAAAAAAPAgAAAAAAAAAICw==
+</value>
+  </data>
+  <data name="gridProducts.StyleInfo" xml:space="preserve">
+    <value>Normal{}	Alternate{}	Hover{}	Fixed{BackColor:Control;ForeColor:ControlText;TextAlign:CenterCenter;BackgroundImageLayout:Hide;}	Highlight{BackColor:Info;ForeColor:ControlText;SearchBackColor:Orange;}	Focus{BackColor:Info;ForeColor:ControlText;}	Editor{}	Search{BackColor:Highlight;ForeColor:HighlightText;}	Frozen{BackColor:Beige;}	FrozenAlternate{}	NewRow{ForeColor:GrayText;}	EmptyArea{BackColor:AppWorkspace;Border:None,1,Black,Both;BorderHorz:1,Black;BorderVert:1,Black;}	SelectedColumnHeader{}	SelectedRowHeader{}	GrandTotal{BackColor:Black;ForeColor:White;}	Subtotal0{BackColor:ControlDarkDark;ForeColor:White;}	Subtotal1{BackColor:ControlDarkDark;ForeColor:White;}	Subtotal2{BackColor:ControlDarkDark;ForeColor:White;}	Subtotal3{BackColor:ControlDarkDark;ForeColor:White;}	Subtotal4{BackColor:ControlDarkDark;ForeColor:White;}	Subtotal5{BackColor:ControlDarkDark;ForeColor:White;}	FilterEditor{}	Footer{BackColor:Control;ForeColor:ControlText;BackgroundImageLayout:Hide;}	FirstCustomStyle{}	</value>
+  </data>
   <data name="smartGrid1.ColumnInfo" xml:space="preserve">
     <value>4,1,0,0,0,-1,Columns:0{Caption:"...";AllowMerging:True;}	1{Name:"Id";Caption:"Id";Visible:False;AllowMerging:True;}	2{Width:241;StarWidth:"*";Name:"Name";Caption:"Каталог";AllowMerging:True;}	3{Name:"ParentNames";Caption:"Путь";Visible:False;AllowMerging:True;}	</value>
   </data>

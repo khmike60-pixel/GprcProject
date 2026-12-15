@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`Contract_Tree_Get`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`Contract_Tree_Get`(
 	in _Start DATE, 
 	in _End DATE, 
 	in _WithAgreement bool, 

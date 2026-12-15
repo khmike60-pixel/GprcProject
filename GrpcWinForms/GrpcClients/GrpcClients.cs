@@ -18,6 +18,7 @@ using GrpcCommonNet.Library.SalePurchaseType;
 using GrpcCommonNet.Library.Stock;
 using GrpcCommonNet.Library.Location;
 using GrpcCommonNet.Library.Permission;
+using GrpcCommonNet.Library.WhDocument;
 
 
 namespace GrpcWinForms.GrpcClients
@@ -42,6 +43,7 @@ namespace GrpcWinForms.GrpcClients
         private static StockServices.StockServicesClient _stock;
         private static LocationServices.LocationServicesClient _location;
         private static PermissionServices.PermissionServicesClient _permission;
+        private static WhDocumentServices.WhDocumentServicesClient _whDocument;
 
         public static ApplicationServices.ApplicationServicesClient Application =>
             _application ??= new ApplicationServices.ApplicationServicesClient(MainClass.Invoker);
@@ -77,6 +79,8 @@ namespace GrpcWinForms.GrpcClients
             _location ??= new LocationServices.LocationServicesClient(MainClass.Invoker);
         public static PermissionServices.PermissionServicesClient Permission =>
             _permission ??= new PermissionServices.PermissionServicesClient(MainClass.Invoker);
+        public static WhDocumentServices.WhDocumentServicesClient WhDocument =>
+            _whDocument ??= new WhDocumentServices.WhDocumentServicesClient(MainClass.Invoker);
 
 
         public static AuthServices.AuthServicesClient Auth =>

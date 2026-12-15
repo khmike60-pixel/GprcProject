@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`UpdatePlacesForeignKeys`(IN _Old_Place_ParentId int, IN _Old_Place_Id int)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`UpdatePlacesForeignKeys`(IN _Old_Place_ParentId int, IN _Old_Place_Id int)
 BEGIN
 -- Совместимость: places заменена на locations. Во всех таблицах со ссылкой
 -- на locations заменяет _Old_Place_Id на _Old_Place_ParentId (NULL — ссылка снимается).

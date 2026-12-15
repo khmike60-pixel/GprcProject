@@ -1,30 +1,93 @@
 ﻿using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.WhDocuments.Models;
+using GrpcWinForms.Objects.WhDocuments.Repositories;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories;
+using GrpcWinForms.Models;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
     /// <summary>
-    /// Общая логика формы складского документа: заполняет поля из документа
-    /// и переносит введённые значения обратно при OK.
+    /// Общая логика формы складского документа.
+    /// Шапка: OK / Отмена / Применить доступны, только когда шапка отличается от сохранённой.
+    ///   OK сохраняет и закрывает форму, «Применить» сохраняет без закрытия.
+    ///   Новый документ по OK создаётся, форма остаётся открытой — после этого можно добавлять строки.
+    /// Строки: каждое добавление, изменение и удаление сразу сохраняется на сервере (только у созданного
+    ///   документа в статусе DRAFT). Шапка при этом не сохраняется.
+    /// Об изменениях сообщает WhDocumentEventService (формы списков переизображают строку).
     /// </summary>
     public class WhDocumentPresenter
     {
         private readonly IWhDocumentEditView view;
+
+        /// <summary>Идёт сохранение: повторное нажатие OK игнорируется.</summary>
+        private bool saving;
+
+        /// <summary>Пользователь выбрал склад в дереве (иначе склад документа не меняется).</summary>
+        private bool placeFromChanged;
+        private bool placeToChanged;
+
+        /// <summary>Форма заполнена: изменения полей до этого момента не считаются правкой пользователя.</summary>
+        private bool loaded;
+
+        /// <summary>Шапка в том виде, в каком она сохранена (для доступности OK / Отмена / Применить).</summary>
+        private HeaderState? savedHeader;
+
+        private sealed record HeaderState(string Number, DateTime? Date, DateTime? Operation,
+            int SenderId, int RecipientId, int LocationFromId, int LocationToId);
 
         public WhDocumentPresenter(IWhDocumentEditView view)
         {
             this.view = view ?? throw new ArgumentNullException(nameof(view));
 
             this.view.ViewLoaded += OnViewLoaded;
-            this.view.OkClicked += OnOkClicked;
+            this.view.OkClicked += async (s, e) => await SaveHeaderAsync(close: true);
+            this.view.ApplyClicked += async (s, e) => await SaveHeaderAsync(close: false);
             this.view.CancelClicked += (s, e) => this.view.CloseWithResult(System.Windows.Forms.DialogResult.Cancel);
+            this.view.HeaderChanged += (s, e) => UpdateButtons();
+
+            this.view.LinesGrid.AddRequested += async (s, e) =>
+                await SaveLinesAsync(() => WhDocumentsRepository.AddLinesAsync(this.view.Document.Id, e.Lines), "добавлении строк");
+            this.view.LinesGrid.LineEdited += async (s, e) =>
+                await SaveLinesAsync(() => WhDocumentsRepository.UpdateLineAsync(e.Line, e.Fields), "изменении строки");
+            this.view.LinesGrid.DeleteRequested += async (s, e) => await DeleteLinesAsync(e.Lines);
         }
 
+        // async void обработчик: исключение закрыло бы приложение, поэтому перехватываем и показываем
         private async void OnViewLoaded(object? sender, EventArgs e)
         {
+            Utils.SetBusy(true, view);
+            try
+            {
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                view.ShowMessage("Ошибка при загрузке документа: " + ex.Message, "Ошибка");
+            }
+            finally
+            {
+                Utils.SetBusy(false, view);
+            }
+        }
+
+        private async Task LoadAsync()
+        {
             WhDocument document = view.Document ??= new WhDocument();
+
+            // Существующий документ читаем полностью (в строке списка нет строк документа и дат статусов)
+            if (!view.IsNew && document.Id > 0)
+            {
+                WhDocument loaded = await WhDocumentsRepository.GetAsync(document.Id);
+                if (string.IsNullOrWhiteSpace(loaded.Type?.Form) && document.Type != null)
+                    loaded.Type = document.Type;
+                view.Document = document = loaded;
+            }
+
+            // Строки сохраняются сразу; добавлять их можно только у созданного документа в статусе DRAFT
+            view.LinesGrid.SetLines(document.Lines);
+            view.LinesGrid.ReadOnly = !CanEditLines(document);
 
             view.NumberText = document.Number ?? string.Empty;
             view.DocumentDate = ToLocal(document.Date) ?? (view.IsNew ? DateTime.Today : null);
@@ -38,27 +101,44 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             bool hasPlaceFrom = false;
             bool hasPlaceTo = false;
 
-            switch (view.GetType().Name)
+            // По коду типа документа (подтипы наследуют код родителя)
+            switch (document.Type?.Code)
             {
-                case "RequestShipmentForm":
-                    // Заявка на огрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
+                case "Request_Shipment":
+                    // Заявка на отгрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
                     hasPlaceFrom = true; hasPlaceTo = false;
                     break;
-                case "RequestInputForm":
+                case "Request_Input":
                     // Заявка на поступление: склад отгрузки (откуда) не нужен, склад поступления (куда) нужен.
                     hasPlaceFrom = false; hasPlaceTo = true;
                     break;
-                case "RequestReserveForm":
+                case "Request_Reserve":
                     // Заявка на бронирование: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
                     hasPlaceFrom = true; hasPlaceTo = false;
                     break;
-                case "OrderOutputForm":
+                case "Order_Output":
                     // Ордер на отгрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
                     hasPlaceFrom = true; hasPlaceTo = false;
                     break;
-                case "OrderInputForm":
+                case "Order_Input":
                     // Ордер на поступление: склад отгрузки (откуда) не нужен, склад поступления (куда) нужен.
                     hasPlaceFrom = false; hasPlaceTo = true;
+                    break;
+                case "Order_Reserve":
+                    // Ордер на бронь: товар бронируется на складе отгрузки (откуда), склад поступления (куда) не нужен.
+                    hasPlaceFrom = true; hasPlaceTo = false;
+                    break;
+                case "Order_WriteOff":
+                    // Списание по акту инвентаризации: склад списания (откуда) нужен, склад поступления (куда) не нужен.
+                    hasPlaceFrom = true; hasPlaceTo = false;
+                    break;
+                case "Order_Surplus":
+                    // Оприходование по акту инвентаризации: склад отгрузки (откуда) не нужен, склад оприходования (куда) нужен.
+                    hasPlaceFrom = false; hasPlaceTo = true;
+                    break;
+                case "Inventory_Act":
+                    // Акт инвентаризации: инвентаризируемый склад — в поле «откуда» (на форме «Склад:»).
+                    hasPlaceFrom = true; hasPlaceTo = false;
                     break;
 
             }
@@ -66,7 +146,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             // Заполняем склад / место хранения отгрузки (откуда).
             if (hasPlaceFrom)
             {
-                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 });
+                // Ограничение для пользователя: можно выбироать только из дерева, ограниченного данным Id
+                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = 401 });
+
                 view.TbPlaceFrom.BuildTree(itemsFrom);
                 TreePlace treeItemFrom = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; // Текущее значение
                 view.TbPlaceFrom.InitialNode = treeItemFrom;
@@ -75,7 +157,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 TreePlace treeItemFrom = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
                 List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
-                itemsFrom.Insert(0, new TreePlace() { Name = "Во вне", Id = -1, ParentId = 0 });
+                itemsFrom.Insert(0, treeItemFrom);
                 view.TbPlaceFrom.BuildTree(itemsFrom);
                 view.TbPlaceFrom.InitialNode = treeItemFrom;
             }
@@ -83,39 +165,237 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             // Заполняем склад / место хранения поступления (куда).
             if (hasPlaceTo)
             {
-                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 });
+                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 }); // Текущее значение
                 view.TbPlaceTo.BuildTree(itemsTo);
-                TreePlace treeItemTo = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; // Текущее значение
+                TreePlace treeItemTo = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; 
                 view.TbPlaceTo.InitialNode = treeItemTo;
             }
             else 
             { 
                 TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
                 List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
-                itemsTo.Insert(0, new TreePlace() { Name = "Во вне", Id = -1, ParentId = 0 });
+                itemsTo.Insert(0, treeItemTo);
                 view.TbPlaceTo.BuildTree(itemsTo);
                 view.TbPlaceTo.InitialNode = treeItemTo;
             }
 
+            // У сохранённого документа показываем его склады, а не значения по умолчанию
+            if (IsSet(document.LocationFrom)) view.TbPlaceFrom.InitialNode = ToTreePlace(document.LocationFrom);
+            if (IsSet(document.LocationTo)) view.TbPlaceTo.InitialNode = ToTreePlace(document.LocationTo);
+
+            // Подписываемся после установки начальных значений: учитывается только выбор пользователя
+            view.TbPlaceFrom.TreeView.SelectionChanged += (s, e) => placeFromChanged = true;
+            view.TbPlaceTo.TreeView.SelectionChanged += (s, e) => placeToChanged = true;
+
+            view.ApplyVisible = !view.IsNew;
+            savedHeader = CaptureHeader();
+            loaded = true;
+            UpdateButtons();
         }
 
-        private void OnOkClicked(object? sender, EventArgs e)
+        private bool CanEditLines(WhDocument document) =>
+            !view.IsNew && document.Id > 0 && (string.IsNullOrEmpty(document.Status?.Code) || document.Status.Code == "DRAFT");
+
+        #region Шапка: изменения и сохранение
+
+        /// <summary>Шапка в форме сейчас (склады — так, как они будут сохранены).</summary>
+        private HeaderState CaptureHeader() => new(
+            (view.NumberText ?? string.Empty).Trim(),
+            view.DocumentDate,
+            view.OperationDate,
+            view.CddSender.SelectedItem?.Id ?? 0,
+            view.CddRecipient.SelectedItem?.Id ?? 0,
+            SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom)?.Id ?? 0,
+            SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo)?.Id ?? 0);
+
+        /// <summary>OK / Отмена / Применить: у нового документа — всегда, у сохранённого — если шапка изменена.</summary>
+        private void UpdateButtons()
         {
+            if (!loaded) return;
+            bool changed;
+            try
+            {
+                changed = view.IsNew || !Equals(CaptureHeader(), savedHeader);
+            }
+            catch (Exception)
+            {
+                changed = true;          // не удалось сравнить — сохранение не блокируем
+            }
+            view.SaveEnabled = !saving && changed;
+        }
+
+        /// <summary>
+        /// Сохраняет шапку (строки не трогает). Новый документ создаётся, и форма остаётся открытой
+        /// для ввода строк; у сохранённого OK закрывает форму, «Применить» — нет.
+        /// </summary>
+        private async Task SaveHeaderAsync(bool close)
+        {
+            if (saving) return;
+
             if (view.DocumentDate == null)
             {
                 view.ShowMessage("Укажите дату документа.", "Проверка данных");
                 return;
             }
 
-            WhDocument document = view.Document;
+            WhDocument document = view.Document.Clone();
             document.Number = view.NumberText.Trim();
             document.Date = ToTimestamp(view.DocumentDate);
             document.DateOperation = ToTimestamp(view.OperationDate);
             document.ContragentFrom = IsSet(view.Sender) ? view.Sender : null;
             document.ContragentTo = IsSet(view.Recipient) ? view.Recipient : null;
+            document.LocationFrom = SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom);
+            document.LocationTo = SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo);
 
-            view.Document = document;
-            view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
+            bool isNew = view.IsNew || document.Id == 0;
+            if (isNew) document.Lines.Clear();
+
+            saving = true;
+            view.SaveEnabled = false;
+            try
+            {
+                // Сервер возвращает документ, перечитанный из БД
+                WhDocument saved;
+                Utils.SetBusy(true, view);
+                try
+                {
+                    saved = await WhDocumentsRepository.SaveAsync(document);
+                }
+                finally
+                {
+                    Utils.SetBusy(false, view);
+                }
+
+                WhDocumentEventService.Instance.RaiseWhDocumentChanged(
+                    saved, isNew ? WhDocumentChangeType.Created : WhDocumentChangeType.Updated);
+
+                view.Document = saved;
+                view.IsNew = false;
+
+                if (close && !isNew)
+                {
+                    view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
+                    return;
+                }
+
+                // Форма остаётся открытой: документ создан или изменения применены
+                if (isNew) view.Text = view.Text.Replace(" (новый)", string.Empty);
+                view.ApplyVisible = true;
+                view.LinesGrid.SetLines(saved.Lines);
+                view.LinesGrid.ReadOnly = !CanEditLines(saved);
+                savedHeader = CaptureHeader();
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при сохранении документа: " + ex.Message, "Сохранение документа");
+            }
+            finally
+            {
+                saving = false;
+                UpdateButtons();
+            }
+        }
+
+        #endregion
+
+        #region Строки: сохраняются сразу
+
+        /// <summary>Добавление или изменение строк на сервере; затем показываются строки из БД.</summary>
+        private async Task SaveLinesAsync(Func<Task<WhDocument>> call, string action)
+        {
+            if (view.Document.Id <= 0) return;
+
+            Utils.SetBusy(true, view);
+            try
+            {
+                ShowSavedLines(await call());
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                view.ShowMessage($"Ошибка при {action}: " + ex.Message, "Строки документа");
+                view.LinesGrid.SetLines(view.Document.Lines);         // вернуть строки, как они сохранены
+            }
+            finally
+            {
+                Utils.SetBusy(false, view);
+            }
+        }
+
+        private async Task DeleteLinesAsync(IReadOnlyList<WhDocumentLine> lines)
+        {
+            if (view.Document.Id <= 0 || lines.Count == 0) return;
+
+            Utils.SetBusy(true, view);
+            try
+            {
+                var (document, undeleted) = await WhDocumentsRepository.DeleteLinesAsync(view.Document.Id, lines.Select(l => l.Id));
+                ShowSavedLines(document);
+
+                if (undeleted.Count > 0)
+                {
+                    Utils.SetBusy(false, view);
+                    var text = undeleted.Select(u =>
+                    {
+                        WhDocumentLine? line = lines.FirstOrDefault(l => l.Id == u.Id);
+                        string name = line != null ? $"{line.Order}. {line.Name}" : $"Id {u.Id}";
+                        return string.IsNullOrWhiteSpace(u.Reason) ? name : $"{name}: {u.Reason}";
+                    });
+                    view.ShowMessage("Не удалены строки:\n" + string.Join("\n", text), "Строки документа");
+                }
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                view.ShowMessage("Ошибка при удалении строк: " + ex.Message, "Строки документа");
+                view.LinesGrid.SetLines(view.Document.Lines);
+            }
+            finally
+            {
+                Utils.SetBusy(false, view);
+            }
+        }
+
+        /// <summary>
+        /// Строки и итоги из БД. Шапка формы не трогается: в ней могут быть несохранённые изменения.
+        /// Списки получают документ, как он сохранён.
+        /// </summary>
+        private void ShowSavedLines(WhDocument saved)
+        {
+            view.Document.Lines.Clear();
+            view.Document.Lines.AddRange(saved.Lines.Select(l => l.Clone()));
+            view.LinesGrid.SetLines(saved.Lines);
+            WhDocumentEventService.Instance.RaiseWhDocumentChanged(saved, WhDocumentChangeType.Updated);
+        }
+
+        #endregion
+
+        private static bool IsSet(Location? location) => location != null && location.Id > 0;
+
+        private static TreePlace ToTreePlace(Location location) =>
+            new TreePlace { Id = location.Id, ParentId = location.ParentId, Name = location.Name ?? string.Empty };
+
+        /// <summary>
+        /// Склад для сохранения. Пользователь выбрал узел — берём его; «Во вне» (-1) и корень «...» (0) — без места.
+        /// Не выбирал: у нового документа — начальное значение дерева, у сохранённого — его прежний склад.
+        /// </summary>
+        private Location? SelectedLocation(GrpcWinForms.Controls.TreeBox.TreeBox box, bool changed, Location? current)
+        {
+            GrpcWinForms.Controls.TreeBox.ITreeBoxData? node;
+            try
+            {
+                if (changed) node = box.SelectedNode;
+                else if (!view.IsNew) return current;
+                else node = box.InitialNode;
+            }
+            catch (Exception)
+            {
+                node = null;     // начальный узел не задан
+            }
+
+            if (node == null) return current;
+            if (node.Id <= 0) return null;
+            return new Location { Id = node.Id, Name = node.Name ?? string.Empty };
         }
 
         private static bool IsSet(Contragent? contragent) => contragent != null && contragent.Id > 0;

@@ -32,9 +32,12 @@
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(ProductsForm));
             C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
+            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
             panel2 = new Panel();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
+            gridProducts = new SmartLib.SmartGrid(components);
             c1SplitterPanel1 = new C1.Win.SplitContainer.C1SplitterPanel();
             smartGrid1 = new SmartLib.SmartGrid(components);
             toolStrip1 = new ToolStrip();
@@ -53,6 +56,8 @@
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
+            c1SplitterPanel2.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)gridProducts).BeginInit();
             c1SplitterPanel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)smartGrid1).BeginInit();
             toolStrip1.SuspendLayout();
@@ -86,6 +91,7 @@
             // c1SplitterPanel2
             // 
             c1SplitterPanel2.Collapsible = true;
+            c1SplitterPanel2.Controls.Add(gridProducts);
             c1SplitterPanel2.Dock = C1.Win.SplitContainer.PanelDockStyle.Right;
             c1SplitterPanel2.Location = new Point(309, 0);
             c1SplitterPanel2.Name = "c1SplitterPanel2";
@@ -93,6 +99,32 @@
             c1SplitterPanel2.SizeRatio = 70D;
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Width = 690;
+            // 
+            // gridProducts
+            // 
+            gridProducts.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            gridProducts.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
+            gridProducts.AllowNodeMove = false;
+            gridProducts.AutoGenerateColumns = false;
+            gridProducts.ColumnInfo = resources.GetString("gridProducts.ColumnInfo");
+            gridProducts.Dock = DockStyle.Fill;
+            gridProducts.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Всего: ";
+            aggregateDefinition1.Column = 1;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            gridProducts.Footers.Descriptions.Add(footerDescription1);
+            gridProducts.Footers.Fixed = true;
+            gridProducts.IdName = null;
+            gridProducts.Location = new Point(0, 0);
+            gridProducts.Name = "gridProducts";
+            gridProducts.Rows.Count = 51;
+            gridProducts.SelectedRows = (List<int>)resources.GetObject("gridProducts.SelectedRows");
+            gridProducts.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
+            gridProducts.Size = new Size(679, 351);
+            gridProducts.SortingType = SmartLib.SortingType.Descending;
+            gridProducts.StyleInfo = resources.GetString("gridProducts.StyleInfo");
+            gridProducts.TabIndex = 0;
             // 
             // c1SplitterPanel1
             // 
@@ -116,11 +148,11 @@
             smartGrid1.ColumnInfo = resources.GetString("smartGrid1.ColumnInfo");
             smartGrid1.Dock = DockStyle.Fill;
             smartGrid1.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 2;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            smartGrid1.Footers.Descriptions.Add(footerDescription1);
+            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition2.Caption = "Всего: ";
+            aggregateDefinition2.Column = 2;
+            footerDescription2.Aggregates.Add(aggregateDefinition2);
+            smartGrid1.Footers.Descriptions.Add(footerDescription2);
             smartGrid1.Footers.Fixed = true;
             smartGrid1.IdName = null;
             smartGrid1.Location = new Point(0, 0);
@@ -268,6 +300,8 @@
             panel2.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
             c1SplitContainer1.ResumeLayout(false);
+            c1SplitterPanel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)gridProducts).EndInit();
             c1SplitterPanel1.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)smartGrid1).EndInit();
             toolStrip1.ResumeLayout(false);
@@ -297,5 +331,6 @@
         private ToolStripSplitButton toolStripButtonLevels;
         private ToolStripButton toolStripButtonPath;
         private SmartLib.SmartGrid smartGrid1;
+        private SmartLib.SmartGrid gridProducts;
     }
 }

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`ContractRequisites_Get`(IN _ID_M_SUBJ int, IN _ContractId int, IN _BAccountId int, IN _SignId int)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`ContractRequisites_Get`(IN _ID_M_SUBJ int, IN _ContractId int, IN _BAccountId int, IN _SignId int)
 BEGIN
 -- Реквизиты сторон договора. Город банка — из global_db.locations
 -- (колонка GeoLocation_MCode оставлена для совместимости).

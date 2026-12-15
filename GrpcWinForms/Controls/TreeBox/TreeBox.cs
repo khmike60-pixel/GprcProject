@@ -25,15 +25,15 @@ namespace GrpcWinForms.Controls.TreeBox
             get;
             set;
         } = new C1TreeView();
-        public ITreeData InitialNode
+        public ITreeBoxData InitialNode
         {
-            get => (ITreeData)_initialNode.GetValue();
+            get => (ITreeBoxData)_initialNode.GetValue();
             set
             {
                 C1TreeNode nodeInit = new C1TreeNode();
                 nodeInit.SetValue(value);
 
-                nodeInit = FindNode(x => ((ITreeData)x.GetValue()).Id == value.Id);
+                nodeInit = FindNode(x => ((ITreeBoxData)x.GetValue()).Id == value.Id);
                 if (nodeInit != null)
                 {
                     C1TreeNode node = nodeInit;
@@ -48,14 +48,14 @@ namespace GrpcWinForms.Controls.TreeBox
                 }
             }
         }
-        public ITreeData SelectedNode
+        public ITreeBoxData SelectedNode
         {
             get
             {
                 C1TreeNode node = this.TreeView.GetFocusedNode();
                 if (node == null) return null;
                 _selectedNode = node;
-                return (ITreeData)(_selectedNode.GetValue());
+                return (ITreeBoxData)(_selectedNode.GetValue());
             }
         }
 
@@ -83,7 +83,7 @@ namespace GrpcWinForms.Controls.TreeBox
             TreeView.SelectionChanged += TreeView_SelectionChanged;
         }
 
-        public BindingInfo BuildTree<T>(List<T> source, bool root = true) where T : ITreeData, new()
+        public BindingInfo BuildTree<T>(List<T> source, bool root = true) where T : ITreeBoxData, new()
         {
             if (root)
                 source.Insert(0, new T() { Id = 0, ParentId = -2, Name = "..." });
@@ -160,7 +160,7 @@ namespace GrpcWinForms.Controls.TreeBox
     }
 
     #region Классы для постоения иерархии
-    public interface ITreeData
+    public interface ITreeBoxData
     {
         [DefaultValue(0)]
         int Id { get; set; }

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Insert`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Insert`(
   IN p_parent_id INT,           -- родитель; NULL или 0 — корень (только для страны)
   IN p_name      VARCHAR(250),  -- наименование
   IN p_type      INT,           -- 0 страна, 1 регион/город/район, 2 склад и глубже

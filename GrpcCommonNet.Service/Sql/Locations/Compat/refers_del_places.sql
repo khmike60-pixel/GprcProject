@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `refers`.`del_places`(IN _Ids text)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `refers`.`del_places`(IN _Ids text)
 BEGIN
 -- Совместимость: global_db.places заменена на global_db.locations (тип 2).
 -- Удаляет места из списка вместе со всеми вложенными местами.

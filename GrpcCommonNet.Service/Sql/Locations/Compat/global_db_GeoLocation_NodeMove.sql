@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`GeoLocation_NodeMove`(IN _GeoLocation_Id int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_ParentId int, IN _GeoLocation_Names varchar(5000), IN _GeoLocation_Ids varchar(1000))
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`GeoLocation_NodeMove`(IN _GeoLocation_Id int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_ParentId int, IN _GeoLocation_Names varchar(5000), IN _GeoLocation_Ids varchar(1000))
 BEGIN
 -- Совместимость: geolocations заменена на locations. Переносит страну/город
 -- под нового родителя (без родителя — становится страной). Пути строятся заново.

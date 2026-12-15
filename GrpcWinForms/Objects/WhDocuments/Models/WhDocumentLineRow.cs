@@ -1,0 +1,123 @@
+﻿using GrpcCommonNet.Library.Common;
+using System.ComponentModel;
+
+namespace GrpcWinForms.Objects.WhDocuments.Models
+{
+    /// <summary>
+    /// Строка складского документа для грида (свойства совпадают с именами колонок).
+    /// Цена без НДС: Сумма = Кол-во × Цена; НДС = Сумма × % / 100; Сумма с НДС = Сумма + НДС.
+    /// Суммы округляются до 2 знаков и пересчитываются при изменении кол-ва, цены или % НДС.
+    /// </summary>
+    public class WhDocumentLineRow : INotifyPropertyChanged
+    {
+        /// <summary>Процент НДС новой строки.</summary>
+        public const decimal DefaultVatPrc = 12m;
+
+        public WhDocumentLine Line { get; }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public WhDocumentLineRow(WhDocumentLine line)
+        {
+            Line = line ?? throw new ArgumentNullException(nameof(line));
+        }
+
+        /// <summary>Новая строка по товару каталога: кол-во 1, цена 0, НДС по умолчанию.</summary>
+        public static WhDocumentLineRow FromProduct(Product product, Unit? unit)
+        {
+            var line = new WhDocumentLine
+            {
+                Product = product,
+                Name = string.IsNullOrWhiteSpace(product.NameOur) ? product.Name : product.NameOur
+            };
+            if (unit != null) line.Unit = unit;
+            var row = new WhDocumentLineRow(line);
+            row.SetValues(1m, 0m, DefaultVatPrc);
+            return row;
+        }
+
+        /// <summary>Копия строки (без Id и дат создания) — для «Скопировать».</summary>
+        public WhDocumentLineRow Copy()
+        {
+            WhDocumentLine copy = Line.Clone();
+            copy.Id = 0;
+            copy.Created = null;
+            copy.Updated = null;
+            return new WhDocumentLineRow(copy);
+        }
+
+        public int Order
+        {
+            get => Line.Order;
+            set { Line.Order = value; Changed(); }
+        }
+
+        public string Name
+        {
+            get => Line.Name;
+            set { Line.Name = value?.Trim() ?? string.Empty; Changed(); }
+        }
+
+        public string Article => Line.Product?.ProducerCode ?? string.Empty;
+        public string Ikpu => Line.Product?.Ikpu ?? string.Empty;
+        public string Unit => Line.Unit?.Short ?? string.Empty;
+
+        public decimal Quantity
+        {
+            get => ToDecimal(Line.Quantity);
+            set => SetValues(value, Price, VatPrc);
+        }
+
+        public decimal Price
+        {
+            get => ToDecimal(Line.Price);
+            set => SetValues(Quantity, value, VatPrc);
+        }
+
+        public decimal VatPrc
+        {
+            get => ToDecimal(Line.VatPrc);
+            set => SetValues(Quantity, Price, value);
+        }
+
+        public decimal Amount => ToDecimal(Line.Amount);
+        public decimal SumVat => ToDecimal(Line.SumVat);
+        public decimal Sum => ToDecimal(Line.Sum);
+
+        private void SetValues(decimal quantity, decimal price, decimal vatPrc)
+        {
+            if (quantity < 0) throw new ArgumentException("Количество не может быть отрицательным");
+            if (price < 0) throw new ArgumentException("Цена не может быть отрицательной");
+            if (vatPrc < 0 || vatPrc >= 100) throw new ArgumentException("Процент НДС — от 0 до 100");
+
+            decimal amount = Math.Round(quantity * price, 2, MidpointRounding.AwayFromZero);
+            decimal sumVat = Math.Round(amount * vatPrc / 100m, 2, MidpointRounding.AwayFromZero);
+
+            Line.Quantity = ToValue(quantity);
+            Line.Price = ToValue(price);
+            Line.VatPrc = ToValue(vatPrc);
+            Line.Amount = ToValue(amount);
+            Line.SumVat = ToValue(sumVat);
+            Line.Sum = ToValue(amount + sumVat);
+            Changed();
+        }
+
+        private void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+        // Точное преобразование (без double): DecimalValue хранит Units и Scale
+        private static decimal ToDecimal(DecimalValue? value)
+        {
+            if (value == null) return 0m;
+            decimal result = value.Units;
+            for (int i = 0; i < value.Scale; i++) result /= 10m;
+            return result;
+        }
+
+        private static DecimalValue ToValue(decimal value, int scale = 2)
+        {
+            decimal units = Math.Round(value, scale, MidpointRounding.AwayFromZero);
+            for (int i = 0; i < scale; i++) units *= 10m;
+            return new DecimalValue { Units = (long)units, Scale = scale };
+        }
+    }
+}

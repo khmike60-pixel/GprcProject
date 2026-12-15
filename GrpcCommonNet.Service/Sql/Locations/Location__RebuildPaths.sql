@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location__RebuildPaths`(IN p_id INT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location__RebuildPaths`(IN p_id INT)
     MODIFIES SQL DATA
 begin
 -- ---------------------------------------------------------------------

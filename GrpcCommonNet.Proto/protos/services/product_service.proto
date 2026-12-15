@@ -102,6 +102,7 @@ message ProductFilterRequest {
 	int32 producer_id = 2;
 	int32 trademark_id = 3;
 	google.protobuf.FieldMask  field_mask = 4;
+	int32 catalog_id = 5;						// Товары ветки каталога (группа или вид товара, с вложенными); 0 — без отбора
 }
 
 message ListProductsResponse {

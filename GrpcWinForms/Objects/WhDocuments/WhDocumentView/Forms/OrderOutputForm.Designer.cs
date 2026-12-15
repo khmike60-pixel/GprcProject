@@ -36,11 +36,12 @@
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
             btnCancel = new Button();
+            btnApply = new Button();
             sumContractControl1 = new GrpcWinForms.Objects.Contracts.Forms.Controls.SumContractControl();
             gbBasic = new GroupBox();
+            sbContract = new SmartLib.Base.SmartBox.SmartBox(components);
             lBasic = new C1.Win.Input.C1Label();
             sbBasic = new SmartLib.Base.SmartBox.SmartBox(components);
-            c1TextBox1 = new C1.Win.Input.C1TextBox();
             lContract = new C1.Win.Input.C1Label();
             gbSenderRecipient = new GroupBox();
             lSender = new C1.Win.Input.C1Label();
@@ -66,9 +67,9 @@
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
             gbBasic.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)sbContract).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lBasic).BeginInit();
             ((System.ComponentModel.ISupportInitialize)sbBasic).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)c1TextBox1).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lContract).BeginInit();
             gbSenderRecipient.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)lSender).BeginInit();
@@ -101,7 +102,7 @@
             c1SplitContainer1.Name = "c1SplitContainer1";
             c1SplitContainer1.Panels.Add(spHead);
             c1SplitContainer1.Panels.Add(spDetails);
-            c1SplitContainer1.Size = new Size(1028, 488);
+            c1SplitContainer1.Size = new Size(1062, 488);
             c1SplitContainer1.TabIndex = 2;
             // 
             // spHead
@@ -109,6 +110,7 @@
             spHead.Collapsible = true;
             spHead.Controls.Add(btnOk);
             spHead.Controls.Add(btnCancel);
+            spHead.Controls.Add(btnApply);
             spHead.Controls.Add(sumContractControl1);
             spHead.Controls.Add(gbBasic);
             spHead.Controls.Add(gbSenderRecipient);
@@ -117,15 +119,25 @@
             spHead.Location = new Point(0, 21);
             spHead.MinHeight = 233;
             spHead.Name = "spHead";
-            spHead.Size = new Size(1028, 221);
+            spHead.Size = new Size(1062, 221);
             spHead.SizeRatio = 51.435D;
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
             // 
+            // btnApply
+            // 
+            btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btnApply.Location = new Point(976, 168);
+            btnApply.Name = "btnApply";
+            btnApply.Size = new Size(75, 23);
+            btnApply.TabIndex = 26;
+            btnApply.Text = "Применить";
+            btnApply.UseVisualStyleBackColor = true;
+            // 
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnOk.Location = new Point(861, 168);
+            btnOk.Location = new Point(814, 168);
             btnOk.Name = "btnOk";
             btnOk.Size = new Size(75, 23);
             btnOk.TabIndex = 24;
@@ -135,7 +147,7 @@
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnCancel.Location = new Point(942, 169);
+            btnCancel.Location = new Point(895, 169);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(75, 23);
             btnCancel.TabIndex = 23;
@@ -145,7 +157,7 @@
             // sumContractControl1
             // 
             sumContractControl1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            sumContractControl1.Location = new Point(743, 12);
+            sumContractControl1.Location = new Point(777, 12);
             sumContractControl1.MinimumSize = new Size(277, 136);
             sumContractControl1.Name = "sumContractControl1";
             sumContractControl1.ReadOnly = false;
@@ -155,51 +167,50 @@
             // gbBasic
             // 
             gbBasic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbBasic.Controls.Add(sbContract);
             gbBasic.Controls.Add(lBasic);
             gbBasic.Controls.Add(sbBasic);
-            gbBasic.Controls.Add(c1TextBox1);
             gbBasic.Controls.Add(lContract);
             gbBasic.Location = new Point(11, 150);
             gbBasic.MinimumSize = new Size(726, 52);
             gbBasic.Name = "gbBasic";
-            gbBasic.Size = new Size(726, 52);
+            gbBasic.Size = new Size(760, 52);
             gbBasic.TabIndex = 21;
             gbBasic.TabStop = false;
             gbBasic.Text = "Основание";
             // 
+            // sbContract
+            // 
+            sbContract.Location = new Point(125, 19);
+            sbContract.Name = "sbContract";
+            sbContract.Placeholder = "Контракт от даты";
+            sbContract.ReadOnly = true;
+            sbContract.Size = new Size(309, 23);
+            sbContract.TabIndex = 17;
+            sbContract.Value = "";
+            // 
             // lBasic
             // 
-            lBasic.Location = new Point(4, 19);
+            lBasic.Location = new Point(433, 20);
             lBasic.Name = "lBasic";
-            lBasic.Size = new Size(115, 21);
+            lBasic.Size = new Size(81, 21);
             lBasic.TabIndex = 15;
-            lBasic.Text = "Основание:";
+            lBasic.Text = "Заявка:";
             lBasic.TextAlign = ContentAlignment.MiddleRight;
             // 
             // sbBasic
             // 
-            sbBasic.Location = new Point(124, 18);
+            sbBasic.Location = new Point(520, 19);
             sbBasic.Name = "sbBasic";
             sbBasic.Placeholder = "Заявка от даты";
-            sbBasic.Size = new Size(314, 23);
+            sbBasic.Size = new Size(232, 23);
             sbBasic.TabIndex = 16;
             sbBasic.Value = "";
-            // 
-            // c1TextBox1
-            // 
-            c1TextBox1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            c1TextBox1.Location = new Point(541, 18);
-            c1TextBox1.Name = "c1TextBox1";
-            c1TextBox1.Placeholder = "Контракт от даты";
-            c1TextBox1.ReadOnly = true;
-            c1TextBox1.Size = new Size(177, 23);
-            c1TextBox1.TabIndex = 18;
-            c1TextBox1.Value = "";
             // 
             // lContract
             // 
             lContract.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lContract.Location = new Point(440, 19);
+            lContract.Location = new Point(20, 20);
             lContract.Name = "lContract";
             lContract.Size = new Size(99, 21);
             lContract.TabIndex = 17;
@@ -220,7 +231,7 @@
             gbSenderRecipient.Location = new Point(11, 67);
             gbSenderRecipient.MinimumSize = new Size(726, 79);
             gbSenderRecipient.Name = "gbSenderRecipient";
-            gbSenderRecipient.Size = new Size(726, 79);
+            gbSenderRecipient.Size = new Size(760, 79);
             gbSenderRecipient.TabIndex = 20;
             gbSenderRecipient.TabStop = false;
             gbSenderRecipient.Text = "Отправитель / Получатель";
@@ -255,7 +266,7 @@
             contragent1.Taxno = "";
             contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
             cddSender.SelectedCompany = contragent1;
-            cddSender.Size = new Size(314, 23);
+            cddSender.Size = new Size(309, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
             // 
@@ -289,14 +300,14 @@
             contragent2.Taxno = "";
             contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
             cddRecipient.SelectedCompany = contragent2;
-            cddRecipient.Size = new Size(313, 23);
+            cddRecipient.Size = new Size(308, 23);
             cddRecipient.TabIndex = 11;
             cddRecipient.Value = "";
             // 
             // lStockSender
             // 
             lStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lStockSender.Location = new Point(440, 17);
+            lStockSender.Location = new Point(444, 17);
             lStockSender.Name = "lStockSender";
             lStockSender.Size = new Size(70, 21);
             lStockSender.TabIndex = 8;
@@ -306,17 +317,17 @@
             // tbStockRecipient
             // 
             tbStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockRecipient.Location = new Point(516, 45);
+            tbStockRecipient.Location = new Point(520, 45);
             tbStockRecipient.Name = "tbStockRecipient";
             tbStockRecipient.Placeholder = "Склад / место получателя";
-            tbStockRecipient.Size = new Size(203, 23);
+            tbStockRecipient.Size = new Size(232, 23);
             tbStockRecipient.TabIndex = 13;
             tbStockRecipient.Value = "";
             // 
             // lStockRecipient
             // 
             lStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lStockRecipient.Location = new Point(440, 46);
+            lStockRecipient.Location = new Point(444, 46);
             lStockRecipient.Name = "lStockRecipient";
             lStockRecipient.Size = new Size(70, 21);
             lStockRecipient.TabIndex = 12;
@@ -326,10 +337,10 @@
             // tbStockSender
             // 
             tbStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockSender.Location = new Point(516, 16);
+            tbStockSender.Location = new Point(520, 16);
             tbStockSender.Name = "tbStockSender";
             tbStockSender.Placeholder = "Склад / место отправителя ";
-            tbStockSender.Size = new Size(203, 23);
+            tbStockSender.Size = new Size(232, 23);
             tbStockSender.TabIndex = 9;
             tbStockSender.Value = "";
             // 
@@ -346,7 +357,7 @@
             gbOrderData.Location = new Point(11, 12);
             gbOrderData.MinimumSize = new Size(726, 52);
             gbOrderData.Name = "gbOrderData";
-            gbOrderData.Size = new Size(726, 52);
+            gbOrderData.Size = new Size(760, 52);
             gbOrderData.TabIndex = 19;
             gbOrderData.TabStop = false;
             gbOrderData.Text = "Документ";
@@ -362,7 +373,7 @@
             // 
             // tbNo
             // 
-            tbNo.Location = new Point(124, 18);
+            tbNo.Location = new Point(124, 17);
             tbNo.Name = "tbNo";
             tbNo.Size = new Size(83, 23);
             tbNo.TabIndex = 1;
@@ -371,7 +382,7 @@
             // lOrderDate
             // 
             lOrderDate.AutoSize = true;
-            lOrderDate.Location = new Point(230, 18);
+            lOrderDate.Location = new Point(225, 18);
             lOrderDate.Name = "lOrderDate";
             lOrderDate.Size = new Size(102, 21);
             lOrderDate.TabIndex = 2;
@@ -387,7 +398,7 @@
             tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
             tbDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.Location = new Point(338, 17);
+            tbDate.Location = new Point(333, 17);
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
@@ -396,7 +407,7 @@
             // 
             lDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lDateOperation.AutoSize = true;
-            lDateOperation.Location = new Point(476, 18);
+            lDateOperation.Location = new Point(510, 18);
             lDateOperation.Name = "lDateOperation";
             lDateOperation.Size = new Size(98, 21);
             lDateOperation.TabIndex = 4;
@@ -410,7 +421,7 @@
             tbDateOperation.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
             tbDateOperation.CustomFormat = "dd.MM.yyyy HH:mm";
             tbDateOperation.FormatType = C1.Win.Input.FormatType.CustomFormat;
-            tbDateOperation.Location = new Point(588, 17);
+            tbDateOperation.Location = new Point(622, 17);
             tbDateOperation.Name = "tbDateOperation";
             tbDateOperation.Size = new Size(130, 23);
             tbDateOperation.TabIndex = 5;
@@ -421,7 +432,7 @@
             spDetails.Height = 235;
             spDetails.Location = new Point(0, 274);
             spDetails.Name = "spDetails";
-            spDetails.Size = new Size(1028, 214);
+            spDetails.Size = new Size(1062, 214);
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
@@ -430,7 +441,7 @@
             productsGrid1.Dock = DockStyle.Fill;
             productsGrid1.Location = new Point(0, 0);
             productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1028, 214);
+            productsGrid1.Size = new Size(1062, 214);
             productsGrid1.TabIndex = 0;
             // 
             // c1DockingTab1
@@ -439,7 +450,7 @@
             c1DockingTab1.Dock = DockStyle.Fill;
             c1DockingTab1.Location = new Point(0, 0);
             c1DockingTab1.Name = "c1DockingTab1";
-            c1DockingTab1.Size = new Size(1030, 516);
+            c1DockingTab1.Size = new Size(1064, 516);
             c1DockingTab1.TabIndex = 3;
             // 
             // c1DockingTabPage1
@@ -447,7 +458,7 @@
             c1DockingTabPage1.Controls.Add(c1SplitContainer1);
             c1DockingTabPage1.Location = new Point(1, 27);
             c1DockingTabPage1.Name = "c1DockingTabPage1";
-            c1DockingTabPage1.Size = new Size(1028, 488);
+            c1DockingTabPage1.Size = new Size(1062, 488);
             c1DockingTabPage1.TabIndex = 0;
             c1DockingTabPage1.Text = "Основное";
             // 
@@ -455,9 +466,9 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1030, 516);
+            ClientSize = new Size(1064, 516);
             Controls.Add(c1DockingTab1);
-            MinimumSize = new Size(1046, 555);
+            MinimumSize = new Size(1080, 555);
             Name = "OrderOutputForm";
             Text = "Расходный документ";
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
@@ -465,9 +476,9 @@
             spHead.ResumeLayout(false);
             gbBasic.ResumeLayout(false);
             gbBasic.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)sbContract).EndInit();
             ((System.ComponentModel.ISupportInitialize)lBasic).EndInit();
             ((System.ComponentModel.ISupportInitialize)sbBasic).EndInit();
-            ((System.ComponentModel.ISupportInitialize)c1TextBox1).EndInit();
             ((System.ComponentModel.ISupportInitialize)lContract).EndInit();
             gbSenderRecipient.ResumeLayout(false);
             gbSenderRecipient.PerformLayout();
@@ -516,14 +527,15 @@
         private C1.Win.Input.C1Label lBasic;
         private GrpcWinForms.Controls.TreeBox.TreeBox tbStockRecipient;
         private C1.Win.Input.C1Label lStockRecipient;
-        private C1.Win.Input.C1TextBox c1TextBox1;
         private C1.Win.Input.C1Label lContract;
         private GroupBox gbSenderRecipient;
         private GroupBox gbOrderData;
         private GroupBox gbBasic;
         private Contracts.Forms.Controls.SumContractControl sumContractControl1;
         private Button btnCancel;
+        private Button btnApply;
         private Button btnOk;
         private Controls.ProductsGrid productsGrid1;
+        private SmartLib.Base.SmartBox.SmartBox sbContract;
     }
 }

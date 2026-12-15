@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Delete`(IN p_ids TEXT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Delete`(IN p_ids TEXT)
     MODIFIES SQL DATA
 begin
 -- ---------------------------------------------------------------------

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Create_Places`(IN _Place_ParentId int, IN _Place_Name varchar(255), IN _Place_Names varchar(5000), IN _Place_Ids varchar(1000), IN _Place_GeoLocationId int)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Create_Places`(IN _Place_ParentId int, IN _Place_Name varchar(255), IN _Place_Names varchar(5000), IN _Place_Ids varchar(1000), IN _Place_GeoLocationId int)
 BEGIN
 -- Совместимость: places заменена на locations (тип 2). Родитель — место
 -- _Place_ParentId, а если его нет — город _Place_GeoLocationId.

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Create_GeoLocation`(IN _GeoLocation_Id int, IN _GeoLocation_ParentId int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_MCode varchar(255), IN _GeoLocation_Names varchar(5000), IN _GeoLocation_Ids varchar(1000))
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Create_GeoLocation`(IN _GeoLocation_Id int, IN _GeoLocation_ParentId int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_MCode varchar(255), IN _GeoLocation_Names varchar(5000), IN _GeoLocation_Ids varchar(1000))
 BEGIN
 -- Совместимость: geolocations заменена на locations. Создаёт страну (без родителя)
 -- или город. _GeoLocation_Id, _MCode, _Names, _Ids не используются: пути строятся заново.

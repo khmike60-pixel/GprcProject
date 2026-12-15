@@ -27,12 +27,30 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         TreeBox TbPlaceFrom {  get; set; }
         TreeBox TbPlaceTo  { get; set; }
 
+        /// <summary>Строки документа (товары, работы, услуги).</summary>
+        Controls.ProductsGrid LinesGrid { get; }
+
         
+        /// <summary>Заголовок формы.</summary>
+        string Text { get; set; }
+
+        /// <summary>Доступность OK / Отмена / Применить (только когда шапка изменена).</summary>
+        bool SaveEnabled { set; }
+
+        /// <summary>Кнопка «Применить» (у сохранённого документа).</summary>
+        bool ApplyVisible { set; }
+
         void ShowMessage(string text, string caption = "");
         void CloseWithResult(System.Windows.Forms.DialogResult result);
 
         event EventHandler? ViewLoaded;
         event EventHandler? OkClicked;
         event EventHandler? CancelClicked;
+
+        /// <summary>«Применить»: сохранить шапку без закрытия формы.</summary>
+        event EventHandler? ApplyClicked;
+
+        /// <summary>Изменено одно из полей шапки.</summary>
+        event EventHandler? HeaderChanged;
     }
 }

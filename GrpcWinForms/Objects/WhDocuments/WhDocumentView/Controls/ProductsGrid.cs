@@ -1,20 +1,273 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using C1.Win.FlexGrid;
+using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Objects.Units;
+using GrpcWinForms.Objects.WhDocuments.Models;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+using ProductsFormView = GrpcWinForms.Objects.Products.ProductsForm.ProductsForm;
+using GrpcWinForms.Models;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 {
+    /// <summary>Строки документа для события грида (новые строки или строки к удалению).</summary>
+    public class LinesEventArgs : EventArgs
+    {
+        public IReadOnlyList<WhDocumentLine> Lines { get; }
+        public LinesEventArgs(IReadOnlyList<WhDocumentLine> lines) => Lines = lines;
+    }
+
+    /// <summary>Изменённая в ячейке строка и изменённые поля (имена как в proto WhDocumentLine).</summary>
+    public class LineEditedEventArgs : EventArgs
+    {
+        public WhDocumentLine Line { get; }
+        public IReadOnlyList<string> Fields { get; }
+        public LineEditedEventArgs(WhDocumentLine line, IReadOnlyList<string> fields)
+        {
+            Line = line;
+            Fields = fields;
+        }
+    }
+
+    /// <summary>
+    /// Строки складского документа. Сам грид ничего не сохраняет: он сообщает о добавлении, изменении
+    /// и удалении строк событиями, а презентер формы сразу сохраняет их на сервере и показывает
+    /// строки, перечитанные из БД (SetLines).
+    /// «Новая строка» — выбор товаров из каталога (можно несколько помеченных сразу);
+    /// наименование, кол-во, цена и % НДС правятся в ячейках, суммы пересчитываются.
+    /// </summary>
     public partial class ProductsGrid : UserControl
     {
+        private BindingList<WhDocumentLineRow> rows = new();
+        private bool readOnly;
+        private object? valueBeforeEdit;
+
+        /// <summary>Добавить строки (выбранные товары или копия строки); номер строки 0 — в конец документа.</summary>
+        public event EventHandler<LinesEventArgs>? AddRequested;
+
+        /// <summary>Строка изменена в ячейке (значения уже пересчитаны).</summary>
+        public event EventHandler<LineEditedEventArgs>? LineEdited;
+
+        /// <summary>Удалить строки (пользователь подтвердил).</summary>
+        public event EventHandler<LinesEventArgs>? DeleteRequested;
+
+        /// <summary>Только просмотр: документ ещё не создан или не в статусе DRAFT.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool ReadOnly
+        {
+            get => readOnly;
+            set
+            {
+                readOnly = value;
+                ApplyReadOnly();
+            }
+        }
+
         public ProductsGrid()
         {
             InitializeComponent();
+            if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+            Setup();
         }
+
+        private void Setup()
+        {
+            grid.AutoGenerateColumns = false;
+            grid.AllowEditing = true;
+
+            // Колонки (заданы в дизайнере) привязываются к свойствам WhDocumentLineRow по имени
+            string[] names = { "", "Order", "Name", "Article", "Unit", "Quantity", "Price", "Amount", "VatPrc", "SumVat", "Sum" };
+            for (int c = 0; c < names.Length && c < grid.Cols.Count; c++)
+                grid.Cols[c].Name = names[c];
+
+            string[] editable = { "Name", "Quantity", "Price", "VatPrc" };
+            for (int c = 1; c < grid.Cols.Count; c++)
+                grid.Cols[c].AllowEditing = editable.Contains(grid.Cols[c].Name);
+
+            grid.DataSource = rows;
+            grid.StartEdit += (s, e) => valueBeforeEdit = grid[e.Row, e.Col];
+            grid.ValidateEdit += Grid_ValidateEdit;
+            grid.AfterEdit += Grid_AfterEdit;
+
+            btnNew.Click += async (s, e) => await AddFromCatalogAsync();
+            btnDuplicate.Click += (s, e) => DuplicateCurrent();
+            btnEdit.Click += (s, e) => EditCurrent();
+            btnDelete.Click += (s, e) => DeleteMarked();
+            btnRefresh.Visible = false;
+        }
+
+        #region Данные
+
+        /// <summary>Показывает строки (копии); текущая строка и колонка по возможности сохраняются.</summary>
+        public void SetLines(IEnumerable<WhDocumentLine>? lines)
+        {
+            int row = grid.Row, col = grid.Col;
+            rows = new BindingList<WhDocumentLineRow>(
+                (lines ?? Enumerable.Empty<WhDocumentLine>())
+                    .OrderBy(l => l.Order)
+                    .Select(l => new WhDocumentLineRow(l.Clone()))
+                    .ToList());
+            grid.DataSource = rows;
+            grid.SelectedRows?.Clear();
+
+            if (rows.Count == 0) return;
+            row = Math.Clamp(row, grid.Rows.Fixed, grid.Rows.Fixed + rows.Count - 1);
+            col = Math.Clamp(col, grid.Cols.Fixed, grid.Cols.Count - 1);
+            grid.Select(row, col);
+        }
+
+        #endregion
+
+        #region Кнопки
+
+        /// <summary>Выбор товаров из каталога; каждый выбранный товар — новая строка.</summary>
+        private async Task AddFromCatalogAsync()
+        {
+            if (readOnly) return;
+            try
+            {
+                List<Product> products;
+                using (var form = new ProductsFormView { DialogMode = true, StartPosition = FormStartPosition.CenterParent })
+                {
+                    if (form.ShowDialog(FindForm()) != DialogResult.OK) return;
+                    products = form.SelectedProducts;
+                }
+
+                var lines = new List<WhDocumentLine>();
+                Utils.SetBusy(true, FindForm());
+                try
+                {
+                    foreach (Product product in products)
+                    {
+                        Unit? unit = await UnitsCache.FindAsync(product.UnitId);
+                        lines.Add(WhDocumentLineRow.FromProduct(product, unit).Line);
+                    }
+                }
+                finally
+                {
+                    Utils.SetBusy(false, FindForm());
+                }
+
+                if (lines.Count > 0) AddRequested?.Invoke(this, new LinesEventArgs(lines));
+            }
+            catch (Exception ex)
+            {
+                ShowError("Ошибка при добавлении строк: " + ex.Message);
+            }
+        }
+
+        /// <summary>Копия текущей строки — новой строкой в конец документа.</summary>
+        private void DuplicateCurrent()
+        {
+            if (readOnly) return;
+            WhDocumentLineRow? current = CurrentRow;
+            if (current == null) { ShowError("Выберите строку."); return; }
+
+            WhDocumentLine copy = current.Copy().Line;
+            copy.Order = 0;
+            AddRequested?.Invoke(this, new LinesEventArgs(new[] { copy }));
+        }
+
+        /// <summary>Начинает правку кол-ва в текущей строке.</summary>
+        private void EditCurrent()
+        {
+            if (readOnly || CurrentRow == null) return;
+            int col = grid.Cols.Contains("Quantity") ? grid.Cols["Quantity"].Index : grid.Col;
+            grid.Select(grid.Row, col);
+            grid.StartEditing(grid.Row, col);
+        }
+
+        /// <summary>Удаляет помеченные строки, а если пометок нет — текущую.</summary>
+        private void DeleteMarked()
+        {
+            if (readOnly) return;
+
+            var marked = new List<WhDocumentLineRow>();
+            if (grid.SelectedRows != null)
+                foreach (int r in grid.SelectedRows)
+                    if (r >= grid.Rows.Fixed && r < grid.Rows.Count && grid.Rows[r].DataSource is WhDocumentLineRow row)
+                        marked.Add(row);
+            if (marked.Count == 0 && CurrentRow != null) marked.Add(CurrentRow);
+            if (marked.Count == 0) { ShowError("Выберите или пометьте строки."); return; }
+
+            string question = marked.Count == 1
+                ? $"Удалить строку «{marked[0].Name}»?"
+                : $"Удалить помеченные строки ({marked.Count})?";
+            if (MessageBox.Show(FindForm(), question, "Удаление строк", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            DeleteRequested?.Invoke(this, new LinesEventArgs(marked.Select(r => r.Line.Clone()).ToList()));
+        }
+
+        #endregion
+
+        #region Правка в ячейках
+
+        private void Grid_AfterEdit(object? sender, RowColEventArgs e)
+        {
+            if (e.Row < grid.Rows.Fixed || grid.Rows[e.Row].DataSource is not WhDocumentLineRow row) return;
+            if (Equals(valueBeforeEdit, grid[e.Row, e.Col])) return;           // значение не изменилось
+
+            string[]? fields = grid.Cols[e.Col].Name switch
+            {
+                "Name" => new[] { "name" },
+                "Quantity" or "Price" or "VatPrc" => GrpcWinForms.Objects.WhDocuments.Repositories.WhDocumentsRepository.LineAmountFields,
+                _ => null
+            };
+            if (fields != null) LineEdited?.Invoke(this, new LineEditedEventArgs(row.Line.Clone(), fields));
+        }
+
+        /// <summary>Неверное значение (отрицательное кол-во, % НДС вне 0..100) — правка отменяется с сообщением.</summary>
+        private void Grid_ValidateEdit(object? sender, ValidateEditEventArgs e)
+        {
+            string name = grid.Cols[e.Col].Name;
+            if (name is not ("Quantity" or "Price" or "VatPrc")) return;
+
+            string text = grid.Editor?.Text ?? string.Empty;
+            if (!TryParseNumber(text, out decimal value))
+            {
+                ShowError("Введите число.");
+                e.Cancel = true;
+                return;
+            }
+            string? error = name switch
+            {
+                "Quantity" when value < 0 => "Количество не может быть отрицательным.",
+                "Price" when value < 0 => "Цена не может быть отрицательной.",
+                "VatPrc" when value < 0 || value >= 100 => "Процент НДС — от 0 до 100.",
+                _ => null
+            };
+            if (error != null)
+            {
+                ShowError(error);
+                e.Cancel = true;
+            }
+        }
+
+        #endregion
+
+        #region Внутренние методы
+
+        private WhDocumentLineRow? CurrentRow =>
+            grid.Row >= grid.Rows.Fixed && grid.Row < grid.Rows.Count
+                ? grid.Rows[grid.Row].DataSource as WhDocumentLineRow
+                : null;
+
+        /// <summary>Число в текущей культуре; разделитель дроби — точка или запятая.</summary>
+        private static bool TryParseNumber(string text, out decimal value)
+        {
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
+            string separator = culture.NumberFormat.NumberDecimalSeparator;
+            string normalized = text.Replace(" ", "").Replace("\u00A0", "").Replace(".", separator).Replace(",", separator);
+            return decimal.TryParse(normalized, System.Globalization.NumberStyles.Number, culture, out value);
+        }
+
+        private void ApplyReadOnly()
+        {
+            grid.AllowEditing = !readOnly;
+            btnNew.Enabled = btnDuplicate.Enabled = btnEdit.Enabled = btnDelete.Enabled = !readOnly;
+        }
+
+        private void ShowError(string text) => MessageBox.Show(FindForm(), text, "Строки документа");
+
+        #endregion
     }
 }

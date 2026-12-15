@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` FUNCTION `cwatis`.`SubjectGeolocationGet`() RETURNS varchar(255)
+CREATE DEFINER=`bookkeep`@`%` FUNCTION `cwatis`.`SubjectGeolocationGet`() RETURNS varchar(255)
     READS SQL DATA
 begin
 -- Город организации: первое место (не страна), название которого начинается с '*'.

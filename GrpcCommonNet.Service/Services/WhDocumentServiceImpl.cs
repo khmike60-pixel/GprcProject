@@ -124,6 +124,53 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<WhDocumentResponse> CreateWhDocumentLines(CreateWhDocumentLinesRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(CreateWhDocumentLines), request, context);
+            try
+            {
+                var document = await _repo.AddLinesAsync(request.DocumentId, request.Lines, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<WhDocumentResponse> UpdateWhDocumentLine(UpdateWhDocumentLineRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(UpdateWhDocumentLine), request, context);
+            try
+            {
+                var document = await _repo.UpdateLineAsync(request.Line, request.FieldMask, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<DeleteIdsWhDocumentLineResponse> DeleteIdsWhDocumentLine(DeleteIdsWhDocumentLineRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(DeleteIdsWhDocumentLine), request, context);
+            try
+            {
+                var (document, undeleted) = await _repo.DeleteLinesAsync(request.DocumentId, request.Ids, user);
+                var response = new DeleteIdsWhDocumentLineResponse { Result = new Result { Status = Status.Ok }, Document = document };
+                response.Undeleted.AddRange(undeleted);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DeleteIdsWhDocumentLineResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
         private static WhDocumentResponse NotFound() =>
             new() { Result = new Result { Status = Status.NotFound, Message = "Документ не найден" } };
 

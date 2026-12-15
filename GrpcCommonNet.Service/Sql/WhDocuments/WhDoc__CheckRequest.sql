@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc__CheckRequest`(IN p_request_id INT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc__CheckRequest`(IN p_request_id INT)
 begin
 -- ---------------------------------------------------------------------
 -- Служебная: проверяет, что документ p_request_id существует и является

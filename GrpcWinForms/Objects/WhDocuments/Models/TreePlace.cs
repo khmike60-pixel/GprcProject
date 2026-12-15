@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.WhDocuments.Models
 {
-    public class TreePlace: ITreeData
+    public class TreePlace: ITreeBoxData
     {
         public int Id { get; set; }
         public int ParentId { get; set; }

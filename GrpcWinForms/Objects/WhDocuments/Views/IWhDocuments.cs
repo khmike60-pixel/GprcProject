@@ -1,12 +1,7 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Controls.TreeBox;
+using GrpcWinForms.Objects.WhDocuments.Models;
 using SmartLib;
-using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.WhDocuments.Views
 {
@@ -14,21 +9,39 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
     {
         #region Общие Свойства
         bool DialogMode { get; }
-        BindingList<WhDocument> Documents { get; set; }
-        int Row { get; set; }                   // Строка позиционирования в гриде
-        IList<int> SelectedRows { get; set; }   // Список выделенных строк в гриде (номера строк)
+
+        /// <summary>Строки списка (документ и вычисляемые колонки).</summary>
+        BindingList<WhDocumentRow> Documents { get; set; }
+
+        /// <summary>Строки текущего документа (нижняя панель «Товары»).</summary>
+        BindingList<WhDocumentLineRow> Lines { set; }
         #endregion
 
-        #region Свойства формы зоны фильтрации
-        PeriodBox Period { get; set; }
-        Contragent ContragentTo {  get; set; }
-        Contragent ContragentFrom { get; set; }
-        Stock StockTo { get; set; }
-        Stock StockFrom { get; set; }
+        #region Фильтры
+
+        /// <summary>Ветка типов, для которой открыт список (из меню). Задаёт набор типов для «Новый».</summary>
         DocumentType Type { get; set; }
-        string Number { get; set; }
-        Location PlaceTo { get; set; }
-        Location PlaceFrom { get; set; }
+
+        /// <summary>Период по дате документа.</summary>
+        PeriodBox Period { get; }
+
+        /// <summary>Тип в фильтре «Тип док.» (может быть уже ветки списка); null — ветка списка.</summary>
+        DocumentType? FilterType { get; }
+
+        /// <summary>Отправитель; 0 — без отбора.</summary>
+        int FilterContragentFromId { get; }
+
+        /// <summary>Получатель; 0 — без отбора.</summary>
+        int FilterContragentToId { get; }
+
+        /// <summary>«Со склада» (с вложенными местами); 0 — без отбора.</summary>
+        int FilterLocationFromId { get; }
+
+        /// <summary>«На склад» (с вложенными местами); 0 — без отбора.</summary>
+        int FilterLocationToId { get; }
+
+        /// <summary>Вхождение в номер.</summary>
+        string FilterNumber { get; }
 
         #endregion
 
@@ -37,16 +50,28 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         /// <summary>Документ в текущей строке списка (null — строки нет).</summary>
         WhDocument? CurrentDocument { get; }
 
+        /// <summary>Документы помеченных строк.</summary>
+        IList<WhDocument> MarkedDocuments { get; }
+
+        /// <summary>Снять пометки строк.</summary>
+        void ClearMarks();
+
         /// <summary>Выбор типа нового документа, когда подходит несколько типов.</summary>
         void ChooseDocumentType(IList<DocumentType> types, Action<DocumentType> chosen);
 
         /// <summary>
-        /// Открывает форму документа по его типу (DocumentType.Form).
-        /// Возвращает изменённую копию или null, если пользователь отказался или форма не открылась.
+        /// Открывает форму документа по его типу (DocumentType.Form) немодально.
+        /// Уже открытый документ (тот же Id) не открывается второй раз, а активируется.
+        /// Сохраняет документ сама форма; об изменении сообщает WhDocumentEventService.
         /// </summary>
-        WhDocument? EditDocument(WhDocument document, bool isNew);
+        void OpenDocument(WhDocument document, bool isNew);
+
+        /// <summary>Вызывает действие в потоке формы (событие может прийти из другого потока).</summary>
+        void RunOnUiThread(Action action);
 
         void ShowMessage(string text, string caption = "");
+
+        bool Confirm(string text, string caption = "");
 
         #endregion
 
@@ -54,9 +79,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         event EventHandler? CreateRequested;
         event EventHandler? EditRequested;
+        event EventHandler? DeleteRequested;
+        event EventHandler? RefreshRequested;
+
+        /// <summary>Текущая строка списка сменилась (или список перезагружен).</summary>
+        event EventHandler? CurrentDocumentChanged;
 
         #endregion
-
-
     }
 }

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Delete_GeoLocation`(IN _GeoLocation_Id int)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Delete_GeoLocation`(IN _GeoLocation_Id int)
 BEGIN
 -- Совместимость: geolocations заменена на locations.
   DECLARE result INT DEFAULT 0;

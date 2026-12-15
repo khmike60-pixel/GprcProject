@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Delete`(IN p_ids TEXT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Delete`(IN p_ids TEXT)
 begin
 -- ---------------------------------------------------------------------
 -- Удаление строк складских документов по списку Id одним запросом.

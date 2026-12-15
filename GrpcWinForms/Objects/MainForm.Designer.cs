@@ -30,23 +30,25 @@ namespace GrpcWinForms.Forms
             шаблоныСчеттовфактурToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem8 = new ToolStripSeparator();
             StockOperationsToolStripMenuItem = new ToolStripMenuItem();
-            RequestsToolStripMenuItem = new ToolStripMenuItem();
-            RequestShipmentToolStripMenuItem = new ToolStripMenuItem();
-            RequestReceiptToolStripMenuItem = new ToolStripMenuItem();
-            RequestAllToolStripMenuItem = new ToolStripMenuItem();
-            WhDocumentsToolStripMenuItem = new ToolStripMenuItem();
-            OutDocumentsToolStripMenuItem = new ToolStripMenuItem();
-            InpDocumentsToolStripMenuItem = new ToolStripMenuItem();
-            InventoryToolStripMenuItem = new ToolStripMenuItem();
-            AllDocumrntsToolStripMenuItem = new ToolStripMenuItem();
+            WhOutgoingToolStripMenuItem = new ToolStripMenuItem();
+            WhRequestReserveToolStripMenuItem = new ToolStripMenuItem();
+            WhRequestShipmentToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderReserveToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderOutputToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderWriteOffToolStripMenuItem = new ToolStripMenuItem();
+            WhOutgoingAllToolStripMenuItem = new ToolStripMenuItem();
+            WhIncomingToolStripMenuItem = new ToolStripMenuItem();
+            WhRequestInputToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderInputToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderSurplusToolStripMenuItem = new ToolStripMenuItem();
+            WhIncomingAllToolStripMenuItem = new ToolStripMenuItem();
+            WhDocumentsAllToolStripMenuItem = new ToolStripMenuItem();
+            whOutgoingSeparator = new ToolStripSeparator();
+            whIncomingSeparator = new ToolStripSeparator();
+            whDocumentsSeparator = new ToolStripSeparator();
             toolStripMenuItem5 = new ToolStripSeparator();
             TemplatesStockToolStripMenuItem = new ToolStripMenuItem();
             WhDocumentTypesToolStripMenuItem = new ToolStripMenuItem();
-            toolStripMenuItem6 = new ToolStripSeparator();
-            StockMovToolStripMenuItem = new ToolStripMenuItem();
-            StockMovementsToolStripMenuItem = new ToolStripMenuItem();
-            toolStripMenuItem7 = new ToolStripSeparator();
-            StocksToolStripMenuItem = new ToolStripMenuItem();
             MainDictionariesToolStripMenuItem = new ToolStripMenuItem();
             контрагентыToolStripMenuItem = new ToolStripMenuItem();
             ContragentsToolStripMenuItem = new ToolStripMenuItem();
@@ -208,73 +210,127 @@ namespace GrpcWinForms.Forms
             // 
             // StockOperationsToolStripMenuItem
             // 
-            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { RequestsToolStripMenuItem, WhDocumentsToolStripMenuItem, toolStripMenuItem6, StockMovToolStripMenuItem });
+            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhOutgoingToolStripMenuItem, WhIncomingToolStripMenuItem, whDocumentsSeparator, WhDocumentsAllToolStripMenuItem, toolStripMenuItem5, WhDocumentTypesToolStripMenuItem, TemplatesStockToolStripMenuItem });
             StockOperationsToolStripMenuItem.Name = "StockOperationsToolStripMenuItem";
             StockOperationsToolStripMenuItem.Size = new Size(134, 20);
             StockOperationsToolStripMenuItem.Text = "Складские операции";
             // 
-            // RequestsToolStripMenuItem
+            // WhOutgoingToolStripMenuItem
             // 
-            RequestsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { RequestShipmentToolStripMenuItem, RequestReceiptToolStripMenuItem, RequestAllToolStripMenuItem });
-            RequestsToolStripMenuItem.Name = "RequestsToolStripMenuItem";
-            RequestsToolStripMenuItem.Size = new Size(196, 22);
-            RequestsToolStripMenuItem.Text = "Заявки ";
+            WhOutgoingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestReserveToolStripMenuItem, WhRequestShipmentToolStripMenuItem, WhOrderReserveToolStripMenuItem, WhOrderOutputToolStripMenuItem, WhOrderWriteOffToolStripMenuItem, whOutgoingSeparator, WhOutgoingAllToolStripMenuItem });
+            WhOutgoingToolStripMenuItem.Name = "WhOutgoingToolStripMenuItem";
+            WhOutgoingToolStripMenuItem.Size = new Size(300, 22);
+            WhOutgoingToolStripMenuItem.Text = "Расходные документы";
             // 
-            // RequestShipmentToolStripMenuItem
+            // WhRequestReserveToolStripMenuItem
             // 
-            RequestShipmentToolStripMenuItem.Name = "RequestShipmentToolStripMenuItem";
-            RequestShipmentToolStripMenuItem.Size = new Size(178, 22);
-            RequestShipmentToolStripMenuItem.Text = "Заявки на отгрузку";
-            RequestShipmentToolStripMenuItem.Click += RequestShipmentToolStripMenuItem_Click;
+            WhRequestReserveToolStripMenuItem.Name = "WhRequestReserveToolStripMenuItem";
+            WhRequestReserveToolStripMenuItem.Size = new Size(330, 22);
+            WhRequestReserveToolStripMenuItem.Tag = "Request_Reserve";
+            WhRequestReserveToolStripMenuItem.Text = "Заявки на бронь";
+            WhRequestReserveToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // RequestReceiptToolStripMenuItem
+            // WhRequestShipmentToolStripMenuItem
             // 
-            RequestReceiptToolStripMenuItem.Name = "RequestReceiptToolStripMenuItem";
-            RequestReceiptToolStripMenuItem.Size = new Size(178, 22);
-            RequestReceiptToolStripMenuItem.Text = "Завки на приход";
-            RequestReceiptToolStripMenuItem.Click += RequestReceiptToolStripMenuItem_Click;
+            WhRequestShipmentToolStripMenuItem.Name = "WhRequestShipmentToolStripMenuItem";
+            WhRequestShipmentToolStripMenuItem.Size = new Size(330, 22);
+            WhRequestShipmentToolStripMenuItem.Tag = "Request_Shipment";
+            WhRequestShipmentToolStripMenuItem.Text = "Заявки на отгрузку";
+            WhRequestShipmentToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // RequestAllToolStripMenuItem
+            // WhOrderReserveToolStripMenuItem
             // 
-            RequestAllToolStripMenuItem.Name = "RequestAllToolStripMenuItem";
-            RequestAllToolStripMenuItem.Size = new Size(178, 22);
-            RequestAllToolStripMenuItem.Text = "Заявки все";
-            RequestAllToolStripMenuItem.Click += RequestAllToolStripMenuItem_Click;
+            WhOrderReserveToolStripMenuItem.Name = "WhOrderReserveToolStripMenuItem";
+            WhOrderReserveToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderReserveToolStripMenuItem.Tag = "Order_Reserve";
+            WhOrderReserveToolStripMenuItem.Text = "Ордера на бронь";
+            WhOrderReserveToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // WhDocumentsToolStripMenuItem
+            // WhOrderOutputToolStripMenuItem
             // 
-            WhDocumentsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { OutDocumentsToolStripMenuItem, InpDocumentsToolStripMenuItem, InventoryToolStripMenuItem, AllDocumrntsToolStripMenuItem, toolStripMenuItem5, TemplatesStockToolStripMenuItem, WhDocumentTypesToolStripMenuItem });
-            WhDocumentsToolStripMenuItem.Name = "WhDocumentsToolStripMenuItem";
-            WhDocumentsToolStripMenuItem.Size = new Size(196, 22);
-            WhDocumentsToolStripMenuItem.Text = "Складские документы";
+            WhOrderOutputToolStripMenuItem.Name = "WhOrderOutputToolStripMenuItem";
+            WhOrderOutputToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderOutputToolStripMenuItem.Tag = "Order_Output";
+            WhOrderOutputToolStripMenuItem.Text = "Ордера отгрузки со склада";
+            WhOrderOutputToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // OutDocumentsToolStripMenuItem
+            // WhOrderWriteOffToolStripMenuItem
             // 
-            OutDocumentsToolStripMenuItem.Name = "OutDocumentsToolStripMenuItem";
-            OutDocumentsToolStripMenuItem.Size = new Size(300, 22);
-            OutDocumentsToolStripMenuItem.Text = "Документы расхода";
-            OutDocumentsToolStripMenuItem.Click += OutDocumentsToolStripMenuItem_Click;
+            WhOrderWriteOffToolStripMenuItem.Name = "WhOrderWriteOffToolStripMenuItem";
+            WhOrderWriteOffToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderWriteOffToolStripMenuItem.Tag = "Order_WriteOff";
+            WhOrderWriteOffToolStripMenuItem.Text = "Списание по Акту инвентаризации";
+            WhOrderWriteOffToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // InpDocumentsToolStripMenuItem
+            // whOutgoingSeparator
             // 
-            InpDocumentsToolStripMenuItem.Name = "InpDocumentsToolStripMenuItem";
-            InpDocumentsToolStripMenuItem.Size = new Size(300, 22);
-            InpDocumentsToolStripMenuItem.Text = "Документы прихода";
-            InpDocumentsToolStripMenuItem.Click += InpDocumentsToolStripMenuItem_Click;
+            whOutgoingSeparator.Name = "whOutgoingSeparator";
+            whOutgoingSeparator.Size = new Size(327, 6);
             // 
-            // InventoryToolStripMenuItem
+            // WhOutgoingAllToolStripMenuItem
             // 
-            InventoryToolStripMenuItem.Name = "InventoryToolStripMenuItem";
-            InventoryToolStripMenuItem.Size = new Size(300, 22);
-            InventoryToolStripMenuItem.Text = "Инвентаризация";
-            InventoryToolStripMenuItem.Click += InventoryToolStripMenuItem_Click;
+            WhOutgoingAllToolStripMenuItem.Name = "WhOutgoingAllToolStripMenuItem";
+            WhOutgoingAllToolStripMenuItem.Size = new Size(330, 22);
+            WhOutgoingAllToolStripMenuItem.Tag = "WhOutgoing";
+            WhOutgoingAllToolStripMenuItem.Text = "Все расходные документы";
+            WhOutgoingAllToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
-            // AllDocumrntsToolStripMenuItem
+            // WhIncomingToolStripMenuItem
             // 
-            AllDocumrntsToolStripMenuItem.Name = "AllDocumrntsToolStripMenuItem";
-            AllDocumrntsToolStripMenuItem.Size = new Size(300, 22);
-            AllDocumrntsToolStripMenuItem.Text = "Документы  все";
-            AllDocumrntsToolStripMenuItem.Click += AllDocumrntsToolStripMenuItem_Click;
+            WhIncomingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestInputToolStripMenuItem, WhOrderInputToolStripMenuItem, WhOrderSurplusToolStripMenuItem, whIncomingSeparator, WhIncomingAllToolStripMenuItem });
+            WhIncomingToolStripMenuItem.Name = "WhIncomingToolStripMenuItem";
+            WhIncomingToolStripMenuItem.Size = new Size(300, 22);
+            WhIncomingToolStripMenuItem.Text = "Приходные документы";
+            // 
+            // WhRequestInputToolStripMenuItem
+            // 
+            WhRequestInputToolStripMenuItem.Name = "WhRequestInputToolStripMenuItem";
+            WhRequestInputToolStripMenuItem.Size = new Size(330, 22);
+            WhRequestInputToolStripMenuItem.Tag = "Request_Input";
+            WhRequestInputToolStripMenuItem.Text = "Заявки на поступление";
+            WhRequestInputToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // WhOrderInputToolStripMenuItem
+            // 
+            WhOrderInputToolStripMenuItem.Name = "WhOrderInputToolStripMenuItem";
+            WhOrderInputToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderInputToolStripMenuItem.Tag = "Order_Input";
+            WhOrderInputToolStripMenuItem.Text = "Ордера приема на склад";
+            WhOrderInputToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // WhOrderSurplusToolStripMenuItem
+            // 
+            WhOrderSurplusToolStripMenuItem.Name = "WhOrderSurplusToolStripMenuItem";
+            WhOrderSurplusToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderSurplusToolStripMenuItem.Tag = "Order_Surplus";
+            WhOrderSurplusToolStripMenuItem.Text = "Оприходование на основании Акта инвентаризации";
+            WhOrderSurplusToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // whIncomingSeparator
+            // 
+            whIncomingSeparator.Name = "whIncomingSeparator";
+            whIncomingSeparator.Size = new Size(327, 6);
+            // 
+            // WhIncomingAllToolStripMenuItem
+            // 
+            WhIncomingAllToolStripMenuItem.Name = "WhIncomingAllToolStripMenuItem";
+            WhIncomingAllToolStripMenuItem.Size = new Size(330, 22);
+            WhIncomingAllToolStripMenuItem.Tag = "WhIncoming";
+            WhIncomingAllToolStripMenuItem.Text = "Все приходные документы";
+            WhIncomingAllToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // whDocumentsSeparator
+            // 
+            whDocumentsSeparator.Name = "whDocumentsSeparator";
+            whDocumentsSeparator.Size = new Size(297, 6);
+            // 
+            // WhDocumentsAllToolStripMenuItem
+            // 
+            WhDocumentsAllToolStripMenuItem.Name = "WhDocumentsAllToolStripMenuItem";
+            WhDocumentsAllToolStripMenuItem.Size = new Size(300, 22);
+            WhDocumentsAllToolStripMenuItem.Tag = "WhDocuments";
+            WhDocumentsAllToolStripMenuItem.Text = "Все складские документы";
+            WhDocumentsAllToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
             // toolStripMenuItem5
             // 
@@ -293,36 +349,6 @@ namespace GrpcWinForms.Forms
             WhDocumentTypesToolStripMenuItem.Size = new Size(300, 22);
             WhDocumentTypesToolStripMenuItem.Text = "Типы складских документов";
             WhDocumentTypesToolStripMenuItem.Click += WhDocumentTypesToolStripMenuItem_Click;
-            // 
-            // toolStripMenuItem6
-            // 
-            toolStripMenuItem6.Name = "toolStripMenuItem6";
-            toolStripMenuItem6.Size = new Size(193, 6);
-            // 
-            // StockMovToolStripMenuItem
-            // 
-            StockMovToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { StockMovementsToolStripMenuItem, toolStripMenuItem7, StocksToolStripMenuItem });
-            StockMovToolStripMenuItem.Name = "StockMovToolStripMenuItem";
-            StockMovToolStripMenuItem.Size = new Size(196, 22);
-            StockMovToolStripMenuItem.Text = "Складские  движения";
-            // 
-            // StockMovementsToolStripMenuItem
-            // 
-            StockMovementsToolStripMenuItem.Name = "StockMovementsToolStripMenuItem";
-            StockMovementsToolStripMenuItem.Size = new Size(189, 22);
-            StockMovementsToolStripMenuItem.Text = "Складские движения";
-            // 
-            // toolStripMenuItem7
-            // 
-            toolStripMenuItem7.Name = "toolStripMenuItem7";
-            toolStripMenuItem7.Size = new Size(186, 6);
-            // 
-            // StocksToolStripMenuItem
-            // 
-            StocksToolStripMenuItem.Name = "StocksToolStripMenuItem";
-            StocksToolStripMenuItem.Size = new Size(189, 22);
-            StocksToolStripMenuItem.Text = "Склады";
-            StocksToolStripMenuItem.Click += StocksToolStripMenuItem_Click;
             // 
             // MainDictionariesToolStripMenuItem
             // 
@@ -698,19 +724,25 @@ namespace GrpcWinForms.Forms
         private ToolStripMenuItem PurchaseContrtactsToolStripMenuItem;
         private ToolStripMenuItem AllContrtactsToolStripMenuItemAllContrtacts;
         private ToolStripMenuItem StockOperationsToolStripMenuItem;
-        private ToolStripMenuItem WhDocumentsToolStripMenuItem;
-        private ToolStripMenuItem OutDocumentsToolStripMenuItem;
-        private ToolStripMenuItem InpDocumentsToolStripMenuItem;
-        private ToolStripMenuItem InventoryToolStripMenuItem;
-        private ToolStripMenuItem AllDocumrntsToolStripMenuItem;
+        private ToolStripMenuItem WhOutgoingToolStripMenuItem;
+        private ToolStripMenuItem WhRequestReserveToolStripMenuItem;
+        private ToolStripMenuItem WhRequestShipmentToolStripMenuItem;
+        private ToolStripMenuItem WhOrderReserveToolStripMenuItem;
+        private ToolStripMenuItem WhOrderOutputToolStripMenuItem;
+        private ToolStripMenuItem WhOrderWriteOffToolStripMenuItem;
+        private ToolStripMenuItem WhOutgoingAllToolStripMenuItem;
+        private ToolStripMenuItem WhIncomingToolStripMenuItem;
+        private ToolStripMenuItem WhRequestInputToolStripMenuItem;
+        private ToolStripMenuItem WhOrderInputToolStripMenuItem;
+        private ToolStripMenuItem WhOrderSurplusToolStripMenuItem;
+        private ToolStripMenuItem WhIncomingAllToolStripMenuItem;
+        private ToolStripMenuItem WhDocumentsAllToolStripMenuItem;
+        private ToolStripSeparator whOutgoingSeparator;
+        private ToolStripSeparator whIncomingSeparator;
+        private ToolStripSeparator whDocumentsSeparator;
         private ToolStripSeparator toolStripMenuItem5;
         private ToolStripMenuItem TemplatesStockToolStripMenuItem;
         private ToolStripMenuItem WhDocumentTypesToolStripMenuItem;
-        private ToolStripSeparator toolStripMenuItem6;
-        private ToolStripMenuItem StockMovToolStripMenuItem;
-        private ToolStripMenuItem StockMovementsToolStripMenuItem;
-        private ToolStripSeparator toolStripMenuItem7;
-        private ToolStripMenuItem StocksToolStripMenuItem;
         private ToolStripSeparator toolStripMenuItem8;
         private ToolStripSeparator toolStripMenuItem4;
         private ToolStripMenuItem типыКонтрактовToolStripMenuItem;
@@ -732,10 +764,6 @@ namespace GrpcWinForms.Forms
         private ToolStripMenuItem заявкиНаРасходToolStripMenuItem;
         private ToolStripMenuItem завкиНаПриходToolStripMenuItem;
         private ToolStripMenuItem заявкиВсеToolStripMenuItem;
-        private ToolStripMenuItem RequestsToolStripMenuItem;
-        private ToolStripMenuItem RequestShipmentToolStripMenuItem;
         private ToolStripMenuItem RequestToolStripMenuItem;
-        private ToolStripMenuItem RequestReceiptToolStripMenuItem;
-        private ToolStripMenuItem RequestAllToolStripMenuItem;
     }
 }

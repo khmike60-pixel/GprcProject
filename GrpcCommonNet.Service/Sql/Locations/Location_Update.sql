@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Update`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location_Update`(
   IN p_id              INT,           -- изменяемое место
   IN p_target_parentId INT,           -- новый родитель; NULL или 0 — не менять
   IN p_new_name        VARCHAR(250),  -- новое наименование; пусто — не менять

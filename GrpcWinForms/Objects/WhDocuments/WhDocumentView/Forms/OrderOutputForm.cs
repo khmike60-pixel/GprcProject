@@ -18,6 +18,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public event EventHandler? ViewLoaded;
         public event EventHandler? OkClicked;
         public event EventHandler? CancelClicked;
+        public event EventHandler? ApplyClicked;
+        public event EventHandler? HeaderChanged;
 
         public OrderOutputForm()
         {
@@ -27,6 +29,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
             btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
             btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
+            btnApply.Click += (s, e) => ApplyClicked?.Invoke(this, EventArgs.Empty);
+
+            // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
+            foreach (Control control in new Control[] { tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient })
+                control.TextChanged += (s, e) => HeaderChanged?.Invoke(this, EventArgs.Empty);
         }
 
         #region IWhDocumentEditView
@@ -66,6 +73,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public CompanyDropDown CddRecipient { get => cddRecipient; set => cddRecipient = value; }
         public TreeBox TbPlaceFrom { get => tbStockSender; set => tbStockSender = value; }
         public TreeBox TbPlaceTo { get => tbStockRecipient; set => tbStockRecipient = value; }
+
+        public Controls.ProductsGrid LinesGrid => productsGrid1;
+
+        public bool SaveEnabled
+        {
+            set
+            {
+                btnOk.Enabled = value;
+                btnCancel.Enabled = value;
+                btnApply.Enabled = value;
+            }
+        }
+
+        public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 

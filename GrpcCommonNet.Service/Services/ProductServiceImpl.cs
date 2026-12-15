@@ -75,7 +75,7 @@ public class ProductServiceImpl : ProductServices.ProductServicesBase
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new ListProductsResponse { Result = new Result { Status = Status.BadRequest } };
+            return new ListProductsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Update_GeoLocation`(IN _GeoLocation_Id int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_Code2 char(2), IN _GeoLocation_MCode varchar(255), IN _GeoLocation_Ids varchar(1000), IN _GeoLocation_Names varchar(5000), IN _GeoLocation_NameLat varchar(255), IN _GeoLocation_JsonCodes varchar(255), IN _GeoLocation_PhoneCode varchar(10))
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Update_GeoLocation`(IN _GeoLocation_Id int, IN _GeoLocation_Name varchar(255), IN _GeoLocation_Code2 char(2), IN _GeoLocation_MCode varchar(255), IN _GeoLocation_Ids varchar(1000), IN _GeoLocation_Names varchar(5000), IN _GeoLocation_NameLat varchar(255), IN _GeoLocation_JsonCodes varchar(255), IN _GeoLocation_PhoneCode varchar(10))
 BEGIN
 -- Совместимость: geolocations заменена на locations. Меняет название, коды
 -- и телефонный код (в location_data). _MCode, _NameLat, _Ids, _Names не используются.

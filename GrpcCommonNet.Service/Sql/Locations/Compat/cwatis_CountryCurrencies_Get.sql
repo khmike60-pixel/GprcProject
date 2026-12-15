@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`CountryCurrencies_Get`()
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`CountryCurrencies_Get`()
 BEGIN
 -- Валюты стран. Название страны — из global_db.locations.
   SELECT rfr.id AS Id,

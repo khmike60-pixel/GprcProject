@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Places_NodeMove`(IN _Place_Id int, IN _Place_ParentId int, IN _Place_Ids varchar(1000), IN _Place_Names varchar(5000), IN _Place_GeoLocationId int, IN _MoveNode_Name varchar(255))
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Places_NodeMove`(IN _Place_Id int, IN _Place_ParentId int, IN _Place_Ids varchar(1000), IN _Place_Names varchar(5000), IN _Place_GeoLocationId int, IN _MoveNode_Name varchar(255))
 BEGIN
 -- Совместимость: places заменена на locations (тип 2). Новый родитель —
 -- место _Place_ParentId, а если его нет — город _Place_GeoLocationId.

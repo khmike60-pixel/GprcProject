@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`iu_m_entity_NEW`(INOUT _ID_M_ENT int, IN _ID_M_SUBJ int, IN _TIN_SUBJ varchar(10),
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`iu_m_entity_NEW`(INOUT _ID_M_ENT int, IN _ID_M_SUBJ int, IN _TIN_SUBJ varchar(10),
                                                      IN _TINEXT_SUBJ varchar(10), IN _MCODE_SUBJ varchar(30),
                                                      IN _ID_M_COUNTRY int, IN _ID_M_GEOCOUNTRY int,
                                                      IN _ID_M_COUNTRY_RSD int, IN _ID_M_GEOCOUNTRY_RSD int,

@@ -29,6 +29,12 @@ namespace GrpcCommonNet.Service.Repository
             "basis", "currency", "comment"
         };
         private const string LinesField = "lines";
+
+        // Поля строки, которые меняет WhDocLine_Update (имена как в proto WhDocumentLine)
+        private static readonly HashSet<string> LineFields = new()
+        {
+            "order", "name", "quantity", "price", "amount", "vat_prc", "sum_vat", "sum", "comment"
+        };
         private const string StatusMarksField = "status_marks";
 
         private readonly string _connectionString;
@@ -295,6 +301,187 @@ namespace GrpcCommonNet.Service.Repository
 
         #endregion
 
+        #region строки сохранённого документа
+
+        /// <summary>
+        /// Добавление строк в документ (DRAFT) одной транзакцией. Документ отмечается как изменённый.
+        /// Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> AddLinesAsync(int documentId, IEnumerable<WhDocumentLine> lines, UserData user)
+        {
+            try
+            {
+                if (documentId <= 0)
+                    throw new ArgumentException("Не указан документ");
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    await TouchDocumentAsync(conn, tx, documentId, user);
+                    await CreateLinesAsync(conn, tx, documentId, lines, user);
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, documentId, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in AddLinesAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Изменение одной строки (WhDocLine_Update): поля из маски, пустая маска — все изменяемые поля.
+        /// Товар и единица измерения не меняются. Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> UpdateLineAsync(WhDocumentLine line, FieldMask? mask, UserData user)
+        {
+            try
+            {
+                if (line == null || line.Id <= 0)
+                    throw new ArgumentException("Не указана строка документа");
+
+                var paths = (mask?.Paths ?? Enumerable.Empty<string>())
+                    .Select(p => p.Split('.')[0].Trim().ToLowerInvariant())
+                    .Where(p => p != "")
+                    .Distinct()
+                    .ToList();
+                var wrong = paths.Where(p => !LineFields.Contains(p)).ToList();
+                if (wrong.Count > 0)
+                    throw new ArgumentException("Эти поля строки нельзя изменить: " + string.Join(", ", wrong));
+                if (paths.Count == 0)
+                    paths = LineFields.ToList();
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                int documentId;
+                using (var cmd = new MySqlCommand(
+                    "SELECT WhDocument_Id FROM cwatis.wh_document_lines WHERE WhDocLine_Id = @Id", conn))
+                {
+                    cmd.Parameters.AddWithValue("@Id", line.Id);
+                    object? value = await cmd.ExecuteScalarAsync();
+                    if (value == null || value == DBNull.Value)
+                        throw new InvalidOperationException("Строка документа не найдена");
+                    documentId = Convert.ToInt32(value);
+                }
+
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    await TouchDocumentAsync(conn, tx, documentId, user);
+
+                    using var cmd = new MySqlCommand("cwatis.WhDocLine_Update", conn, tx);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    var p = cmd.Parameters;
+                    p.AddWithValue("p_id", line.Id);
+                    p.AddWithValue("p_mask", string.Join(",", paths));
+                    p.AddWithValue("p_order", line.Order);
+                    p.AddWithValue("p_name", DbNullIfEmpty(line.Name));
+                    p.AddWithValue("p_qty", DecimalOrNull(line.Quantity));
+                    p.AddWithValue("p_price", DecimalOrNull(line.Price));
+                    p.AddWithValue("p_amount", DecimalOrNull(line.Amount));
+                    p.AddWithValue("p_vat_prc", DecimalOrNull(line.VatPrc));
+                    p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
+                    p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
+                    p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
+                    AddUser(cmd, user);
+                    await cmd.ExecuteNonQueryAsync();
+
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, documentId, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in UpdateLineAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Удаление строк документа по списку одним вызовом WhDocLine_Delete.
+        /// Id строк другого документа не удаляются и возвращаются с причиной.
+        /// </summary>
+        public async Task<(WhDocumentModel Document, List<UndeletedItem> Undeleted)> DeleteLinesAsync(
+            int documentId, IEnumerable<int> ids, UserData user)
+        {
+            try
+            {
+                if (documentId <= 0)
+                    throw new ArgumentException("Не указан документ");
+
+                var requested = ids.Where(id => id > 0).Distinct().ToList();
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                var own = new HashSet<int>();
+                using (var cmd = new MySqlCommand(
+                    "SELECT WhDocLine_Id FROM cwatis.wh_document_lines WHERE WhDocument_Id = @Id", conn))
+                {
+                    cmd.Parameters.AddWithValue("@Id", documentId);
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                        own.Add(rdr.GetInt32(0));
+                }
+
+                var undeleted = requested.Where(id => !own.Contains(id))
+                    .Select(id => new UndeletedItem { Id = id, Reason = "Строка не относится к документу" })
+                    .ToList();
+                var toDelete = requested.Where(own.Contains).ToList();
+
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    await TouchDocumentAsync(conn, tx, documentId, user);
+                    var notDeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDocLine_Delete", toDelete, tx);
+                    foreach (var item in notDeleted)
+                        item.Reason = "Строку изменять нельзя: документ не в статусе DRAFT";
+                    undeleted.AddRange(notDeleted);
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                var document = await ReadDocumentAsync(conn, documentId, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+                return (document, undeleted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in DeleteLinesAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Проверка статуса DRAFT и отметка об изменении документа: WhDoc_Update с пустой маской.
+        /// </summary>
+        private static Task TouchDocumentAsync(MySqlConnection conn, MySqlTransaction tx, int documentId, UserData user) =>
+            UpdateHeaderAsync(conn, tx, new WhDocumentModel { Id = documentId }, Array.Empty<string>(), user);
+
+        #endregion
+
         #region внутренние методы: запись
 
         private static async Task<int> CreateHeaderAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d, UserData user)
@@ -441,7 +628,7 @@ namespace GrpcCommonNet.Service.Repository
                    l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment,
                    l.create_at, l.create_by, l.create_userid, l.update_at, l.update_by, l.update_userid,
                    g.MCode AS Good_MCode, g.Name AS Good_Name, g.OurGoodCode AS Good_OurCode,
-                   g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId,
+                   g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId, g.IKPU AS Good_Ikpu,
                    u.Short AS Unit_Short, u.Code AS Unit_Code
               FROM cwatis.wh_document_lines l
               LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.MGoodGroupId
@@ -588,6 +775,7 @@ namespace GrpcCommonNet.Service.Repository
                     NameOur = GetString(rdr, "Good_Name"),
                     OurCode = GetString(rdr, "Good_OurCode"),
                     ProducerCode = GetString(rdr, "Good_ProducerCode"),
+                    Ikpu = GetString(rdr, "Good_Ikpu"),
                     UnitId = GetInt(rdr, "Good_UnitId")
                 },
                 Created = GetChecked(rdr, "create_at", "create_by", "create_userid"),

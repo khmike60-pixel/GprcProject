@@ -1,0 +1,103 @@
+﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.TreeBox;
+using GrpcWinForms.Objects.Contragents.Components;
+
+namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
+{
+    /// <summary>
+    /// Оприходование на основании акта инвентаризации (тип Order_Surplus, DocumentType_Form = OrderSurplusForm).
+    /// Основание — акт инвентаризации. Дата операции — дата проведения.
+    /// </summary>
+    public partial class OrderSurplusForm : Form, IWhDocumentEditView
+    {
+        private readonly WhDocumentPresenter presenter;
+
+        public WhDocument Document { get; set; } = new WhDocument();
+        public bool IsNew { get; set; }
+
+        public event EventHandler? ViewLoaded;
+        public event EventHandler? OkClicked;
+        public event EventHandler? CancelClicked;
+        public event EventHandler? ApplyClicked;
+        public event EventHandler? HeaderChanged;
+
+        public OrderSurplusForm()
+        {
+            InitializeComponent();
+            presenter = new WhDocumentPresenter(this);
+
+            Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
+            btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
+            btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
+            btnApply.Click += (s, e) => ApplyClicked?.Invoke(this, EventArgs.Empty);
+
+            // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
+            foreach (Control control in new Control[] { tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient })
+                control.TextChanged += (s, e) => HeaderChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        #region IWhDocumentEditView
+
+        public string NumberText
+        {
+            get => tbNo.Text;
+            set => tbNo.Value = value;
+        }
+
+        public DateTime? DocumentDate
+        {
+            get => tbDate.Value is DateTime d ? d.Date : null;
+            set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+        }
+
+        /// <summary>Дата проведения (дата и время).</summary>
+        public DateTime? OperationDate
+        {
+            get => tbDateOperation.Value is DateTime d ? d : null;
+            set => tbDateOperation.Value = value.HasValue ? value.Value : DBNull.Value;
+        }
+
+        public Contragent? Sender
+        {
+            get => cddSender.SelectedCompany;
+            set { if (value != null) cddSender.SelectedCompany = value; }
+        }
+
+        public Contragent? Recipient
+        {
+            get => cddRecipient.SelectedCompany;
+            set { if (value != null) cddRecipient.SelectedCompany = value; }
+        }
+
+        public CompanyDropDown CddSender { get => cddSender; set => cddSender = value; }
+        public CompanyDropDown CddRecipient { get => cddRecipient; set => cddRecipient = value; }
+        public TreeBox TbPlaceFrom { get => tbStockSender; set => tbStockSender = value; }
+        public TreeBox TbPlaceTo { get => tbStockRecipient; set => tbStockRecipient = value; }
+
+        public Controls.ProductsGrid LinesGrid => productsGrid1;
+
+        public bool SaveEnabled
+        {
+            set
+            {
+                btnOk.Enabled = value;
+                btnCancel.Enabled = value;
+                btnApply.Enabled = value;
+            }
+        }
+
+        public bool ApplyVisible { set => btnApply.Visible = value; }
+
+        public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
+
+        public void CloseWithResult(DialogResult result)
+        {
+            DialogResult = result;
+            Close();
+        }
+
+        #endregion
+
+        
+    }
+}

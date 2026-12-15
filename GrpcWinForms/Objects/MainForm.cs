@@ -314,27 +314,6 @@ namespace GrpcWinForms.Forms
 
         }
 
-        private void AllDocumrntsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm) { child.Activate(); return; }
-            }
-            var f = new WhDocumentsForm { MdiParent = this };
-            f.Show();
-        }
-
-        private void StocksToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            foreach (Form child in MdiChildren)
-            {
-                if (child is StocksForm) { child.Activate(); return; }
-            }
-            var f = new StocksForm { MdiParent = this };
-            f.Show();
-
-        }
-
         private void InvoicesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
@@ -378,32 +357,17 @@ namespace GrpcWinForms.Forms
             f.ShowWithPermission();
         }
 
-        private void RequestShipmentToolStripMenuItem_Click(object sender, EventArgs e)
+        /// <summary>
+        /// Пункты меню «Складские операции»: в Tag пункта — код типа документа (ветки типов).
+        /// Форма списка с этим кодом открывается один раз, повторный выбор её активирует.
+        /// </summary>
+        private void WhDocumentsMenuItem_Click(object sender, EventArgs e)
         {
-            DocumentType documentType = new() { Code = "Request_Shipment" };
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
-                {
-                    child.Activate();
-                    return;
-                }
-            }
-            var f = new WhDocumentsForm()
-            {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
-                MdiParent = this
-            };
-            f.ShowWithPermission();
-        }
+            if (sender is not ToolStripMenuItem item || item.Tag is not string code) return;
 
-        private void RequestReceiptToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DocumentType documentType = new() { Code = "Request_ExpectedReceipt" };
             foreach (Form child in MdiChildren)
             {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
+                if (child is WhDocumentsForm form && form.Type?.Code == code)
                 {
                     child.Activate();
                     return;
@@ -411,88 +375,8 @@ namespace GrpcWinForms.Forms
             }
             var f = new WhDocumentsForm()
             {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
-                MdiParent = this
-            };
-            f.ShowWithPermission();
-        }
-
-        private void RequestAllToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DocumentType documentType = new() { Code = "WhDocuments" };   // узла «Заявки» больше нет: все складские документы
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
-                {
-                    child.Activate();
-                    return;
-                }
-            }
-            var f = new WhDocumentsForm()
-            {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
-                MdiParent = this
-            };
-            f.ShowWithPermission();
-        }
-
-        private void OutDocumentsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DocumentType documentType = new() { Code = "Order_Output" };
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
-                {
-                    child.Activate();
-                    return;
-                }
-            }
-            var f = new WhDocumentsForm()
-            {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
-                MdiParent = this
-            };
-            f.ShowWithPermission();
-        }
-
-        private void InpDocumentsToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DocumentType documentType = new() { Code = "Order_Input" };
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
-                {
-                    child.Activate();
-                    return;
-                }
-            }
-            var f = new WhDocumentsForm()
-            {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
-                MdiParent = this
-            };
-            f.ShowWithPermission();
-        }
-
-        private void InventoryToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            DocumentType documentType = new() { Code = "Inventory_Act" };
-            foreach (Form child in MdiChildren)
-            {
-                if (child is WhDocumentsForm && ((WhDocumentsForm)child).Type.Code == documentType.Code)
-                {
-                    child.Activate();
-                    return;
-                }
-            }
-            var f = new WhDocumentsForm()
-            {
-                Type = new DocumentType() { Code = documentType.Code },
-                Text = ((ToolStripMenuItem)sender).Text,
+                Type = new DocumentType() { Code = code },
+                Text = item.Text,
                 MdiParent = this
             };
             f.ShowWithPermission();

@@ -1,4 +1,4 @@
-﻿CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location__CheckParent`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `global_db`.`Location__CheckParent`(
   IN p_id        INT,
   IN p_type      INT,
   IN p_parent_id INT)

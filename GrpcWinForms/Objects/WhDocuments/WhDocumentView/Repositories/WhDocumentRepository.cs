@@ -13,6 +13,10 @@ using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories
 {
+    /// <summary>
+    /// Справочники для формы документа (организации, места хранения).
+    /// Вызовы сервиса документов — в WhDocuments.Repositories.WhDocumentsRepository.
+    /// </summary>
     public static class WhDocumentRepository
     {
 
@@ -94,31 +98,10 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message);
+                // Показывает ошибку презентер (view.ShowMessage)
+                throw new Exception("Ошибка при получении мест хранения: " + ex.Message, ex);
             }
-            return new List<TreePlace>();
         }
 
-
-        public static async Task<WhDocument> GetWhDocument(int id)
-        {
-            WhDocument whDocument = new WhDocument();
-
-            return whDocument;
-        }
-
-        public static async Task<WhDocument> UpdateWhDocument(WhDocument whDocument)
-        {
-            WhDocument whDoc = new WhDocument();
-
-            return whDoc;
-        }
-
-        public static async Task<WhDocument> SetStateWhDocument(WhDocument whDocument)
-        {
-            WhDocument whDoc = new WhDocument();
-
-            return whDoc;
-        }
     }
 }

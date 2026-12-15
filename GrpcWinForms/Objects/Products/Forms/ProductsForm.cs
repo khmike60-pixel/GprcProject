@@ -4,6 +4,8 @@ using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Product;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
+using GrpcWinForms.Objects.Products.Models;
+using GrpcWinForms.Objects.Units;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -23,6 +25,25 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
         private int maxLevel = 0;
 
 
+        #region Товары выбранной группы и режим выбора
+
+        /// <summary>Список товаров группы каталога (правая панель).</summary>
+
+        private ToolStripButton btnSelect = null!;
+        private int productsRequest;          // номер последнего запроса: ответы на старые отбрасываются
+        private int currentCatalogId = -1;
+
+        /// <summary>
+        /// Режим выбора товаров (форма открыта модально из строк документа):
+        /// кнопка «Выбрать» и двойной щелчок по товару закрывают форму с DialogResult.OK.
+        /// </summary>
+        public bool DialogMode { get; set; }
+
+        /// <summary>Выбранные товары: помеченные (выделенные) строки, иначе текущая строка.</summary>
+        public List<Product> SelectedProducts { get; private set; } = new();
+
+        #endregion
+
         public ProductsForm()
         {
             InitializeComponent();
@@ -31,12 +52,122 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             loaderCatalog.Parent = smartGrid1;
             loaderCatalog.Size = smartGrid1.Size;
 
+            if (LicenseManager.UsageMode == LicenseUsageMode.Designtime) return;
+            SetupProducts();
+        }
 
+        private void SetupProducts()
+        {
+
+            btnSelect = new ToolStripButton("Выбрать")
+            {
+                Alignment = ToolStripItemAlignment.Right,
+                DisplayStyle = ToolStripItemDisplayStyle.Text,
+                Visible = false
+            };
+            btnSelect.Click += (s, e) => SelectAndClose(false);
+            toolStrip1.Items.Add(btnSelect);
+
+            gridProducts.DoubleClick += (s, e) =>
+            {
+                if (!DialogMode) return;
+                HitTestInfo hit = gridProducts.HitTest(gridProducts.PointToClient(Control.MousePosition));
+                if (hit.Row >= gridProducts.Rows.Fixed) SelectAndClose(true);
+            };
+            smartGrid1.AfterRowColChange += async (s, e) =>
+            {
+                if (e.OldRange.r1 != e.NewRange.r1) await LoadProductsAsync();
+            };
+        }
+
+        /// <summary>Поля товара для списка и строк документа (полный товар не нужен, а весь каталог — это тысячи строк).</summary>
+        private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id" };
+
+        /// <summary>
+        /// Товары узла каталога и всех его детей. Корневая строка «...» — весь каталог (catalog_id = 0).
+        /// </summary>
+        private async Task LoadProductsAsync()
+        {
+            int row = smartGrid1.Row;
+            if (row < smartGrid1.Rows.Fixed || row >= smartGrid1.Rows.Count) return;
+
+            // У корня «...» нет модели каталога (или Id = 0) — показываем товары всего каталога
+            TreeCatalog? node = smartGrid1.Rows[row].Node?.Key as TreeCatalog
+                                ?? smartGrid1.Rows[row].DataSource as TreeCatalog;
+            int catalogId = node != null && node.Id > 0 ? node.Id : 0;
+            if (catalogId == currentCatalogId) return;
+            currentCatalogId = catalogId;
+
+            int request = ++productsRequest;
+            Utils.SetBusy(true, this);
+            try
+            {
+                var filter = new ProductFilterRequest { CatalogId = catalogId, FieldMask = new FieldMask() };
+                filter.FieldMask.Paths.AddRange(ProductListFields);
+                ListProductsResponse response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Product.ListProductsAsync(filter).ResponseAsync);
+                if (request != productsRequest) return;           // уже выбран другой узел
+                if (response.Result != null && response.Result.Status != Status.Ok)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(response.Result.Message)
+                        ? "сервер не вернул список товаров" : response.Result.Message);
+
+                Dictionary<int, Unit> units = await UnitsCache.GetAsync();
+                var rows = response.Products
+                    .Select(p => new ProductRow(p, units.TryGetValue((int)p.UnitId, out Unit? u) ? u.Short : string.Empty))
+                    .ToList();
+                if (request != productsRequest) return;
+
+                gridProducts.SelectedRows?.Clear();
+                gridProducts.DataSource = new BindingList<ProductRow>(rows);
+            }
+            catch (Exception ex)
+            {
+                if (request == productsRequest) currentCatalogId = -1;      // повторный выбор узла повторит запрос
+                if (request == productsRequest)
+                    MessageBox.Show(this, "Ошибка при получении товаров: " + ex.Message, "Номенклатура",
+                        MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                if (request == productsRequest) Utils.SetBusy(false, this);   // ответ на старый запрос курсор не снимает
+            }
+        }
+
+        /// <summary>Запоминает выбранные товары и закрывает форму (только в режиме выбора).</summary>
+        private void SelectAndClose(bool currentOnly)
+        {
+            if (!DialogMode) return;
+
+            var rows = new SortedSet<int>();
+            if (!currentOnly)
+            {
+                if (gridProducts.SelectedRows != null)
+                    foreach (int r in gridProducts.SelectedRows) rows.Add(r);
+                if (rows.Count == 0)
+                    foreach (Row r in gridProducts.Rows.Selected) rows.Add(r.Index);
+            }
+            if (rows.Count == 0 && gridProducts.Row >= gridProducts.Rows.Fixed) rows.Add(gridProducts.Row);
+
+            SelectedProducts = rows
+                .Where(r => r >= gridProducts.Rows.Fixed && r < gridProducts.Rows.Count)
+                .Select(r => (gridProducts.Rows[r].DataSource as ProductRow)?.Product)
+                .Where(p => p != null)
+                .Select(p => p!)
+                .ToList();
+
+            if (SelectedProducts.Count == 0)
+            {
+                MessageBox.Show(this, "Выберите товар в списке справа.", "Выбор товара");
+                return;
+            }
+            DialogResult = DialogResult.OK;
+            Close();
         }
 
         public async void RefreshProducts()
         {
             loaderCatalog.ShowLoader();
+            Utils.SetBusy(true, this);
             try
             {
                 smartGrid1.BeginUpdate();
@@ -101,11 +232,17 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             {
                 MessageBox.Show(ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+            Utils.SetBusy(false, this);
             loaderCatalog.HideLoader();
         }
 
         private async void ProductsForm_Load(object sender, EventArgs e)
         {
+            if (DialogMode)
+            {
+                btnSelect.Visible = true;
+                Text = "Выбор товаров";
+            }
             RefreshProducts();
         }
 
