@@ -135,11 +135,14 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
+                // Только столбцы, которые читает ProductFill. Не P.* и не TM.*: good_trademarks.Logo (longblob)
+                // уходил с каждым товаром марки — на весь каталог это ~20 МБ картинок за запрос.
                 cmd.CommandText = @"
-                    select P.*, TM.*, u.Rem Rem
+                    select P.MGoodGroupId, P.MCode, P.Name, P.ParentId, P.ParentIds, P.ParentMCodes,
+                           P.IsService, P.UnitId, P.ProducerGoodCode, P.OurGoodCode, P.PLName,
+                           P.QtyForPrice_Purchase_Global, u.Rem AS Rem
                     from global_db.rfr_goods_tree P
-	                    LEFT JOIN global_db.good_trademarks TM ON TM.Id = P.GoodTrademarkId
-                        left join global_db.rfr_units u on p.UnitId =u.UnitId
+                        left join global_db.rfr_units u on u.UnitId = P.UnitId
                     where 1 = 1
 	                    and (P.IsGood = 1 or P.IsWork = 1 or P.IsService = 1)
 	                    AND (@_CatalogId = 0 OR FIND_IN_SET(@_CatalogId, P.ParentIds) > 0)
@@ -198,7 +201,8 @@ ON DUPLICATE KEY UPDATE id = id; -- Используется IGNORE или ON DU
                 UnitId = Int(rdr, "UnitId"),
                 ProducerCode = Str(rdr, "ProducerGoodCode"),
                 OurCode = Str(rdr, "OurGoodCode"),
-                NameOur = Str(rdr, "Name"),
+                // Полное наименование; пустое заменяется кратким (MCode) — по нему сортируется список товаров
+                NameOur = string.IsNullOrWhiteSpace(Str(rdr, "Name")) ? Str(rdr, "MCode") : Str(rdr, "Name"),
                 NamePricelist = Str(rdr, "PLName"),
                 PurchaseQty = MyConvert.ToDecimalValueField(rdr, "QtyForPrice_Purchase_Global", schema),
                 Unit = new Unit

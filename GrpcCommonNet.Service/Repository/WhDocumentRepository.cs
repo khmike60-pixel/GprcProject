@@ -629,7 +629,7 @@ namespace GrpcCommonNet.Service.Repository
                    l.create_at, l.create_by, l.create_userid, l.update_at, l.update_by, l.update_userid,
                    g.MCode AS Good_MCode, g.Name AS Good_Name, g.OurGoodCode AS Good_OurCode,
                    g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId, g.IKPU AS Good_Ikpu,
-                   u.Short AS Unit_Short, u.Code AS Unit_Code
+                   u.Short AS Unit_Short, u.Rem AS Unit_Rem, u.Code AS Unit_Code
               FROM cwatis.wh_document_lines l
               LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.MGoodGroupId
               LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
@@ -784,7 +784,7 @@ namespace GrpcCommonNet.Service.Repository
 
             if (!IsNull(rdr, "UnitId"))
             {
-                line.Unit = new Unit { Id = GetInt(rdr, "UnitId"), Short = GetString(rdr, "Unit_Short") };
+                line.Unit = new Unit { Id = GetInt(rdr, "UnitId"), Short = GetString(rdr, "Unit_Short"), Rem = GetString(rdr, "Unit_Rem") };
                 if (!IsNull(rdr, "Unit_Code")) line.Unit.Code = GetString(rdr, "Unit_Code");
             }
             return line;

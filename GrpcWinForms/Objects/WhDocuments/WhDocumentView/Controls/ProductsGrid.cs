@@ -1,6 +1,5 @@
 ﻿using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Objects.Units;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using System.ComponentModel;
 using ProductsFormView = GrpcWinForms.Objects.Products.ProductsForm.ProductsForm;
@@ -68,7 +67,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             grid.ValidateEdit += Grid_ValidateEdit;
             grid.AfterEdit += Grid_AfterEdit;
 
-            btnNew.Click += async (s, e) => await AddFromCatalogAsync();
+            btnNew.Click += (s, e) => AddFromCatalog();
             btnDuplicate.Click += (s, e) => DuplicateCurrent();
             btnEdit.Click += (s, e) => EditCurrent();
             btnDelete.Click += (s, e) => DeleteMarked();
@@ -100,7 +99,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         #region Кнопки
 
         /// <summary>Выбор товаров из каталога; каждый выбранный товар — новая строка.</summary>
-        private async Task AddFromCatalogAsync()
+        private void AddFromCatalog()
         {
             if (readOnly) return;
             try
@@ -112,20 +111,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
                     products = form.SelectedProducts;
                 }
 
-                var lines = new List<WhDocumentLine>();
-                Utils.SetBusy(true, FindForm());
-                try
-                {
-                    foreach (Product product in products)
-                    {
-                        Unit? unit = await UnitsCache.FindAsync(product.UnitId);
-                        lines.Add(WhDocumentLineRow.FromProduct(product, unit).Line);
-                    }
-                }
-                finally
-                {
-                    Utils.SetBusy(false, FindForm());
-                }
+                // Единица измерения — из товара (каталог отдаёт её вместе с товаром)
+                var lines = products.Select(p => WhDocumentLineRow.FromProduct(p, p.Unit).Line).ToList();
 
                 if (lines.Count > 0) AddRequested?.Invoke(this, new LinesEventArgs(lines));
             }

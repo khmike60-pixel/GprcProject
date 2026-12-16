@@ -4,8 +4,6 @@ using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Product;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
-using GrpcWinForms.Objects.Products.Models;
-using GrpcWinForms.Objects.Units;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -15,6 +13,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using C1.DataCollection;
+using C1.DataCollection.BindingList;
 
 namespace GrpcWinForms.Objects.Products.ProductsForm
 {
@@ -31,7 +31,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
         private ToolStripButton btnSelect = null!;
         private int productsRequest;          // номер последнего запроса: ответы на старые отбрасываются
-        private int currentCatalogId = -1;
+        private int searchRequest;            // то же для отбора узлов каталога по строке поиска
 
         /// <summary>
         /// Режим выбора товаров (форма открыта модально из строк документа):
@@ -74,11 +74,115 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 HitTestInfo hit = gridProducts.HitTest(gridProducts.PointToClient(Control.MousePosition));
                 if (hit.Row >= gridProducts.Rows.Fixed) SelectAndClose(true);
             };
+
             smartGrid1.AfterRowColChange += async (s, e) =>
             {
                 if (e.OldRange.r1 != e.NewRange.r1) await LoadProductsAsync();
             };
+
+            // Поиск: Enter в строке поиска — то же, что «Обновить»
+            txtName.KeyDown += async (s, e) =>
+            {
+                if (e.KeyCode != Keys.Enter) return;
+                e.SuppressKeyPress = true;
+                await ApplySearchAsync();
+            };
         }
+
+        #region Поиск товаров
+
+        /// <summary>Строка поиска; пустая — без отбора.</summary>
+        private string SearchText => txtName.Text?.Trim() ?? string.Empty;
+
+        /// <summary>
+        /// Поиск по строке txtName (LIKE '%строка%' по краткому и полному наименованию):
+        /// в каталоге остаются только узлы, в которых есть найденные товары (с их предками),
+        /// справа — найденные товары текущего узла. Пустая строка — весь каталог.
+        /// </summary>
+        private async Task ApplySearchAsync()
+        {
+            string text = SearchText;
+            int request = ++searchRequest;
+
+            if (toolStripButtonPath.Checked) toolStripButtonPath.Checked = false;   // отбор ветки и поиск не совмещаем
+
+            if (text.Length == 0)
+            {
+                SetCatalogVisible(_ => true);
+                await LoadProductsAsync();
+                return;
+            }
+
+            Utils.SetBusy(true, this);
+            try
+            {
+                var filter = new ProductFilterRequest { CatalogId = 0, NameCode = text, FieldMask = new FieldMask() };
+                filter.FieldMask.Paths.AddRange(new[] { "id", "parent_ids" });
+
+                ListProductsResponse response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Product.ListProductsAsync(filter).ResponseAsync);
+                if (request != searchRequest) return;             // уже запущен другой поиск
+                if (response.Result != null && response.Result.Status != Status.Ok)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(response.Result.Message)
+                        ? "сервер не вернул список товаров" : response.Result.Message);
+
+                // ParentIds товара — цепочка узлов каталога от корня (через запятую)
+                var nodeIds = new HashSet<int>();
+                foreach (Product product in response.Products)
+                    foreach (string part in (product.ParentIds ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        if (int.TryParse(part.Trim(), out int id)) nodeIds.Add(id);
+
+                SetCatalogVisible(id => nodeIds.Contains(id));
+            }
+            catch (Exception ex)
+            {
+                if (request != searchRequest) return;
+                Utils.SetBusy(false, this);
+                MessageBox.Show(this, "Ошибка при поиске товаров: " + ex.Message, "Номенклатура",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                if (request == searchRequest) Utils.SetBusy(false, this);
+            }
+
+            await LoadProductsAsync();
+        }
+
+        /// <summary>
+        /// Видимость узлов каталога по Id узла. Корень «...» виден всегда.
+        /// Если текущая строка скрыта, текущей становится корень.
+        /// </summary>
+        private void SetCatalogVisible(Func<int, bool> visible)
+        {
+            smartGrid1.BeginUpdate();
+            try
+            {
+                for (int r = smartGrid1.Rows.Fixed; r < smartGrid1.Rows.Count; r++)
+                {
+                    int id = CatalogId(r);
+                    smartGrid1.Rows[r].Visible = id <= 0 || visible(id);
+                }
+
+                if (smartGrid1.Row >= smartGrid1.Rows.Fixed && !smartGrid1.Rows[smartGrid1.Row].Visible)
+                    smartGrid1.Row = smartGrid1.Rows.Fixed;
+            }
+            finally
+            {
+                smartGrid1.EndUpdate();
+            }
+        }
+
+        /// <summary>Id узла каталога в строке; 0 — корень «...» (у него нет модели каталога).</summary>
+        private int CatalogId(int row)
+        {
+            TreeCatalog? node = smartGrid1.Rows[row].Node?.Key as TreeCatalog
+                                ?? smartGrid1.Rows[row].DataSource as TreeCatalog;
+            return node != null && node.Id > 0 ? node.Id : 0;
+        }
+
+        #endregion
 
         /// <summary>Поля товара для списка и строк документа (полный товар не нужен, а весь каталог — это тысячи строк).</summary>
         private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id", "unit" };
@@ -92,21 +196,17 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             if (row < smartGrid1.Rows.Fixed || row >= smartGrid1.Rows.Count) return;
 
             // У корня «...» нет модели каталога (или Id = 0) — показываем товары всего каталога
-            TreeCatalog? node = smartGrid1.Rows[row].Node?.Key as TreeCatalog
-                                ?? smartGrid1.Rows[row].DataSource as TreeCatalog;
-            int catalogId = node != null && node.Id > 0 ? node.Id : 0;
-            //if (catalogId == currentCatalogId) return;
-            currentCatalogId = catalogId;
+            int catalogId = CatalogId(row);
 
             int request = ++productsRequest;
             Utils.SetBusy(true, gridProducts);
             try
             {
-                var filter = new ProductFilterRequest 
-                { 
+                var filter = new ProductFilterRequest
+                {
                     CatalogId = catalogId,
-                    NameCode = txtName.Text,
-                    FieldMask = new FieldMask()  
+                    NameCode = SearchText,
+                    FieldMask = new FieldMask()
                 };
                 filter.FieldMask.Paths.AddRange(ProductListFields);
 
@@ -117,16 +217,15 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(response.Result.Message)
                         ? "сервер не вернул список товаров" : response.Result.Message);
 
-                var rows = response.Products.Select(p => new ProductRow(p)).ToList();
+                var products = response.Products.ToList();
 
                 if (request != productsRequest) return;
 
                 gridProducts.SelectedRows?.Clear();
-                gridProducts.DataSource = new BindingList<ProductRow>(rows);
+                gridProducts.DataSource = new C1DataCollectionBindingList(new C1DataCollection<Product>(products));
             }
             catch (Exception ex)
             {
-                if (request == productsRequest) currentCatalogId = -1;      // повторный выбор узла повторит запрос
                 if (request == productsRequest)
                     MessageBox.Show(this, "Ошибка при получении товаров: " + ex.Message, "Номенклатура",
                         MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -135,6 +234,17 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             {
                 if (request == productsRequest) Utils.SetBusy(false, gridProducts);   // ответ на старый запрос курсор не снимает
             }
+        }
+
+        /// <summary>
+        /// Товар строки грида товаров. C1DataCollectionBindingList отдаёт гриду не сами объекты,
+        /// а динамические обёртки (IDataCollectionBindingListItem); исходный Product — в их свойстве Item.
+        /// </summary>
+        private Product? ProductAt(int row)
+        {
+            if (row < gridProducts.Rows.Fixed || row >= gridProducts.Rows.Count) return null;
+            object? item = gridProducts.Rows[row].DataSource;
+            return (item as IDataCollectionBindingListItem)?.Item as Product ?? item as Product;
         }
 
         /// <summary>Запоминает выбранные товары и закрывает форму (только в режиме выбора).</summary>
@@ -154,7 +264,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
             SelectedProducts = rows
                 .Where(r => r >= gridProducts.Rows.Fixed && r < gridProducts.Rows.Count)
-                .Select(r => (gridProducts.Rows[r].DataSource as ProductRow)?.Product)
+                .Select(r => ProductAt(r))
                 .Where(p => p != null)
                 .Select(p => p!)
                 .ToList();
@@ -205,6 +315,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                     });
 
                 smartGrid1.BuildTree(treeCatalogs);
+                searchPending = SearchText.Length > 0;      // дерево построено заново — повторить отбор по поиску
 
                 // Находим максимальный уровень среди всех строк, которые являются узлами
                 toolStripButtonLevels.DropDownItems.Clear();
@@ -238,7 +349,15 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
             Utils.SetBusy(false, this);
             //loaderCatalog.HideLoader();
+
+            if (searchPending)
+            {
+                searchPending = false;
+                await ApplySearchAsync();
+            }
         }
+
+        private bool searchPending;
 
         private async void ProductsForm_Load(object sender, EventArgs e)
         {
@@ -343,9 +462,25 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             MessageBox.Show("Метод не реализован");
         }
 
-        private void btnProductRefresh_Click(object sender, EventArgs e)
+        private async void btnProductRefresh_Click(object sender, EventArgs e)
         {
-            this.LoadProductsAsync();
+            await ApplySearchAsync();
+        }
+
+        // Грид товаров привязан к Product через C1DataCollectionBindingList (сортировка по заголовку колонки).
+        // Name (краткое наименование), NameOur (полное; пустое сервер заменяет кратким), ProducerCode и Id —
+        // свойства Product. UnitName — несвязанная колонка (Unit — вложенное сообщение), по ней сортировки нет.
+        private void gridProducts_GetUnboundValue(object sender, UnboundValueEventArgs e)
+        {
+            
+            //Product? product = ProductAt(e.Row);
+            Product? product = gridProducts.GetModelRow<Product>(e.Row);
+
+            if (product == null) return;
+
+            if (gridProducts.Cols[e.Col].Name == "UnitName")
+                e.Value = product.Unit == null ? string.Empty
+                          : !string.IsNullOrWhiteSpace(product.Unit.Rem) ? product.Unit.Rem : product.Unit.Short;
         }
     }
 

@@ -134,6 +134,7 @@
             gridProducts.SortingType = SmartLib.SortingType.Descending;
             gridProducts.StyleInfo = resources.GetString("gridProducts.StyleInfo");
             gridProducts.TabIndex = 0;
+            gridProducts.GetUnboundValue += gridProducts_GetUnboundValue;
             // 
             // tsProduct
             // 

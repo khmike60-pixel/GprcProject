@@ -13,20 +13,17 @@
   <ItemGroup>
     <Compile Remove="Controls\CurrencyType\**" />
     <Compile Remove="Objects\Contracts\Forms\ContractViews\**" />
-    <Compile Remove="Objects\Geolocations\GeoForms\**" />
-    <Compile Remove="Objects\Geolocations\Places\**" />
+    <Compile Remove="Objects\Geolocations\**" />
     <Compile Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
     <Compile Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
     <EmbeddedResource Remove="Controls\CurrencyType\**" />
     <EmbeddedResource Remove="Objects\Contracts\Forms\ContractViews\**" />
-    <EmbeddedResource Remove="Objects\Geolocations\GeoForms\**" />
-    <EmbeddedResource Remove="Objects\Geolocations\Places\**" />
+    <EmbeddedResource Remove="Objects\Geolocations\**" />
     <EmbeddedResource Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
     <EmbeddedResource Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
     <None Remove="Controls\CurrencyType\**" />
     <None Remove="Objects\Contracts\Forms\ContractViews\**" />
-    <None Remove="Objects\Geolocations\GeoForms\**" />
-    <None Remove="Objects\Geolocations\Places\**" />
+    <None Remove="Objects\Geolocations\**" />
     <None Remove="Objects\WhDocuments\WhDocumentView\Order\**" />
     <None Remove="Objects\WhDocuments\WhDocumentView\Request\**" />
   </ItemGroup>
@@ -34,6 +31,7 @@
     <None Remove="Objects\Contracts\Forms\ContractsForm.resx~RF3ff13d93.TMP" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="C1.DataCollection.BindingList" Version="9.0.20251.213" />
     <PackageReference Include="C1.Excel" Version="9.0.20251.173" />
     <PackageReference Include="C1.Win.Calendar" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.FlexGrid" Version="8.0.20251.708" />
@@ -48,7 +46,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="SmartLib" Version="1.0.2.4" />
+    <PackageReference Include="SmartLib" Version="1.0.2.5" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.1" />
   </ItemGroup>
   <ItemGroup>
@@ -85,7 +83,6 @@
     <ProjectReference Include="..\GrpcCommonNet.Proto\GrpcCommonNet.Proto.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Folder Include="Objects\Geolocations\Repositories\" />
     <Folder Include="Objects\Invoices\Presenters\" />
     <Folder Include="Objects\Invoices\Repositories\" />
     <Folder Include="Objects\Invoices\Models\" />

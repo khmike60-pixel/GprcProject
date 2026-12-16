@@ -30,7 +30,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
                 Product = product,
                 Name = string.IsNullOrWhiteSpace(product.NameOur) ? product.Name : product.NameOur
             };
-            if (unit != null) line.Unit = unit;
+            if (unit != null && unit.Id > 0) line.Unit = unit.Clone();
             var row = new WhDocumentLineRow(line);
             row.SetValues(1m, 0m, DefaultVatPrc);
             return row;
@@ -60,7 +60,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
 
         public string Article => Line.Product?.ProducerCode ?? string.Empty;
         public string Ikpu => Line.Product?.Ikpu ?? string.Empty;
-        public string Unit => Line.Unit?.Short ?? string.Empty;
+        /// <summary>Единица измерения: полное название (Rem), если его нет — сокращение.</summary>
+        public string Unit => Line.Unit == null ? string.Empty
+            : !string.IsNullOrWhiteSpace(Line.Unit.Rem) ? Line.Unit.Rem : Line.Unit.Short;
 
         public decimal Quantity
         {
