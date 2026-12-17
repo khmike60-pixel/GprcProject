@@ -1,0 +1,102 @@
+﻿namespace GrpcWinForms.Objects.Statuses.Views
+{
+    partial class StatusControl
+    {
+        /// <summary> 
+        /// Обязательная переменная конструктора.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary> 
+        /// Освободить все используемые ресурсы.
+        /// </summary>
+        /// <param name="disposing">истинно, если управляемый ресурс должен быть удален; иначе ложно.</param>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && (components != null))
+            {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Код, автоматически созданный конструктором компонентов
+
+        /// <summary> 
+        /// Требуемый метод для поддержки конструктора — не изменяйте 
+        /// содержимое этого метода с помощью редактора кода.
+        /// </summary>
+        private void InitializeComponent()
+        {
+            lNameStatus = new C1.Win.Input.C1Label();
+            chkSelected = new C1.Win.Input.C1CheckBox();
+            dtSelected = new C1.Win.Calendar.C1DateEdit();
+            dtMetaData = new C1.Win.Calendar.C1DateEdit();
+            ((System.ComponentModel.ISupportInitialize)lNameStatus).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)chkSelected).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dtSelected).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dtMetaData).BeginInit();
+            SuspendLayout();
+            // 
+            // lNameStatus
+            // 
+            lNameStatus.Location = new Point(3, 5);
+            lNameStatus.Name = "lNameStatus";
+            lNameStatus.Size = new Size(167, 21);
+            lNameStatus.TabIndex = 0;
+            lNameStatus.Text = "Новый";
+            // 
+            // chkSelected
+            // 
+            chkSelected.Location = new Point(176, 3);
+            chkSelected.Name = "chkSelected";
+            chkSelected.Size = new Size(70, 24);
+            chkSelected.TabIndex = 1;
+            chkSelected.Text = "ААА";
+            // 
+            // dtSelected
+            // 
+            dtSelected.ButtonsSettings.UpDownButton.Visible = false;
+            dtSelected.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtSelected.Location = new Point(252, 4);
+            dtSelected.Name = "dtSelected";
+            dtSelected.Size = new Size(100, 23);
+            dtSelected.TabIndex = 2;
+            // 
+            // dtMetaData
+            // 
+            dtMetaData.ButtonsSettings.UpDownButton.Visible = false;
+            dtMetaData.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtMetaData.Location = new Point(358, 4);
+            dtMetaData.Name = "dtMetaData";
+            dtMetaData.ReadOnly = true;
+            dtMetaData.Size = new Size(100, 23);
+            dtMetaData.TabIndex = 2;
+            // 
+            // StatusControl
+            // 
+            AutoScaleDimensions = new SizeF(7F, 15F);
+            AutoScaleMode = AutoScaleMode.Font;
+            AutoSize = true;
+            Controls.Add(dtMetaData);
+            Controls.Add(dtSelected);
+            Controls.Add(chkSelected);
+            Controls.Add(lNameStatus);
+            Name = "StatusControl";
+            Size = new Size(465, 31);
+            ((System.ComponentModel.ISupportInitialize)lNameStatus).EndInit();
+            ((System.ComponentModel.ISupportInitialize)chkSelected).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dtSelected).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dtMetaData).EndInit();
+            ResumeLayout(false);
+            PerformLayout();
+        }
+
+        #endregion
+
+        private C1.Win.Input.C1Label lNameStatus;
+        private C1.Win.Input.C1CheckBox chkSelected;
+        private C1.Win.Calendar.C1DateEdit dtSelected;
+        private C1.Win.Calendar.C1DateEdit dtMetaData;
+    }
+}

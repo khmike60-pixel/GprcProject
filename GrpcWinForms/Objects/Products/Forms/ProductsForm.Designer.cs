@@ -30,10 +30,10 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(ProductsForm));
+            C1.Win.FlexGrid.FooterDescription footerDescription3 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition3 = new C1.Win.FlexGrid.AggregateDefinition();
             C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
-            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
             panel2 = new Panel();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
@@ -45,6 +45,7 @@
             btnProductDelete = new ToolStripButton();
             btnProductRefresh = new ToolStripButton();
             toolStripSeparator2 = new ToolStripSeparator();
+            btnTreeStruct = new ToolStripButton();
             c1SplitterPanel1 = new C1.Win.SplitContainer.C1SplitterPanel();
             smartGrid1 = new SmartLib.SmartGrid(components);
             toolStrip1 = new ToolStrip();
@@ -118,11 +119,11 @@
             gridProducts.ColumnInfo = resources.GetString("gridProducts.ColumnInfo");
             gridProducts.Dock = DockStyle.Fill;
             gridProducts.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 1;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            gridProducts.Footers.Descriptions.Add(footerDescription1);
+            aggregateDefinition3.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition3.Caption = "Всего: ";
+            aggregateDefinition3.Column = 1;
+            footerDescription3.Aggregates.Add(aggregateDefinition3);
+            gridProducts.Footers.Descriptions.Add(footerDescription3);
             gridProducts.Footers.Fixed = true;
             gridProducts.IdName = null;
             gridProducts.Location = new Point(0, 31);
@@ -139,7 +140,7 @@
             // tsProduct
             // 
             tsProduct.ImageScalingSize = new Size(24, 24);
-            tsProduct.Items.AddRange(new ToolStripItem[] { btnProductNew, btnProductDuplicate, btnProductEdit, btnProductDelete, btnProductRefresh, toolStripSeparator2 });
+            tsProduct.Items.AddRange(new ToolStripItem[] { btnProductNew, btnProductDuplicate, btnProductEdit, btnProductDelete, btnProductRefresh, toolStripSeparator2, btnTreeStruct });
             tsProduct.Location = new Point(0, 0);
             tsProduct.Name = "tsProduct";
             tsProduct.Size = new Size(679, 31);
@@ -201,6 +202,16 @@
             toolStripSeparator2.Name = "toolStripSeparator2";
             toolStripSeparator2.Size = new Size(6, 31);
             // 
+            // btnTreeStruct
+            // 
+            btnTreeStruct.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnTreeStruct.Image = Properties.Resources.tree_structure_50x50_transparent;
+            btnTreeStruct.ImageTransparentColor = Color.Magenta;
+            btnTreeStruct.Name = "btnTreeStruct";
+            btnTreeStruct.Size = new Size(28, 28);
+            btnTreeStruct.Text = "Перейти к узлу товара";
+            btnTreeStruct.Click += btnTreeStruct_Click;
+            // 
             // c1SplitterPanel1
             // 
             c1SplitterPanel1.Collapsible = true;
@@ -224,11 +235,11 @@
             smartGrid1.ColumnInfo = resources.GetString("smartGrid1.ColumnInfo");
             smartGrid1.Dock = DockStyle.Fill;
             smartGrid1.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition2.Caption = "Всего: ";
-            aggregateDefinition2.Column = 2;
-            footerDescription2.Aggregates.Add(aggregateDefinition2);
-            smartGrid1.Footers.Descriptions.Add(footerDescription2);
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Всего: ";
+            aggregateDefinition1.Column = 2;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            smartGrid1.Footers.Descriptions.Add(footerDescription1);
             smartGrid1.Footers.Fixed = true;
             smartGrid1.IdName = null;
             smartGrid1.Location = new Point(0, 31);
@@ -419,5 +430,6 @@
         private ToolStripButton btnProductDelete;
         private ToolStripButton btnProductRefresh;
         private ToolStripSeparator toolStripSeparator2;
+        private ToolStripButton btnTreeStruct;
     }
 }

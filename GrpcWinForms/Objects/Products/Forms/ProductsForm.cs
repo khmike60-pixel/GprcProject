@@ -177,15 +177,14 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
         /// <summary>Id узла каталога в строке; 0 — корень «...» (у него нет модели каталога).</summary>
         private int CatalogId(int row)
         {
-            TreeCatalog? node = smartGrid1.Rows[row].Node?.Key as TreeCatalog
-                                ?? smartGrid1.Rows[row].DataSource as TreeCatalog;
-            return node != null && node.Id > 0 ? node.Id : 0;
+            int id = smartGrid1.GetModelRow<TreeCatalog>(row)?.Id ?? 0;
+            return id > 0 ? id : 0;
         }
 
         #endregion
 
         /// <summary>Поля товара для списка и строк документа (полный товар не нужен, а весь каталог — это тысячи строк).</summary>
-        private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id", "unit" };
+        private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id", "unit", "parent_id" };
 
         /// <summary>
         /// Товары узла каталога и всех его детей. Корневая строка «...» — весь каталог (catalog_id = 0).
@@ -223,6 +222,13 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
                 gridProducts.SelectedRows?.Clear();
                 gridProducts.DataSource = new C1DataCollectionBindingList(new C1DataCollection<Product>(products));
+
+                // После перехода к узлу товара — снова встать на этот товар
+                if (pendingProductId > 0)
+                {
+                    SelectProduct(pendingProductId);
+                    pendingProductId = 0;
+                }
             }
             catch (Exception ex)
             {
@@ -234,17 +240,6 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             {
                 if (request == productsRequest) Utils.SetBusy(false, gridProducts);   // ответ на старый запрос курсор не снимает
             }
-        }
-
-        /// <summary>
-        /// Товар строки грида товаров. C1DataCollectionBindingList отдаёт гриду не сами объекты,
-        /// а динамические обёртки (IDataCollectionBindingListItem); исходный Product — в их свойстве Item.
-        /// </summary>
-        private Product? ProductAt(int row)
-        {
-            if (row < gridProducts.Rows.Fixed || row >= gridProducts.Rows.Count) return null;
-            object? item = gridProducts.Rows[row].DataSource;
-            return (item as IDataCollectionBindingListItem)?.Item as Product ?? item as Product;
         }
 
         /// <summary>Запоминает выбранные товары и закрывает форму (только в режиме выбора).</summary>
@@ -264,7 +259,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
             SelectedProducts = rows
                 .Where(r => r >= gridProducts.Rows.Fixed && r < gridProducts.Rows.Count)
-                .Select(r => ProductAt(r))
+                .Select(r => gridProducts.GetModelRow<Product>(r))
                 .Where(p => p != null)
                 .Select(p => p!)
                 .ToList();
@@ -472,8 +467,6 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
         // свойства Product. UnitName — несвязанная колонка (Unit — вложенное сообщение), по ней сортировки нет.
         private void gridProducts_GetUnboundValue(object sender, UnboundValueEventArgs e)
         {
-            
-            //Product? product = ProductAt(e.Row);
             Product? product = gridProducts.GetModelRow<Product>(e.Row);
 
             if (product == null) return;
@@ -482,6 +475,64 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 e.Value = product.Unit == null ? string.Empty
                           : !string.IsNullOrWhiteSpace(product.Unit.Rem) ? product.Unit.Rem : product.Unit.Short;
         }
+
+        #region Перейти к узлу товара
+
+        /// <summary>Товар, который нужно выбрать в списке после его перезагрузки (0 — не нужно).</summary>
+        private int pendingProductId;
+
+        /// <summary>
+        /// Позиционирование в дереве каталога на узле — прямом родителе текущего товара.
+        /// Если узел скрыт отбором или свёрнут, он с предками показывается. Справа загружаются
+        /// товары узла, текущий товар снова выбирается.
+        /// </summary>
+        private void btnTreeStruct_Click(object sender, EventArgs e)
+        {
+            Product? product = gridProducts.GetModelRow<Product>(gridProducts.Row);
+            if (product == null || product.ParentId <= 0)
+            {
+                MessageBox.Show(this, "Выберите товар в списке справа.", "Перейти к узлу товара");
+                return;
+            }
+
+            int nodeRow = FindCatalogRow(product.ParentId);
+            if (nodeRow < 0)
+            {
+                MessageBox.Show(this, "Узел каталога этого товара не найден в дереве.", "Перейти к узлу товара");
+                return;
+            }
+
+            Node? node = smartGrid1.Rows[nodeRow].Node;
+            for (Node? n = node; n != null; n = n.Parent) n.Row.Visible = true;
+            node?.EnsureVisible();
+
+            if (smartGrid1.Row == nodeRow) return;
+            pendingProductId = product.Id;          // AfterRowColChange перезагрузит товары узла
+            smartGrid1.Row = nodeRow;
+            smartGrid1.ShowCell(nodeRow, Math.Max(smartGrid1.Col, smartGrid1.Cols.Fixed));
+        }
+
+        /// <summary>Строка дерева каталога с узлом id; -1 — нет.</summary>
+        private int FindCatalogRow(int id)
+        {
+            for (int r = smartGrid1.Rows.Fixed; r < smartGrid1.Rows.Count; r++)
+                if (CatalogId(r) == id) return r;
+            return -1;
+        }
+
+        /// <summary>Делает текущей строку товара id в списке товаров (если он есть в списке).</summary>
+        private void SelectProduct(int id)
+        {
+            for (int r = gridProducts.Rows.Fixed; r < gridProducts.Rows.Count; r++)
+            {
+                if (gridProducts.GetModelRow<Product>(r)?.Id != id) continue;
+                gridProducts.Row = r;
+                gridProducts.ShowCell(r, Math.Max(gridProducts.Col, gridProducts.Cols.Fixed));
+                return;
+            }
+        }
+
+        #endregion
     }
 
     public class TreeCatalog : SmartLib.ITreeData
