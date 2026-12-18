@@ -40,6 +40,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Кнопка «Применить» (у сохранённого документа).</summary>
         bool ApplyVisible { set; }
 
+        /// <summary>Кнопка «Статусы» (только у сохранённого документа).</summary>
+        bool StatusesEnabled { set; }
+
         void ShowMessage(string text, string caption = "");
         void CloseWithResult(System.Windows.Forms.DialogResult result);
 
@@ -49,6 +52,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
         /// <summary>«Применить»: сохранить шапку без закрытия формы.</summary>
         event EventHandler? ApplyClicked;
+
+        /// <summary>«Статусы»: форма статусов документа.</summary>
+        event EventHandler? StatusesClicked;
 
         /// <summary>Изменено одно из полей шапки.</summary>
         event EventHandler? HeaderChanged;

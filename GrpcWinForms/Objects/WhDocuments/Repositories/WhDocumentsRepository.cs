@@ -32,7 +32,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
             return response.Documents.ToList();
         }
 
-        /// <summary>Один документ со строками и датами статусов.</summary>
+        /// <summary>Один документ со строками.</summary>
         public static async Task<WhDocument> GetAsync(int id)
         {
             var request = new WhDocumentRequest { Id = id };
@@ -79,15 +79,33 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
             return response.Undeleted.ToList();
         }
 
-        /// <summary>Перевод документа в статус. Возвращает документ, перечитанный из БД.</summary>
-        public static async Task<WhDocument> SetStatusAsync(int id, int statusId)
+        #region Статусы
+
+        /// <summary>Отметки всех статусов типа документа и разрешённые переходы.</summary>
+        public static async Task<DocumentStatusMarks> GetStatusMarksAsync(int id)
         {
-            var request = new SetWhDocumentStatusRequest { Id = id, StatusId = statusId };
-            WhDocumentResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.WhDocument.SetWhDocumentStatusAsync(request).ResponseAsync);
+            var request = new WhDocumentRequest { Id = id };
+            DocumentStatusMarksResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.GetWhDocumentStatusMarksAsync(request).ResponseAsync);
             Check(response.Result);
-            return response.Document;
+            return response.Marks;
         }
+
+        /// <summary>
+        /// Смена статусов шагами одной транзакцией. expectedStatusId — текущий статус на момент загрузки.
+        /// Возвращает отметки, перечитанные из БД.
+        /// </summary>
+        public static async Task<DocumentStatusMarks> SetStatusesAsync(int id, int expectedStatusId, IEnumerable<StatusStep> steps)
+        {
+            var request = new SetStatusesRequest { DocumentId = id, ExpectedStatusId = expectedStatusId };
+            request.Steps.AddRange(steps);
+            DocumentStatusMarksResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.SetWhDocumentStatusesAsync(request).ResponseAsync);
+            Check(response.Result);
+            return response.Marks;
+        }
+
+        #endregion
 
         #region Строки сохранённого документа
 

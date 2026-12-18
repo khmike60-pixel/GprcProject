@@ -19,6 +19,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public event EventHandler? OkClicked;
         public event EventHandler? CancelClicked;
         public event EventHandler? ApplyClicked;
+        public event EventHandler? StatusesClicked;
         public event EventHandler? HeaderChanged;
 
         public OrderInputForm()
@@ -30,6 +31,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
             btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
             btnApply.Click += (s, e) => ApplyClicked?.Invoke(this, EventArgs.Empty);
+            btnStatusesToolStrip.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             foreach (Control control in new Control[] { tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient })
@@ -87,6 +89,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         }
 
         public bool ApplyVisible { set => btnApply.Visible = value; }
+
+        public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 

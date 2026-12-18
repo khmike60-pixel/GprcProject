@@ -41,6 +41,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             _view.EditRequested += (s, e) => OnEditRequested();
             _view.DeleteRequested += async (s, e) => await OnDeleteRequestedAsync();
             _view.RefreshRequested += (s, e) => LoadWhDocuments();
+            _view.StatusesRequested += (s, e) => OnStatusesRequested();
             _view.CurrentDocumentChanged += async (s, e) => await LoadLinesAsync();
 
             WhDocumentEventService.Instance.WhDocumentChanged += OnWhDocumentChanged;
@@ -93,6 +94,21 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             document.Type = _documentTypes.FirstOrDefault(t => t.Id == current.Type?.Id) ?? current.Type;
 
             _view.OpenDocument(document, isNew: false);
+        }
+
+        /// <summary>Форма статусов документа текущей строки. Строку переизобразит событие Updated.</summary>
+        private void OnStatusesRequested()
+        {
+            WhDocument? current = _view.CurrentDocument;
+            if (current == null)
+            {
+                _view.ShowMessage("Выберите документ.", "Статусы документа");
+                return;
+            }
+
+            WhDocument document = current.Clone();
+            document.Type = _documentTypes.FirstOrDefault(t => t.Id == current.Type?.Id) ?? current.Type;
+            _view.EditStatuses(document);
         }
 
         #endregion

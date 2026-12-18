@@ -281,10 +281,10 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                 ContractResponse response = new ContractResponse();
                 if (ViewMode == ViewMode.Edit)  // Редактируем запись
                 {
-                    if (request.Contract.Metadata == null) request.Contract.Metadata = new GrpcCommonNet.Library.Contract.Metadata();
-                    request.Contract.Metadata.UpdateBy = MainClass.User.UserSymbol;
-                    request.Contract.Metadata.UpdateAt = DateTime.Now.ToUniversalTime().ToTimestamp();
-                    request.Contract.Metadata.UpdateUserid = MainClass.User.Id;
+                    if (request.Contract.Audit == null) request.Contract.Audit = new GrpcCommonNet.Library.Common.AuditInfo();
+                    request.Contract.Audit.UpdateBy = MainClass.User.UserSymbol;
+                    request.Contract.Audit.UpdateAt = DateTime.Now.ToUniversalTime().ToTimestamp();
+                    request.Contract.Audit.UpdateUserid = MainClass.User.Id;
 
                     response = await GrpcRetry.CallAsync(() =>
                         GrpcClients.GrpcClients.Contract.UpdateContractAsync(request).ResponseAsync
@@ -292,10 +292,10 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                 }
                 if (ViewMode == ViewMode.New)  // Создаем новый контракт
                 {
-                    if (request.Contract.Metadata == null) request.Contract.Metadata = new GrpcCommonNet.Library.Contract.Metadata();
-                    request.Contract.Metadata.CreateBy = MainClass.User.UserSymbol;
-                    request.Contract.Metadata.CreateAt = DateTime.Now.ToUniversalTime().ToTimestamp();
-                    request.Contract.Metadata.CreateUserid = MainClass.User.Id;
+                    if (request.Contract.Audit == null) request.Contract.Audit = new GrpcCommonNet.Library.Common.AuditInfo();
+                    request.Contract.Audit.CreateBy = MainClass.User.UserSymbol;
+                    request.Contract.Audit.CreateAt = DateTime.Now.ToUniversalTime().ToTimestamp();
+                    request.Contract.Audit.CreateUserid = MainClass.User.Id;
 
                     response = await GrpcRetry.CallAsync(() =>
                         GrpcClients.GrpcClients.Contract.CreateContractAsync(request).ResponseAsync
@@ -603,7 +603,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                         RoundForLine = MyConvert.ToDecimalValue(0),
                         Specification = 1,
                         AddedFrom = "",
-                        Metadata = new GrpcCommonNet.Library.Contract.Metadata
+                        Audit = new GrpcCommonNet.Library.Common.AuditInfo
                         {
                             CreateUserid = 0,                                       // Должно заполнятся на службе
                             CreateBy = "",                                          // Должно заполнятся на службе

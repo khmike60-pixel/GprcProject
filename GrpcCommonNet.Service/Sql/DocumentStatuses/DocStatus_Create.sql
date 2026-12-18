@@ -1,10 +1,10 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocStatus_Create`(
-  IN  p_type_id  INT,
-  IN  p_code     VARCHAR(30),
-  IN  p_name     VARCHAR(100),
-  IN  p_short    VARCHAR(20),
-  IN  p_order    INT,
-  OUT p_id       INT)
+  IN  p_type_id INT,
+  IN  p_code    VARCHAR(30),
+  IN  p_name    VARCHAR(100),
+  IN  p_short   VARCHAR(20),
+  IN  p_order   INT,
+  OUT p_id      INT)
 begin
 -- =====================================================================
 -- Добавление статуса типу документа одной транзакцией.
@@ -17,6 +17,11 @@ begin
 --     ещё нет (порядок тот же, если свободен, иначе после максимального).
 --     Небазовый статус в подчинённые типы не копируется.
 --     Переходы для нового статуса не создаются — их задают отдельно.
+--   * Родитель (Parent_Status_Id) базового статуса — статус того же типа
+--     с кодом documentstatus_base.Parent_Code. Статусы типа и подтипов,
+--     чьим родителем по справочнику является новый код и у которых
+--     родитель ещё не задан, получают новый статус родителем.
+--     У небазового статуса родителя нет.
 -- Результат: OUT p_id и одна строка — статус (s.*, IsBase).
 -- Используется: DocumentStatusRepository.CreateAsync
 -- =====================================================================
@@ -68,8 +73,8 @@ begin
     (p_type_id, v_code, TRIM(p_name), NULLIF(TRIM(p_short), ''), v_order);
   SET p_id = LAST_INSERT_ID();
 
-  -- базовый статус — копия во все подчинённые типы, где такого кода ещё нет
   IF v_code IS NOT NULL THEN
+    -- базовый статус — копия во все подчинённые типы, где такого кода ещё нет
     INSERT INTO cwatis.documentstatuses
       (DocumentType_id, DocumentStatus_Code, DocumentStatus_Name, DocumentStatus_Short, DocumentStatus_Order)
     WITH RECURSIVE sub AS (
@@ -86,6 +91,21 @@ begin
       FROM sub
      WHERE NOT EXISTS (SELECT 1 FROM cwatis.documentstatuses x
                         WHERE x.DocumentType_id = sub.id AND x.DocumentStatus_Code = v_code);
+
+    -- родители по справочнику у статусов типа и подтипов, где родитель не задан
+    UPDATE cwatis.documentstatuses s
+      JOIN (WITH RECURSIVE sub AS (
+              SELECT p_type_id AS id
+              UNION ALL
+              SELECT c.DocumentType_Id FROM cwatis.documenttypes c JOIN sub ON c.ParentId = sub.id
+            )
+            SELECT id FROM sub) t ON t.id = s.DocumentType_id
+      JOIN cwatis.documentstatus_base b ON b.DocumentStatus_Code = s.DocumentStatus_Code
+      JOIN cwatis.documentstatuses p    ON p.DocumentType_id = s.DocumentType_id
+                                       AND p.DocumentStatus_Code = b.Parent_Code
+       SET s.Parent_Status_Id = p.DocumentStatus_Id
+     WHERE s.Parent_Status_Id IS NULL
+       AND (s.DocumentStatus_Code = v_code OR b.Parent_Code = v_code);
   END IF;
   COMMIT;
 

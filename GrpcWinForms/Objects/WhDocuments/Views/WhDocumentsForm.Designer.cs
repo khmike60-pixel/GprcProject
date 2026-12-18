@@ -61,6 +61,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             DeleteToolStripButton = new ToolStripButton();
             RefreshToolStripButton = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
+            StatusesToolStripButton = new ToolStripButton();
             panel1 = new Panel();
             tbType = new TreeBox(components);
             lStockFrom = new C1.Win.Input.C1Label();
@@ -241,7 +242,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { NewToolStripButton, DoubleToolStripButton, EditToolStripButton, DeleteToolStripButton, RefreshToolStripButton, toolStripSeparator1 });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { NewToolStripButton, DoubleToolStripButton, EditToolStripButton, DeleteToolStripButton, RefreshToolStripButton, toolStripSeparator1, StatusesToolStripButton });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(1101, 31);
@@ -298,6 +299,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             // 
             toolStripSeparator1.Name = "toolStripSeparator1";
             toolStripSeparator1.Size = new Size(6, 31);
+            // 
+            // StatusesToolStripButton
+            // 
+            StatusesToolStripButton.Image = Properties.Resources.icons8_checklist_50_2;
+            StatusesToolStripButton.Name = "StatusesToolStripButton";
+            StatusesToolStripButton.Size = new Size(80, 28);
+            StatusesToolStripButton.Text = "Статусы";
+            StatusesToolStripButton.ToolTipText = "Статусы документа";
             // 
             // panel1
             // 
@@ -531,6 +540,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         private ToolStripButton DeleteToolStripButton;
         private ToolStripButton RefreshToolStripButton;
         private ToolStripSeparator toolStripSeparator1;
+        private ToolStripButton StatusesToolStripButton;
         private Panel panel1;
         private C1.Win.Input.C1Label c1Label1;
         private SmartLib.PeriodBox periodBox;

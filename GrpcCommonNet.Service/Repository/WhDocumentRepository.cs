@@ -14,6 +14,7 @@ namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
     /// Складские документы (cwatis.wh_documents, wh_document_lines, whdocument_status_marks).
+    /// Статусы: GetStatusMarksAsync / SetStatusesAsync (процедуры WhDoc_GetStatusMarks / WhDoc_SetStatuses).
     /// Чтение — SQL в репозитории; запись — процедуры Sql/WhDocuments/WhDoc_*.
     /// Создание и изменение идут одной транзакцией: заголовок, затем каждая строка.
     /// После записи документ перечитывается из БД: его могут изменить процедуры и триггеры.
@@ -35,7 +36,6 @@ namespace GrpcCommonNet.Service.Repository
         {
             "order", "name", "quantity", "price", "amount", "vat_prc", "sum_vat", "sum", "comment"
         };
-        private const string StatusMarksField = "status_marks";
 
         private readonly string _connectionString;
         private readonly ILogger<WhDocumentRepository> _logger;
@@ -49,7 +49,7 @@ namespace GrpcCommonNet.Service.Repository
         #region чтение
 
         /// <summary>
-        /// Список документов: заголовки и итоги по строкам, без строк и дат статусов.
+        /// Список документов: заголовки и итоги по строкам, без строк.
         /// Отбор по ветке типов (type_code и все подчинённые типы), датам, контрагентам,
         /// местам (с вложенными), вхождению номера и статусу. Пустые значения — без отбора.
         /// </summary>
@@ -136,8 +136,8 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Один документ. Строки и даты статусов читаются, если маска пуста
-        /// или содержит "lines" / "status_marks". null — документа нет.
+        /// Один документ. Строки читаются, если маска пуста или содержит "lines".
+        /// null — документа нет. Отметки статусов — GetStatusMarksAsync.
         /// </summary>
         public async Task<WhDocumentModel?> GetByIdAsync(int id, FieldMask? mask = null)
         {
@@ -269,34 +269,154 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        #endregion
+
+        #region статусы
+
         /// <summary>
-        /// Перевод в статус по разрешённым переходам (cwatis.WhDoc_SetStatus, своя транзакция).
-        /// Возвращает документ, перечитанный из БД.
+        /// Отметки всех статусов типа документа и разрешённые переходы (cwatis.WhDoc_GetStatusMarks).
+        /// Нет документа — исключение «Документ не найден».
         /// </summary>
-        public async Task<WhDocumentModel> SetStatusAsync(int id, int statusId, UserData user)
+        public async Task<DocumentStatusMarks> GetStatusMarksAsync(int id)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-
-                using (var cmd = new MySqlCommand("cwatis.WhDoc_SetStatus", conn))
-                {
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("p_id", id);
-                    cmd.Parameters.AddWithValue("p_status_id", statusId);
-                    AddUser(cmd, user);
-                    await cmd.ExecuteNonQueryAsync();
-                }
-
-                return await ReadDocumentAsync(conn, id, null)
-                    ?? throw new InvalidOperationException("Документ не найден");
+                return await ReadStatusMarksAsync(conn, null, id);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in SetStatusAsync: " + ex.Message);
+                _logger.LogError(ex, "Error in GetStatusMarksAsync: " + ex.Message);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Смена статусов последовательностью шагов (cwatis.WhDoc_SetStatuses) одной транзакцией.
+        /// Даты шагов приходят в UTC и передаются в процедуру местным временем сервера.
+        /// Возвращает отметки, перечитанные из БД.
+        /// </summary>
+        public async Task<DocumentStatusMarks> SetStatusesAsync(SetStatusesRequest request, UserData user)
+        {
+            try
+            {
+                if (request.DocumentId <= 0)
+                    throw new ArgumentException("Не указан документ");
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    using var cmd = new MySqlCommand("cwatis.WhDoc_SetStatuses", conn, tx);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_id", request.DocumentId);
+                    cmd.Parameters.AddWithValue("p_expected_status_id", request.ExpectedStatusId);
+                    cmd.Parameters.AddWithValue("p_steps", StepsJson(request.Steps));
+                    AddUser(cmd, user);
+                    await cmd.ExecuteNonQueryAsync();
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                var marks = await ReadStatusMarksAsync(conn, null, request.DocumentId);
+                marks.LinkedDocumentIds.AddRange(await ReadLinkedIdsAsync(conn, request.DocumentId));
+                return marks;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in SetStatusesAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Связанные документы: заявка-основание (Request_Id) и документы по этому документу.
+        /// Правила статусов (documentstatus_actions) могли их изменить или создать.
+        /// </summary>
+        private static async Task<List<int>> ReadLinkedIdsAsync(MySqlConnection conn, int id)
+        {
+            var ids = new List<int>();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT d.Request_Id AS Id FROM cwatis.wh_documents d
+                 WHERE d.WhDocument_Id = @Id AND d.Request_Id IS NOT NULL
+                UNION
+                SELECT d.WhDocument_Id FROM cwatis.wh_documents d
+                 WHERE d.Request_Id = @Id";
+            cmd.Parameters.AddWithValue("@Id", id);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())
+                ids.Add(Convert.ToInt32(rdr["Id"]));
+            return ids;
+        }
+
+        /// <summary>Шаги в JSON для WhDoc_SetStatuses: [{"status_id":201,"status_date":"2026-12-17 15:00:00"}, ...].</summary>
+        private static string StepsJson(IEnumerable<StatusStep> steps)
+        {
+            var sb = new StringBuilder("[");
+            bool first = true;
+            foreach (var step in steps)
+            {
+                if (!first) sb.Append(',');
+                first = false;
+                sb.Append("{\"status_id\":").Append(step.StatusId).Append(",\"status_date\":");
+                if (step.StatusDate == null)
+                    sb.Append("null");
+                else
+                    sb.Append('"').Append(step.StatusDate.ToDateTime().ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")).Append('"');
+                sb.Append('}');
+            }
+            return sb.Append(']').ToString();
+        }
+
+        /// <summary>Два результата WhDoc_GetStatusMarks: отметки статусов и переходы.</summary>
+        private static async Task<DocumentStatusMarks> ReadStatusMarksAsync(MySqlConnection conn, MySqlTransaction? tx, int id)
+        {
+            var result = new DocumentStatusMarks { DocumentId = id };
+            using var cmd = new MySqlCommand("cwatis.WhDoc_GetStatusMarks", conn, tx);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("p_id", id);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())
+                result.Marks.Add(FillStatusMark(rdr));
+            if (await rdr.NextResultAsync())
+            {
+                while (await rdr.ReadAsync())
+                    result.Transitions.Add(new DocumentStatusTransition
+                    {
+                        FromStatusId = GetInt(rdr, "FromStatus_Id"),
+                        ToStatusId = GetInt(rdr, "ToStatus_Id")
+                    });
+            }
+            return result;
+        }
+
+        private static StatusMark FillStatusMark(DbDataReader rdr)
+        {
+            var mark = new StatusMark
+            {
+                Status = new DocumentStatus
+                {
+                    Id = GetInt(rdr, "DocumentStatus_Id"),
+                    ParentId = GetInt(rdr, "Parent_Status_Id"),
+                    Code = GetString(rdr, "DocumentStatus_Code"),
+                    IsBase = !IsNull(rdr, "DocumentStatus_Code"),
+                    Name = GetString(rdr, "DocumentStatus_Name"),
+                    Short = GetString(rdr, "DocumentStatus_Short"),
+                    Order = GetInt(rdr, "DocumentStatus_Order")
+                },
+                StatusDate = GetTimestamp(rdr, "status_date"),
+                IsCurrent = GetInt(rdr, "IsCurrent") != 0
+            };
+            if (mark.StatusDate != null)
+                mark.Audit = GetAudit(rdr, withUpdate: true);
+            return mark;
         }
 
         #endregion
@@ -636,15 +756,6 @@ namespace GrpcCommonNet.Service.Repository
              WHERE l.WhDocument_Id = @Id
              ORDER BY l.WhDocLine_Order";
 
-        private const string MarksSelect = @"
-            SELECT m.Mark_Id, m.DocumentStatus_Id, m.create_at, m.create_by, m.create_userid,
-                   s.DocumentType_id, s.DocumentStatus_Code, s.DocumentStatus_Name,
-                   s.DocumentStatus_Short, s.DocumentStatus_Order
-              FROM cwatis.whdocument_status_marks m
-              JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = m.DocumentStatus_Id
-             WHERE m.WhDocument_Id = @Id
-             ORDER BY s.DocumentStatus_Order";
-
         private static string LocationBranchCte(string name, string param) => $@"{name} AS (
                         SELECT l.location_id AS id FROM global_db.locations l WHERE l.location_id = {param}
                         UNION
@@ -677,16 +788,6 @@ namespace GrpcCommonNet.Service.Repository
                     doc.Lines.Add(FillLine(rdr));
             }
 
-            if (all || paths.Contains(StatusMarksField))
-            {
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = MarksSelect;
-                cmd.Parameters.AddWithValue("@Id", id);
-                using var rdr = await cmd.ExecuteReaderAsync();
-                while (await rdr.ReadAsync())
-                    doc.StatusMarks.Add(FillMark(rdr));
-            }
-
             return doc;
         }
 
@@ -707,8 +808,7 @@ namespace GrpcCommonNet.Service.Repository
                     Code = GetString(rdr, "DocumentType_Code"),
                     Form = GetString(rdr, "DocumentType_Form")
                 },
-                Created = GetChecked(rdr, "create_at", "create_by", "create_userid"),
-                Updated = GetChecked(rdr, "update_at", "update_by", "update_userid"),
+                Audit = GetAudit(rdr, withUpdate: true),
                 Amount = GetDecimalValue(rdr, "Tot_Amount"),
                 SumVat = GetDecimalValue(rdr, "Tot_SumVat"),
                 Sum = GetDecimalValue(rdr, "Tot_Sum")
@@ -778,8 +878,7 @@ namespace GrpcCommonNet.Service.Repository
                     Ikpu = GetString(rdr, "Good_Ikpu"),
                     UnitId = GetInt(rdr, "Good_UnitId")
                 },
-                Created = GetChecked(rdr, "create_at", "create_by", "create_userid"),
-                Updated = GetChecked(rdr, "update_at", "update_by", "update_userid")
+                Audit = GetAudit(rdr, withUpdate: true)
             };
 
             if (!IsNull(rdr, "UnitId"))
@@ -789,22 +888,6 @@ namespace GrpcCommonNet.Service.Repository
             }
             return line;
         }
-
-        private static WhDocumentStatusMark FillMark(DbDataReader rdr) => new()
-        {
-            Id = GetInt(rdr, "Mark_Id"),
-            Status = new DocumentStatus
-            {
-                Id = GetInt(rdr, "DocumentStatus_Id"),
-                DocumentTypeId = GetInt(rdr, "DocumentType_id"),
-                Code = GetString(rdr, "DocumentStatus_Code"),
-                IsBase = !IsNull(rdr, "DocumentStatus_Code"),
-                Name = GetString(rdr, "DocumentStatus_Name"),
-                Short = GetString(rdr, "DocumentStatus_Short"),
-                Order = GetInt(rdr, "DocumentStatus_Order")
-            },
-            Set = GetChecked(rdr, "create_at", "create_by", "create_userid")
-        };
 
         private static Location? GetLocation(DbDataReader rdr, string idField, string prefix)
         {
@@ -860,15 +943,30 @@ namespace GrpcCommonNet.Service.Repository
             };
         }
 
-        private static Checked? GetChecked(DbDataReader rdr, string atField, string byField, string userField)
+        /// <summary>
+        /// Аудит записи из колонок create_at/by/userid и (withUpdate) update_at/by/userid.
+        /// Все колонки пустые — null.
+        /// </summary>
+        private static AuditInfo? GetAudit(DbDataReader rdr, bool withUpdate)
         {
-            if (IsNull(rdr, atField) && IsNull(rdr, byField) && IsNull(rdr, userField)) return null;
-            return new Checked
+            bool noCreate = IsNull(rdr, "create_at") && IsNull(rdr, "create_by") && IsNull(rdr, "create_userid");
+            bool noUpdate = !withUpdate
+                || (IsNull(rdr, "update_at") && IsNull(rdr, "update_by") && IsNull(rdr, "update_userid"));
+            if (noCreate && noUpdate) return null;
+
+            var audit = new AuditInfo
             {
-                Id = GetInt(rdr, userField),
-                Symbol = GetString(rdr, byField),
-                Date = GetTimestamp(rdr, atField)
+                CreateAt = GetTimestamp(rdr, "create_at"),
+                CreateBy = GetString(rdr, "create_by"),
+                CreateUserid = GetInt(rdr, "create_userid")
             };
+            if (withUpdate)
+            {
+                audit.UpdateAt = GetTimestamp(rdr, "update_at");
+                audit.UpdateBy = GetString(rdr, "update_by");
+                audit.UpdateUserid = GetInt(rdr, "update_userid");
+            }
+            return audit;
         }
 
         #endregion

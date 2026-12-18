@@ -4,6 +4,8 @@ option csharp_namespace = "GrpcCommonNet.Library.Common";
 
 package Common;
 
+import "google/protobuf/timestamp.proto";
+
 //
 // Основные сообщения
 //
@@ -39,6 +41,18 @@ message UndeletedItem {
 message DecimalValue {
   int64 units = 1;  // целая часть + дробная без точки
   int32 scale = 2;  // степень для десятичной точки (кол-во знаков после запятой)
+}
+
+// Аудит записи: кто и когда создал и последним изменил запись.
+// Используется везде, где нужны «авторы» действий.
+// Даты — UTC; не передана — действия не было (или неизвестно).
+message AuditInfo {
+  google.protobuf.Timestamp create_at = 1;     // Когда создана запись
+  string create_by = 2;                        // Аббревиатура создателя
+  int32 create_userid = 3;                     // Id создателя (refers.m_user); 0 — неизвестен
+  google.protobuf.Timestamp update_at = 4;     // Когда запись изменена последний раз; нет — не изменялась
+  string update_by = 5;                        // Аббревиатура последнего редактора
+  int32 update_userid = 6;                     // Id последнего редактора; 0 — неизвестен
 }
 
 // Параметры постраничного вывода,например, { "page_number": 1, "page_size": 50 }

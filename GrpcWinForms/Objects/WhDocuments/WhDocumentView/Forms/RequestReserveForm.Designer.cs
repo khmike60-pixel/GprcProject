@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestReserveForm));
-            GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
+            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -62,6 +62,9 @@
             productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPage1 = new C1.Win.Command.C1DockingTabPage();
+            tsRequest = new ToolStrip();
+            tsRefresh = new ToolStripButton();
+            btnStatusesToolStrip = new ToolStripButton();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
@@ -89,6 +92,7 @@
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).BeginInit();
             c1DockingTab1.SuspendLayout();
             c1DockingTabPage1.SuspendLayout();
+            tsRequest.SuspendLayout();
             SuspendLayout();
             // 
             // c1SplitContainer1
@@ -100,7 +104,7 @@
             c1SplitContainer1.Name = "c1SplitContainer1";
             c1SplitContainer1.Panels.Add(spHead);
             c1SplitContainer1.Panels.Add(spDetails);
-            c1SplitContainer1.Size = new Size(1062, 488);
+            c1SplitContainer1.Size = new Size(1062, 514);
             c1SplitContainer1.TabIndex = 2;
             // 
             // spHead
@@ -113,11 +117,11 @@
             spHead.Controls.Add(gbBasic);
             spHead.Controls.Add(gbSenderRecipient);
             spHead.Controls.Add(gbRequest);
-            spHead.Height = 233;
+            spHead.Height = 246;
             spHead.Location = new Point(0, 21);
             spHead.MinHeight = 233;
             spHead.Name = "spHead";
-            spHead.Size = new Size(1062, 205);
+            spHead.Size = new Size(1062, 218);
             spHead.SizeRatio = 48.163D;
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
@@ -266,16 +270,16 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent3.CountryId = 0;
-            contragent3.CountrySymbol = "";
-            contragent3.Entity = null;
-            contragent3.Id = 0;
-            contragent3.Name = "";
-            contragent3.Person = null;
-            contragent3.Prefix = "";
-            contragent3.Taxno = "";
-            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent3;
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent1;
             cddSender.Size = new Size(309, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
@@ -300,16 +304,16 @@
             cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent1.CountryId = 0;
-            contragent1.CountrySymbol = "";
-            contragent1.Entity = null;
-            contragent1.Id = 0;
-            contragent1.Name = "";
-            contragent1.Person = null;
-            contragent1.Prefix = "";
-            contragent1.Taxno = "";
-            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent1;
+            contragent2.CountryId = 0;
+            contragent2.CountrySymbol = "";
+            contragent2.Entity = null;
+            contragent2.Id = 0;
+            contragent2.Name = "";
+            contragent2.Person = null;
+            contragent2.Prefix = "";
+            contragent2.Taxno = "";
+            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent2;
             cddRecipient.Size = new Size(308, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
@@ -422,10 +426,10 @@
             // spDetails
             // 
             spDetails.Controls.Add(productsGrid1);
-            spDetails.Height = 251;
-            spDetails.Location = new Point(0, 258);
+            spDetails.Height = 264;
+            spDetails.Location = new Point(0, 271);
             spDetails.Name = "spDetails";
-            spDetails.Size = new Size(1062, 230);
+            spDetails.Size = new Size(1062, 243);
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
@@ -434,16 +438,16 @@
             productsGrid1.Dock = DockStyle.Fill;
             productsGrid1.Location = new Point(0, 0);
             productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1062, 230);
+            productsGrid1.Size = new Size(1062, 243);
             productsGrid1.TabIndex = 0;
             // 
             // c1DockingTab1
             // 
             c1DockingTab1.Controls.Add(c1DockingTabPage1);
             c1DockingTab1.Dock = DockStyle.Fill;
-            c1DockingTab1.Location = new Point(0, 0);
+            c1DockingTab1.Location = new Point(0, 31);
             c1DockingTab1.Name = "c1DockingTab1";
-            c1DockingTab1.Size = new Size(1064, 516);
+            c1DockingTab1.Size = new Size(1064, 542);
             c1DockingTab1.TabIndex = 3;
             // 
             // c1DockingTabPage1
@@ -451,9 +455,36 @@
             c1DockingTabPage1.Controls.Add(c1SplitContainer1);
             c1DockingTabPage1.Location = new Point(1, 27);
             c1DockingTabPage1.Name = "c1DockingTabPage1";
-            c1DockingTabPage1.Size = new Size(1062, 488);
+            c1DockingTabPage1.Size = new Size(1062, 514);
             c1DockingTabPage1.TabIndex = 0;
             c1DockingTabPage1.Text = "Основное";
+            // 
+            // tsRequest
+            // 
+            tsRequest.ImageScalingSize = new Size(24, 24);
+            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnStatusesToolStrip });
+            tsRequest.Location = new Point(0, 0);
+            tsRequest.Name = "tsRequest";
+            tsRequest.Size = new Size(1064, 31);
+            tsRequest.TabIndex = 2;
+            tsRequest.Text = "toolStrip1";
+            // 
+            // tsRefresh
+            // 
+            tsRefresh.Alignment = ToolStripItemAlignment.Right;
+            tsRefresh.Image = Properties.Resources.icons8_refresh_50;
+            tsRefresh.ImageTransparentColor = Color.Magenta;
+            tsRefresh.Name = "tsRefresh";
+            tsRefresh.Size = new Size(89, 28);
+            tsRefresh.Text = "Обновить";
+            // 
+            // btnStatusesToolStrip
+            // 
+            btnStatusesToolStrip.Image = Properties.Resources.icons8_checklist_50_2;
+            btnStatusesToolStrip.Name = "btnStatusesToolStrip";
+            btnStatusesToolStrip.Size = new Size(80, 28);
+            btnStatusesToolStrip.Text = "Статусы";
+            btnStatusesToolStrip.ToolTipText = "Статусы документа";
             // 
             // RequestReserveForm
             // 
@@ -461,8 +492,9 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             CancelButton = btnCancel;
-            ClientSize = new Size(1064, 516);
+            ClientSize = new Size(1064, 573);
             Controls.Add(c1DockingTab1);
+            Controls.Add(tsRequest);
             MinimumSize = new Size(1080, 555);
             Name = "RequestReserveForm";
             StartPosition = FormStartPosition.CenterParent;
@@ -498,7 +530,10 @@
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).EndInit();
             c1DockingTab1.ResumeLayout(false);
             c1DockingTabPage1.ResumeLayout(false);
+            tsRequest.ResumeLayout(false);
+            tsRequest.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
@@ -533,5 +568,8 @@
         private Contragents.Components.CompanyDropDown cddSender;
         private GrpcWinForms.Controls.TreeBox.TreeBox tbStockRecipient;
         private C1.Win.Input.C1Label lStockRecipient;
+        private ToolStrip tsRequest;
+        private ToolStripButton tsRefresh;
+        private ToolStripButton btnStatusesToolStrip;
     }
 }

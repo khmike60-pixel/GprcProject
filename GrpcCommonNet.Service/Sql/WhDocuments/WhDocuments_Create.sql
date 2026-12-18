@@ -87,15 +87,21 @@ CREATE TABLE IF NOT EXISTS cwatis.whdocument_status_marks (
   Mark_Id            INT         NOT NULL AUTO_INCREMENT,
   WhDocument_Id      INT         NOT NULL,
   DocumentStatus_Id  INT         NOT NULL,
-  create_at          DATETIME    NOT NULL COMMENT 'Когда документ последний раз переведён в этот статус',
-  create_by          VARCHAR(10) NULL     COMMENT 'Аббревиатура пользователя',
-  create_userid      INT         NULL     COMMENT 'Пользователь (refers.m_user)',
+  status_date        DATETIME    NULL     COMMENT 'Дата вступления статуса в силу; NULL — статус не установлен',
+  create_at          DATETIME    NULL     COMMENT 'Когда документ переведён в статус (запись отметки)',
+  create_by          VARCHAR(10) NULL     COMMENT 'Кто перевёл в статус: аббревиатура',
+  create_userid      INT         NULL     COMMENT 'Кто перевёл в статус (refers.m_user)',
+  update_at          DATETIME    NULL     COMMENT 'Когда последний раз изменена дата статуса',
+  update_by          VARCHAR(10) NULL     COMMENT 'Кто изменил дату статуса: аббревиатура',
+  update_userid      INT         NULL     COMMENT 'Кто изменил дату статуса (refers.m_user)',
   PRIMARY KEY (Mark_Id),
   UNIQUE KEY uq_whdoc_status (WhDocument_Id, DocumentStatus_Id),
   KEY ix_wsm_status (DocumentStatus_Id),
   KEY ix_wsm_user (create_userid),
-  CONSTRAINT fk_wsm_doc    FOREIGN KEY (WhDocument_Id)     REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
-  CONSTRAINT fk_wsm_status FOREIGN KEY (DocumentStatus_Id) REFERENCES cwatis.documentstatuses (DocumentStatus_Id),
-  CONSTRAINT fk_wsm_user   FOREIGN KEY (create_userid)     REFERENCES refers.m_user (UserId) ON DELETE SET NULL
+  KEY ix_wsm_upd_user (update_userid),
+  CONSTRAINT fk_wsm_doc      FOREIGN KEY (WhDocument_Id)     REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
+  CONSTRAINT fk_wsm_status   FOREIGN KEY (DocumentStatus_Id) REFERENCES cwatis.documentstatuses (DocumentStatus_Id),
+  CONSTRAINT fk_wsm_user     FOREIGN KEY (create_userid)     REFERENCES refers.m_user (UserId) ON DELETE SET NULL,
+  CONSTRAINT fk_wsm_upd_user FOREIGN KEY (update_userid)     REFERENCES refers.m_user (UserId) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3
-  COMMENT='Последняя дата каждого статуса складского документа';
+  COMMENT='Отметки статусов складского документа: по строке на каждый статус типа';

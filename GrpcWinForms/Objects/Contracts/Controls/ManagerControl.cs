@@ -61,8 +61,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
             // Инициатор, Исполнитель, Создатель
             smartBoxInitiator.SetSelectedItemBox(_contract.Initiator, "Id");
             smartBoxExecutor.SetSelectedItemBox(_contract.Executor, "Id");
-            if (_contract.Metadata == null) _contract.Metadata = new Metadata();
-            smartBoxCreator.SetSelectedItemBox(_contract.Metadata.CreateBy, "Id");
+            if (_contract.Audit == null) _contract.Audit = new GrpcCommonNet.Library.Common.AuditInfo();
+            smartBoxCreator.SetSelectedItemBox(_contract.Audit.CreateBy, "Id");
 
             // Менеджерский тип
             cbProjectType.Items.Clear();

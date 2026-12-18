@@ -31,11 +31,11 @@
             lNameStatus = new C1.Win.Input.C1Label();
             chkSelected = new C1.Win.Input.C1CheckBox();
             dtSelected = new C1.Win.Calendar.C1DateEdit();
-            dtMetaData = new C1.Win.Calendar.C1DateEdit();
+            dtAuditInfo = new C1.Win.Calendar.C1DateEdit();
             ((System.ComponentModel.ISupportInitialize)lNameStatus).BeginInit();
             ((System.ComponentModel.ISupportInitialize)chkSelected).BeginInit();
             ((System.ComponentModel.ISupportInitialize)dtSelected).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)dtMetaData).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dtAuditInfo).BeginInit();
             SuspendLayout();
             // 
             // lNameStatus
@@ -63,22 +63,22 @@
             dtSelected.Size = new Size(100, 23);
             dtSelected.TabIndex = 2;
             // 
-            // dtMetaData
+            // dtAuditInfo
             // 
-            dtMetaData.ButtonsSettings.UpDownButton.Visible = false;
-            dtMetaData.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtMetaData.Location = new Point(358, 4);
-            dtMetaData.Name = "dtMetaData";
-            dtMetaData.ReadOnly = true;
-            dtMetaData.Size = new Size(100, 23);
-            dtMetaData.TabIndex = 2;
+            dtAuditInfo.ButtonsSettings.UpDownButton.Visible = false;
+            dtAuditInfo.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtAuditInfo.Location = new Point(358, 4);
+            dtAuditInfo.Name = "dtAuditInfo";
+            dtAuditInfo.ReadOnly = true;
+            dtAuditInfo.Size = new Size(100, 23);
+            dtAuditInfo.TabIndex = 2;
             // 
             // StatusControl
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             AutoSize = true;
-            Controls.Add(dtMetaData);
+            Controls.Add(dtAuditInfo);
             Controls.Add(dtSelected);
             Controls.Add(chkSelected);
             Controls.Add(lNameStatus);
@@ -87,7 +87,7 @@
             ((System.ComponentModel.ISupportInitialize)lNameStatus).EndInit();
             ((System.ComponentModel.ISupportInitialize)chkSelected).EndInit();
             ((System.ComponentModel.ISupportInitialize)dtSelected).EndInit();
-            ((System.ComponentModel.ISupportInitialize)dtMetaData).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dtAuditInfo).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -97,6 +97,6 @@
         private C1.Win.Input.C1Label lNameStatus;
         private C1.Win.Input.C1CheckBox chkSelected;
         private C1.Win.Calendar.C1DateEdit dtSelected;
-        private C1.Win.Calendar.C1DateEdit dtMetaData;
+        private C1.Win.Calendar.C1DateEdit dtAuditInfo;
     }
 }

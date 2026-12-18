@@ -5,7 +5,6 @@ using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Service.Models;
 using Microsoft.AspNetCore.Authorization;
 using System.Diagnostics.Eventing.Reader;
-using Metadata = GrpcCommonNet.Library.Contract.Metadata;
 using Status = GrpcCommonNet.Library.Common.Status;
 
 
@@ -153,7 +152,7 @@ public class ContractServiceImpl : ContractServices.ContractServicesBase
 
         try
         {
-            request.Contract.Metadata = new Metadata()
+            request.Contract.Audit = new AuditInfo()
             { 
                  CreateAt = DateTime.Now.ToUniversalTime().ToTimestamp(),
                  CreateBy = userData.UserCode,

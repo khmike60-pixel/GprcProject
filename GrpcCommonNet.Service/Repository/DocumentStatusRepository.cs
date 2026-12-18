@@ -220,8 +220,18 @@ namespace GrpcCommonNet.Service.Repository
                 Short = rdr["DocumentStatus_Short"] == DBNull.Value ? "" : rdr["DocumentStatus_Short"].ToString() ?? "",
                 Order = rdr["DocumentStatus_Order"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["DocumentStatus_Order"]),
                 Code = rdr["DocumentStatus_Code"] == DBNull.Value ? "" : rdr["DocumentStatus_Code"].ToString() ?? "",
-                IsBase = rdr["IsBase"] != DBNull.Value && Convert.ToInt32(rdr["IsBase"]) != 0
+                IsBase = rdr["IsBase"] != DBNull.Value && Convert.ToInt32(rdr["IsBase"]) != 0,
+                ParentId = HasColumn(rdr, "Parent_Status_Id") && rdr["Parent_Status_Id"] != DBNull.Value
+                    ? Convert.ToInt32(rdr["Parent_Status_Id"]) : 0
             };
+        }
+
+        private static bool HasColumn(DbDataReader rdr, string name)
+        {
+            for (int i = 0; i < rdr.FieldCount; i++)
+                if (string.Equals(rdr.GetName(i), name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
         }
 
         #endregion

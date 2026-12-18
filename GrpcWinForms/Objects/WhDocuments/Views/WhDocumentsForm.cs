@@ -7,6 +7,8 @@ using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Presenters;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
 using GrpcWinForms.Objects.Stocks.Repositories;
+using GrpcWinForms.Objects.Statuses.Sources;
+using GrpcWinForms.Objects.Statuses.Views;
 
 
 //using GrpcWinForms.Objects.WhDocuments.Repositories;
@@ -98,6 +100,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         public event EventHandler? EditRequested;
         public event EventHandler? DeleteRequested;
         public event EventHandler? RefreshRequested;
+        public event EventHandler? StatusesRequested;
         public event EventHandler? CurrentDocumentChanged;
 
         public WhDocumentsForm()
@@ -111,6 +114,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             EditToolStripButton.Click += (s, e) => EditRequested?.Invoke(this, EventArgs.Empty);
             DeleteToolStripButton.Click += (s, e) => DeleteRequested?.Invoke(this, EventArgs.Empty);
             RefreshToolStripButton.Click += (s, e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
+            StatusesToolStripButton.Click += (s, e) => StatusesRequested?.Invoke(this, EventArgs.Empty);
             gridStockOperation.DoubleClick += gridStockOperation_DoubleClick;
             FormClosed += (s, e) => _presenter.Dispose();       // отписка от событий документов
         }
@@ -274,6 +278,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 form.Show(this);
             }
         }
+
+        public bool EditStatuses(WhDocument document) =>
+            SetStatusForm.Edit(this, new WhDocumentStatusSource(document));
 
         public void RunOnUiThread(Action action)
         {

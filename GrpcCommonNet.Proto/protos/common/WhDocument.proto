@@ -14,13 +14,6 @@ import "protos/common/contract.proto";       // Contract.Contract
 
 package Common;
 
-// Последняя дата статуса документа (whdocument_status_marks)
-message WhDocumentStatusMark {
-	int32 id = 1;
-	Common.DocumentStatus status = 2;
-	Common.Checked set = 3;								// кто (id, аббревиатура) и когда последний раз перевёл в статус
-}
-
 // Строка складского документа (wh_document_lines)
 message WhDocumentLine {
 	int32 id = 1;
@@ -36,8 +29,8 @@ message WhDocumentLine {
 	int32 order = 11;									// № строки
 	string name = 12;									// наименование в строке документа
 	string comment = 13;
-	Common.Checked created = 14;
-	Common.Checked updated = 15;
+	Common.AuditInfo audit = 14;						// кто и когда создал и изменил строку
+	reserved 15;
 }
 
 // Складской документ (wh_documents)
@@ -58,10 +51,10 @@ message WhDocument {
 	WhDocument basis = 14;								// документ-основание: id, тип, номер, дата
 	Common.Currency currency = 15;						// валюта сумм
 	string comment = 16;								// Комментарий
-	Common.Checked created = 17;						// дата ввода = created.date
-	Common.Checked updated = 18;
+	Common.AuditInfo audit = 17;						// кто и когда создал и изменил; дата ввода = audit.create_at
+	reserved 18;
 	repeated WhDocumentLine lines = 19;					// только в ответе на чтение одного документа
-	repeated WhDocumentStatusMark status_marks = 20;	// только в ответе на чтение одного документа
+	reserved 20;										// было status_marks: отметки статусов — GetWhDocumentStatusMarks
 	Common.DecimalValue amount = 21;					// итоги по строкам (для списка)
 	Common.DecimalValue sum_vat = 22;					// итоги по строкам (для списка)
 	Common.DecimalValue sum = 23;

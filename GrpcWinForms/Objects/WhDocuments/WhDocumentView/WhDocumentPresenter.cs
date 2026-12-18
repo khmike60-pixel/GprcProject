@@ -4,6 +4,8 @@ using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories;
 using GrpcWinForms.Models;
+using GrpcWinForms.Objects.Statuses.Sources;
+using GrpcWinForms.Objects.Statuses.Views;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
@@ -45,6 +47,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             this.view.ApplyClicked += async (s, e) => await SaveHeaderAsync(close: false);
             this.view.CancelClicked += (s, e) => this.view.CloseWithResult(System.Windows.Forms.DialogResult.Cancel);
             this.view.HeaderChanged += (s, e) => UpdateButtons();
+            this.view.StatusesClicked += OnStatusesClicked;
 
             this.view.LinesGrid.AddRequested += async (s, e) =>
                 await SaveLinesAsync(() => WhDocumentsRepository.AddLinesAsync(this.view.Document.Id, e.Lines), "добавлении строк");
@@ -188,9 +191,45 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.TbPlaceTo.TreeView.SelectionChanged += (s, e) => placeToChanged = true;
 
             view.ApplyVisible = !view.IsNew;
+            view.StatusesEnabled = !view.IsNew && document.Id > 0;
             savedHeader = CaptureHeader();
             loaded = true;
             UpdateButtons();
+        }
+
+        /// <summary>
+        /// Форма статусов. После записи документ перечитывается: от статуса зависит,
+        /// можно ли править строки. Список переизобразит документ по событию из WhDocumentStatusSource.
+        /// </summary>
+        private async void OnStatusesClicked(object? sender, EventArgs e)
+        {
+            WhDocument document = view.Document;
+            if (view.IsNew || document == null || document.Id <= 0) return;
+
+            try
+            {
+                if (!SetStatusForm.Edit(view as System.Windows.Forms.IWin32Window, new WhDocumentStatusSource(document)))
+                    return;
+
+                Utils.SetBusy(true, view);
+                try
+                {
+                    WhDocument loaded = await WhDocumentsRepository.GetAsync(document.Id);
+                    if (string.IsNullOrWhiteSpace(loaded.Type?.Form) && document.Type != null)
+                        loaded.Type = document.Type;
+                    view.Document = loaded;
+                    view.LinesGrid.SetLines(loaded.Lines);
+                    view.LinesGrid.ReadOnly = !CanEditLines(loaded);
+                }
+                finally
+                {
+                    Utils.SetBusy(false, view);
+                }
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при обновлении документа: " + ex.Message, "Статусы документа");
+            }
         }
 
         private bool CanEditLines(WhDocument document) =>
@@ -281,6 +320,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 // Форма остаётся открытой: документ создан или изменения применены
                 if (isNew) view.Text = view.Text.Replace(" (новый)", string.Empty);
                 view.ApplyVisible = true;
+                view.StatusesEnabled = true;
                 view.LinesGrid.SetLines(saved.Lines);
                 view.LinesGrid.ReadOnly = !CanEditLines(saved);
                 savedHeader = CaptureHeader();

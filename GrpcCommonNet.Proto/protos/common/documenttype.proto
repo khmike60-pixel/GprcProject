@@ -5,6 +5,7 @@ option csharp_namespace = "GrpcCommonNet.Library.Common";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "protos/common/tree.proto";
+import "protos/common/general.proto";		// AuditInfo
 
 package Common;
 
@@ -45,6 +46,7 @@ message DocumentStatus {
 	int32 order = 5;					// Порядок сортировки статусов документа
 	string code = 6;					// Код базового статуса (DRAFT, CONFIRMED, EXECUTED, REJECTED, CANCELLED); пусто — небазовый статус. Не меняется
 	bool is_base = 7;					// Базовый статус: есть код, его обрабатывает программа
+	int32 parent_id = 8;				// Родительский статус в дереве статусов типа (Parent_Status_Id); 0 — корень (DRAFT)
 }
 
 // Разрешённый переход между статусами одного типа документа.
@@ -53,4 +55,52 @@ message DocumentStatusTransition {
 	int32 id = 1;						// Идентификатор перехода
 	int32 from_status_id = 2;			// Из какого статуса
 	int32 to_status_id = 3;				// В какой статус
+}
+
+//
+// Статусы документа (общие для всех видов документов: складских, договоров и т.д.)
+//
+// У документа по одной отметке на каждый статус его типа. Установлены ровно статусы
+// пути по дереву (DocumentStatus.parent_id) от корня (DRAFT) до текущего статуса.
+// Любое изменение — перевод в новый текущий статус S:
+//   отметка статуса T — S = T; снятие отметки X — S = родитель X;
+//   S = текущий — изменение даты текущего статуса.
+// Перевод разрешён, если есть переход (DocumentStatusTransition) из текущего статуса в S.
+//
+
+// Отметка одного статуса документа.
+message StatusMark {
+	DocumentStatus status = 1;							// Статус (с parent_id)
+	google.protobuf.Timestamp status_date = 2;			// Дата вступления статуса в силу (вводит пользователь); нет — статус не установлен
+	Common.AuditInfo audit = 3;							// create_* — кто и когда перевёл в статус; update_* — кто и когда последний раз менял дату. Нет — не установлен
+	bool is_current = 4;								// Текущий статус документа (последний на пути установленных)
+}
+
+// Всё, что нужно форме статусов, одним ответом.
+message DocumentStatusMarks {
+	int32 document_id = 1;								// Документ
+	repeated StatusMark marks = 2;						// Отметки всех статусов типа документа в порядке order; ровно одна is_current
+	repeated DocumentStatusTransition transitions = 3;	// Разрешённые переходы между статусами типа (id перехода не заполняется)
+	repeated int32 linked_document_ids = 4;				// Только в ответе на запись: связанные документы (основание и документы по нему),
+														// которые могли измениться или появиться по правилам статусов — их нужно переизобразить
+}
+
+// Один шаг смены статуса: перевод документа в новый текущий статус.
+// Шаги идут в том порядке, в каком пользователь ставил и снимал отметки и менял даты.
+message StatusStep {
+	int32 status_id = 1;								// Статус, который станет текущим после шага (= текущий — изменение даты)
+	google.protobuf.Timestamp status_date = 2;			// Дата для заполняемых шагом отметок (статус и его неотмеченные предки) или новая дата текущего; при снятии отметки не передаётся
+}
+
+// Запись статусов документа: все шаги одной транзакцией.
+message SetStatusesRequest {
+	int32 document_id = 1;								// Документ
+	int32 expected_status_id = 2;						// Текущий статус на момент открытия формы; на сервере другой — запрос отклоняется, ничего не пишется
+	repeated StatusStep steps = 3;						// Шаги по порядку; пусто — изменений нет
+}
+
+// Ответ с отметками статусов (чтение и запись; после записи — перечитанные из БД).
+message DocumentStatusMarksResponse {
+	Common.Result result = 1;
+	DocumentStatusMarks marks = 2;
 }

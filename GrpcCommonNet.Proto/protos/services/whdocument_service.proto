@@ -6,16 +6,17 @@ import "google/protobuf/timestamp.proto";
 import "google/protobuf/field_mask.proto";
 import "protos/common/general.proto";
 import "protos/common/WhDocument.proto";
+import "protos/common/documenttype.proto";	// StatusMark, SetStatusesRequest
 
 package whdocument;
 
 // Складские документы (wh_documents, wh_document_lines, whdocument_status_marks).
-// Create, Update и SetStatus возвращают документ, перечитанный из БД после сохранения:
+// Create и Update возвращают документ, перечитанный из БД после сохранения:
 // его могут изменить процедуры и триггеры.
 service WhDocumentServices {
-	// Список документов: заголовки и итоги, без строк и дат статусов
+	// Список документов: заголовки и итоги, без строк
 	rpc GetWhDocuments(WhDocumentFilterRequest) returns (ListWhDocumentResponse);
-	// Один документ со строками и датами статусов
+	// Один документ со строками
 	rpc GetWhDocument(WhDocumentRequest) returns (WhDocumentResponse);
 	// Создание: заголовок и строки одной транзакцией; начальный статус — DRAFT
 	rpc CreateWhDocument(SaveWhDocumentRequest) returns (WhDocumentResponse);
@@ -23,8 +24,11 @@ service WhDocumentServices {
 	rpc UpdateWhDocument(SaveWhDocumentRequest) returns (WhDocumentResponse);
 	// Единственный метод удаления: один документ — список из одного элемента
 	rpc DeleteIdsWhDocument(DeleteIdsWhDocumentRequest) returns (UndeletedIdsWhDocumentResponse);
-	// Перевод в другой статус по разрешённым переходам, с записью даты статуса
-	rpc SetWhDocumentStatus(SetWhDocumentStatusRequest) returns (WhDocumentResponse);
+
+	// Статусы документа: отметки всех статусов типа и разрешённые переходы
+	rpc GetWhDocumentStatusMarks(WhDocumentRequest) returns (Common.DocumentStatusMarksResponse);
+	// Смена статусов последовательностью шагов одной транзакцией; возвращает отметки, перечитанные из БД
+	rpc SetWhDocumentStatuses(Common.SetStatusesRequest) returns (Common.DocumentStatusMarksResponse);
 
 	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
 	// Добавление строк в конец документа (order = 0 — следующий номер)
@@ -75,11 +79,6 @@ message DeleteIdsWhDocumentRequest {
 message UndeletedIdsWhDocumentResponse {
 	Common.Result result = 1;
 	repeated Common.UndeletedItem undeleted = 2;		// Не удалённые id с причиной
-}
-
-message SetWhDocumentStatusRequest {
-	int32 id = 1;										// документ
-	int32 status_id = 2;								// новый статус (из переходов текущего)
 }
 
 message CreateWhDocumentLinesRequest {

@@ -17,7 +17,6 @@ using System.Reflection.Metadata;
 using System.Text;
 using System.Xml.Linq;
 using Contract = GrpcCommonNet.Library.Contract.Contract;
-using Metadata = GrpcCommonNet.Library.Contract.Metadata;
 
 public class ContractRepository
 {
@@ -358,9 +357,9 @@ public class ContractRepository
                 p.AddWithValue("@ProjTypes", contract.ProjectType.ToString()); // Enum в строку
                 p.AddWithValue("@TemplDocId", null);               // _contract.TemplDocId
                 p.AddWithValue("@Comment", contract.Comment);
-                p.AddWithValue("@UpdateAt", SetDateTime(contract.Metadata?.UpdateAt));
-                p.AddWithValue("@UpdateBy", contract.Metadata?.UpdateBy);
-                p.AddWithValue("@UpdateUid", contract.Metadata?.UpdateUserid == 0 ? null : contract.Metadata?.UpdateUserid);
+                p.AddWithValue("@UpdateAt", SetDateTime(contract.Audit?.UpdateAt));
+                p.AddWithValue("@UpdateBy", contract.Audit?.UpdateBy);
+                p.AddWithValue("@UpdateUid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid);
                 p.AddWithValue("@SignPlaceId", contract.PlaceSigned?.Id);
 
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -536,9 +535,9 @@ public class ContractRepository
                 p.AddWithValue("@ProjTypes", contract.ProjectType.ToString()); // Enum в строку
                 p.AddWithValue("@TemplDocId", null);               // _contract.TemplDocId
                 p.AddWithValue("@Comment", contract.Comment);
-                p.AddWithValue("@CreateAt", SetDateTime(contract.Metadata?.CreateAt));
-                p.AddWithValue("@CreateBy", contract.Metadata?.CreateBy);
-                p.AddWithValue("@CreateUid", contract.Metadata?.CreateUserid == 0 ? null : contract.Metadata?.CreateUserid);
+                p.AddWithValue("@CreateAt", SetDateTime(contract.Audit?.CreateAt));
+                p.AddWithValue("@CreateBy", contract.Audit?.CreateBy);
+                p.AddWithValue("@CreateUid", contract.Audit?.CreateUserid == 0 ? null : contract.Audit?.CreateUserid);
                 p.AddWithValue("@SignPlaceId", contract.PlaceSigned?.Id);
 
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -1112,27 +1111,27 @@ public class ContractRepository
                     break;
                 case "create_at":
                     updateFields.Add("create_at = @create_at");
-                    parameters.Add(new MySqlParameter("@create_at", contract.Metadata?.CreateAt.ToDateTime().ToLocalTime()));
+                    parameters.Add(new MySqlParameter("@create_at", contract.Audit?.CreateAt.ToDateTime().ToLocalTime()));
                     break;
                 case "create_by":
                     updateFields.Add("create_by = @create_by");
-                    parameters.Add(new MySqlParameter("@create_by", contract.Metadata?.CreateBy));
+                    parameters.Add(new MySqlParameter("@create_by", contract.Audit?.CreateBy));
                     break;
                 case "create_userid":
                     updateFields.Add("create_userid = @create_userid");
-                    parameters.Add(new MySqlParameter("@create_userid", contract.Metadata?.CreateUserid == 0? null: contract.Metadata?.CreateUserid));
+                    parameters.Add(new MySqlParameter("@create_userid", contract.Audit?.CreateUserid == 0? null: contract.Audit?.CreateUserid));
                     break;
                 case "update_at":
                     updateFields.Add("update_at = @update_at");
-                    parameters.Add(new MySqlParameter("@update_at", contract.Metadata?.UpdateAt.ToDateTime().ToLocalTime()));
+                    parameters.Add(new MySqlParameter("@update_at", contract.Audit?.UpdateAt.ToDateTime().ToLocalTime()));
                     break;
                 case "update_by":
                     updateFields.Add("update_by = @update_by");
-                    parameters.Add(new MySqlParameter("@update_by", contract.Metadata?.UpdateBy));
+                    parameters.Add(new MySqlParameter("@update_by", contract.Audit?.UpdateBy));
                     break;
                 case "update_userid":
                     updateFields.Add("update_userid = @update_userid");
-                    parameters.Add(new MySqlParameter("@update_userid", contract.Metadata?.UpdateUserid == 0 ? null : contract.Metadata?.UpdateUserid));
+                    parameters.Add(new MySqlParameter("@update_userid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid));
                     break;
                 case "Contract_SignPlaceId":
                     updateFields.Add("Contract_SignPlaceId = @Contract_SignPlaceId");
@@ -1272,17 +1271,17 @@ public class ContractRepository
         updateFields.Add("Comment = @Comment");
         parameters.Add(new MySqlParameter("@Comment", contract.Comment));
         updateFields.Add("create_at = @create_at");
-        parameters.Add(new MySqlParameter("@create_at", contract.Metadata?.CreateAt.ToDateTime().ToLocalTime()));
+        parameters.Add(new MySqlParameter("@create_at", contract.Audit?.CreateAt.ToDateTime().ToLocalTime()));
         updateFields.Add("create_by = @create_by");
-        parameters.Add(new MySqlParameter("@create_by", contract.Metadata?.CreateBy));
+        parameters.Add(new MySqlParameter("@create_by", contract.Audit?.CreateBy));
         updateFields.Add("create_userid = @create_userid");
-        parameters.Add(new MySqlParameter("@create_userid", contract.Metadata?.CreateUserid == 0 ? null : contract.Metadata?.CreateUserid));
+        parameters.Add(new MySqlParameter("@create_userid", contract.Audit?.CreateUserid == 0 ? null : contract.Audit?.CreateUserid));
         updateFields.Add("update_at = @update_at");
-        parameters.Add(new MySqlParameter("@update_at", contract.Metadata?.UpdateAt.ToDateTime().ToLocalTime()));
+        parameters.Add(new MySqlParameter("@update_at", contract.Audit?.UpdateAt.ToDateTime().ToLocalTime()));
         updateFields.Add("update_by = @update_by");
-        parameters.Add(new MySqlParameter("@update_by", contract.Metadata?.UpdateBy));
+        parameters.Add(new MySqlParameter("@update_by", contract.Audit?.UpdateBy));
         updateFields.Add("update_userid = @update_userid");
-        parameters.Add(new MySqlParameter("@update_userid", contract.Metadata?.UpdateUserid == 0 ? null : contract.Metadata?.UpdateUserid));
+        parameters.Add(new MySqlParameter("@update_userid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid));
         updateFields.Add("Contract_SignPlaceId = @Contract_SignPlaceId");
         parameters.Add(new MySqlParameter("@Contract_SignPlaceId", contract.PlaceSigned?.Id == 0 ? null : contract.PlaceSigned?.Id));
         return updateFields;
@@ -1370,21 +1369,21 @@ public class ContractRepository
         var createAtObj = GetDateTime(rdr, "create_at");
         var updateAtObj = GetDateTime(rdr, "update_at");
 
-        contract.Metadata = new Metadata();
+        contract.Audit = new AuditInfo();
         var createBy = rdr["create_by"] == DBNull.Value ? "" : rdr["create_by"].ToString();
-        if (string.IsNullOrEmpty(createBy))
+        if (!string.IsNullOrEmpty(createBy))
         {
-            contract.Metadata.CreateAt = createAtObj.ToUniversalTime().ToTimestamp();
-            contract.Metadata.CreateBy = createBy;
-            contract.Metadata.CreateUserid = rdr["create_userid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["create_userid"]);
+            contract.Audit.CreateAt = createAtObj.ToUniversalTime().ToTimestamp();
+            contract.Audit.CreateBy = createBy;
+            contract.Audit.CreateUserid = rdr["create_userid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["create_userid"]);
         }
 
         var updateBy = rdr["update_by"] == DBNull.Value ? "" : rdr["update_by"].ToString();
-        if (string.IsNullOrEmpty(updateBy))
+        if (!string.IsNullOrEmpty(updateBy))
         {
-            contract.Metadata.UpdateAt = updateAtObj < createAtObj ? createAtObj.ToUniversalTime().ToTimestamp() : updateAtObj.ToUniversalTime().ToTimestamp();
-            contract.Metadata.UpdateBy = updateBy;
-            contract.Metadata.UpdateUserid = rdr["update_userid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["update_userid"]);
+            contract.Audit.UpdateAt = updateAtObj < createAtObj ? createAtObj.ToUniversalTime().ToTimestamp() : updateAtObj.ToUniversalTime().ToTimestamp();
+            contract.Audit.UpdateBy = updateBy;
+            contract.Audit.UpdateUserid = rdr["update_userid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["update_userid"]);
         }
 
 
@@ -1423,7 +1422,7 @@ public class ContractRepository
         if (HasColumn(rdr, "line_previousid"))
             line.PreviousId = rdr["line_previousid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["line_previousid"]);
         if (HasColumn(rdr, "create_at") && HasColumn(rdr, "create_by") && HasColumn(rdr, "create_userid"))
-            line.Metadata = new Metadata()
+            line.Audit = new AuditInfo()
             {
                 CreateAt = rdr["create_at"] == DBNull.Value ? DateTime.MinValue.ToUniversalTime().ToTimestamp() : Convert.ToDateTime(rdr["create_at"]).ToLocalTime().ToUniversalTime().ToTimestamp(),
                 CreateBy = rdr["create_by"] == DBNull.Value ? "" : rdr["create_by"].ToString(),

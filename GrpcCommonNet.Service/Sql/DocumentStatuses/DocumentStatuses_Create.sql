@@ -14,16 +14,21 @@
 -- =====================================================================
 CREATE TABLE IF NOT EXISTS cwatis.documentstatus_base (
   DocumentStatus_Code   VARCHAR(30)  NOT NULL COMMENT 'Код, который обрабатывает программа',
+  Parent_Code           VARCHAR(30)  NULL     COMMENT 'Код родительского статуса; NULL — корень (DRAFT)',
   DocumentStatus_Name   VARCHAR(100) NOT NULL COMMENT 'Наименование по умолчанию',
   DocumentStatus_Short  VARCHAR(20)  NULL     COMMENT 'Краткое наименование по умолчанию',
   DocumentStatus_Order  INT          NOT NULL COMMENT 'Порядок по умолчанию',
-  PRIMARY KEY (DocumentStatus_Code)
+  PRIMARY KEY (DocumentStatus_Code),
+  KEY fk_docstatus_base_parent (Parent_Code),
+  CONSTRAINT fk_docstatus_base_parent FOREIGN KEY (Parent_Code)
+    REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Базовые статусы документов: коды, которые обрабатывает программа';
 
 CREATE TABLE IF NOT EXISTS cwatis.documentstatuses (
   DocumentStatus_Id     INT          NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор статуса для типа документа',
   DocumentType_id       INT          NOT NULL COMMENT 'Тип документа (documenttypes.DocumentType_Id)',
+  Parent_Status_Id      INT          NULL     COMMENT 'Родительский статус того же типа; NULL — корень (DRAFT)',
   DocumentStatus_Code   VARCHAR(30)  NULL     COMMENT 'Код базового статуса; NULL — небазовый статус',
   DocumentStatus_Name   VARCHAR(100) NOT NULL COMMENT 'Название статуса; пользователь может менять',
   DocumentStatus_Short  VARCHAR(20)  NULL     COMMENT 'Краткое название; пользователь может менять',
@@ -32,10 +37,13 @@ CREATE TABLE IF NOT EXISTS cwatis.documentstatuses (
   UNIQUE KEY uq_documentstatuses_type_code (DocumentType_id, DocumentStatus_Code),
   UNIQUE KEY uq_documentstatuses_type_order (DocumentType_id, DocumentStatus_Order),
   KEY fk_documentstatuses_base (DocumentStatus_Code),
+  KEY ix_documentstatuses_parent (Parent_Status_Id),
   CONSTRAINT documentstatuses_documenttypes_FK FOREIGN KEY (DocumentType_id)
     REFERENCES cwatis.documenttypes (DocumentType_Id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_documentstatuses_base FOREIGN KEY (DocumentStatus_Code)
-    REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE
+    REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_documentstatuses_parent FOREIGN KEY (Parent_Status_Id)
+    REFERENCES cwatis.documentstatuses (DocumentStatus_Id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Статусы типов документов: копируются в дочерний тип при его создании';
 

@@ -9,8 +9,8 @@ using Status = GrpcCommonNet.Library.Common.Status;
 namespace GrpcCommonNet.Service.Services
 {
     /// <summary>
-    /// Складские документы. Create, Update и SetStatus возвращают документ,
-    /// перечитанный из БД после сохранения.
+    /// Складские документы. Create, Update и методы строк возвращают документ,
+    /// перечитанный из БД после сохранения; SetWhDocumentStatuses — перечитанные отметки статусов.
     /// </summary>
     [Authorize]
     public class WhDocumentServiceImpl : WhDocumentServices.WhDocumentServicesBase
@@ -109,18 +109,33 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
-        public override async Task<WhDocumentResponse> SetWhDocumentStatus(SetWhDocumentStatusRequest request, ServerCallContext context)
+        public override async Task<DocumentStatusMarksResponse> GetWhDocumentStatusMarks(WhDocumentRequest request, ServerCallContext context)
         {
-            UserData user = LogCall(nameof(SetWhDocumentStatus), request, context);
+            LogCall(nameof(GetWhDocumentStatusMarks), request, context);
             try
             {
-                var document = await _repo.SetStatusAsync(request.Id, request.StatusId, user);
-                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+                var marks = await _repo.GetStatusMarksAsync(request.Id);
+                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.Ok }, Marks = marks };
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, ex.Message);
-                return Error(ex);
+                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<DocumentStatusMarksResponse> SetWhDocumentStatuses(SetStatusesRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(SetWhDocumentStatuses), request, context);
+            try
+            {
+                var marks = await _repo.SetStatusesAsync(request, user);
+                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.Ok }, Marks = marks };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
             }
         }
 

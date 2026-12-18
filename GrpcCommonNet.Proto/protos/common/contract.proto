@@ -20,15 +20,6 @@ import "protos/common/bankaccount.proto";
 
 
 
-// Метаданные аудита
-message Metadata {
-  google.protobuf.Timestamp create_at = 1;      // Дата создания записи
-  string create_by = 2;                         // Аббревиатура создателя записи
-  int32 create_userid = 3;                      // Идентификатор создателя (пользователя)
-  google.protobuf.Timestamp update_at = 4;      // Дата последнего редактирования записи
-  string update_by = 5;                         // Аббревиатура последнего редактора записи
-  int32 update_userid = 6;                      // Идентификатор последнего редактора (пользователя)
-}
 
 message Nomenclature {
 	int32 goods_id = 1;
@@ -70,7 +61,7 @@ message Line {
   Common.DecimalValue round_for_line = 19;
   int32 specification = 20;
   string added_from = 21;
-  Metadata metadata = 22;
+  Common.AuditInfo audit = 22;
   string operation = 23;
   Common.Contragent supplier = 24;
 
@@ -128,7 +119,7 @@ message Contract {
 
   int64 templdoc_id = 31;								// Идентификатор шаблона
   string comment = 32;									// Комментарий к контракту
-  Metadata metadata = 33;								// Метаданные аудита
+  Common.AuditInfo audit = 33;								// Аудит записи
   
   repeated Line lines = 34;
 }

@@ -21,7 +21,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         }
 
         public int Id => Document.Id;
-        public string Status => Document.Status?.Short is { Length: > 0 } s ? s : Document.Status?.Name ?? string.Empty;
+        /// <summary>Краткое наименование статуса; пустое — колонка пуста (полное наименование не подставляется).</summary>
+        public string Status => Document.Status?.Short?.Trim() ?? string.Empty;
         public string Number => Document.Number;
         public DateTime? Date => Document.Date?.ToDateTime().ToLocalTime();
         public string Type => Document.Type?.Name ?? string.Empty;

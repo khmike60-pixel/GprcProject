@@ -1,26 +1,110 @@
-﻿using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+﻿using GrpcWinForms.Objects.Statuses.Models;
+using GrpcWinForms.Objects.Statuses.Presenters;
 
 namespace GrpcWinForms.Objects.Statuses.Views
 {
-    public partial class SetStatusForm : Form
+    /// <summary>
+    /// Универсальная форма статусов документа (любой вид документа — через IStatusSource).
+    /// Показывает ВСЕ статусы типа документа, по StatusControl на каждый, в порядке статусов.
+    /// Недоступный статус — StatusControl.Enabled = false.
+    /// OK записывает все изменения одной транзакцией; Cancel их отменяет.
+    /// Правила — в SetStatusPresenter / StatusEditModel.
+    /// </summary>
+    public partial class SetStatusForm : Form, ISetStatusView
     {
-        // Форма отображает ВСЕ статусы, которые есть для данного типа документа
-        // Каждый статус отображается в виде StatusControl.
-        // Если данный статус не доступен, то StatusControl.Enabled = false.
-        // Сохранение статусов происходит по кнопке "Ok", при этом все статусы, которые были изменены, сохраняются в базу данных.
-        // Если пользователь нажимает "Cancel", то все изменения отменяются.
+        private readonly SetStatusPresenter presenter;
+        private readonly List<StatusControl> statusControls = new();
 
-        public SetStatusForm()
+        public SetStatusForm(IStatusSource source)
         {
             InitializeComponent();
+            presenter = new SetStatusPresenter(this, source);
+
+            Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
+            btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
+            btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Открывает форму статусов модально. true — статусы записаны.</summary>
+        public static bool Edit(IWin32Window? owner, IStatusSource source)
+        {
+            using var form = new SetStatusForm(source);
+            return (owner == null ? form.ShowDialog() : form.ShowDialog(owner)) == DialogResult.OK;
+        }
+
+        #region ISetStatusView
+
+        public string DocumentKind
+        {
+            set
+            {
+                lDocument.Text = value;
+                lDocument.Value = value;
+                lNumberDate.Left = lDocument.Right + 4;
+            }
+        }
+
+        public string DocumentNumberDate
+        {
+            set
+            {
+                lNumberDate.Text = value;
+                lNumberDate.Left = lDocument.Right + 4;
+            }
+        }
+
+        public bool OkEnabled { set => btnOk.Enabled = value; }
+
+        public void ShowStatuses(IReadOnlyList<StatusRow> rows)
+        {
+            if (statusControls.Count != rows.Count)
+                CreateStatusControls(rows.Count);
+
+            for (int i = 0; i < rows.Count; i++)
+                statusControls[i].Bind(rows[i]);
+        }
+
+        public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
+
+        public void CloseWithResult(DialogResult result)
+        {
+            DialogResult = result;
+            Close();
+        }
+
+        public event EventHandler? ViewLoaded;
+        public event EventHandler? OkClicked;
+        public event EventHandler? CancelClicked;
+        public event EventHandler<StatusCheckEventArgs>? StatusCheckChanged;
+        public event EventHandler<StatusDateEventArgs>? StatusDateChanged;
+
+        #endregion
+
+        private void CreateStatusControls(int count)
+        {
+            pnlStatuses.SuspendLayout();
+            foreach (var control in statusControls) control.Dispose();
+            statusControls.Clear();
+            pnlStatuses.Controls.Clear();
+
+            for (int i = 0; i < count; i++)
+            {
+                var control = new StatusControl { Margin = new Padding(0, 0, 0, 2) };
+                control.CheckChanged += (s, e) => StatusCheckChanged?.Invoke(this, e);
+                control.DateChanged += (s, e) => StatusDateChanged?.Invoke(this, e);
+                statusControls.Add(control);
+                pnlStatuses.Controls.Add(control);
+            }
+            pnlStatuses.ResumeLayout(true);
+
+            // Высота формы — по числу статусов (не больше рабочей области экрана)
+            if (statusControls.Count > 0)
+            {
+                int rowsHeight = statusControls.Sum(c => c.Height + c.Margin.Vertical) + 4;
+                int extra = ClientSize.Height - pnlStatuses.Height;
+                int maxHeight = Screen.FromControl(this).WorkingArea.Height - 100;
+                ClientSize = new Size(ClientSize.Width, Math.Min(extra + rowsHeight, maxHeight));
+            }
         }
     }
 }

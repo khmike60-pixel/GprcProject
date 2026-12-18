@@ -66,6 +66,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         /// </summary>
         void OpenDocument(WhDocument document, bool isNew);
 
+        /// <summary>
+        /// Форма статусов документа (модально). true — статусы записаны
+        /// (список переизобразит документ по событию WhDocumentEventService).
+        /// </summary>
+        bool EditStatuses(WhDocument document);
+
         /// <summary>Вызывает действие в потоке формы (событие может прийти из другого потока).</summary>
         void RunOnUiThread(Action action);
 
@@ -81,6 +87,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         event EventHandler? EditRequested;
         event EventHandler? DeleteRequested;
         event EventHandler? RefreshRequested;
+
+        /// <summary>«Статусы» для документа текущей строки.</summary>
+        event EventHandler? StatusesRequested;
 
         /// <summary>Текущая строка списка сменилась (или список перезагружен).</summary>
         event EventHandler? CurrentDocumentChanged;

@@ -41,8 +41,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         {
             WhDocumentLine copy = Line.Clone();
             copy.Id = 0;
-            copy.Created = null;
-            copy.Updated = null;
+            copy.Audit = null;
             return new WhDocumentLineRow(copy);
         }
 

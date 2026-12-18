@@ -1,28 +1,29 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Create`(
-  IN  p_type_id           INT,
-  IN  p_number            VARCHAR(50),
-  IN  p_date              DATE,
-  IN  p_date_operation    DATETIME,
+  IN  p_type_id            INT,
+  IN  p_number             VARCHAR(50),
+  IN  p_date               DATE,
+  IN  p_date_operation     DATETIME,
   IN  p_contragent_from_id INT,
-  IN  p_contragent_to_id  INT,
-  IN  p_location_from_id  INT,
-  IN  p_location_to_id    INT,
-  IN  p_is_own_transfer   TINYINT,
-  IN  p_contract_id       INT,
-  IN  p_request_id        INT,
-  IN  p_basis_id          INT,
-  IN  p_currency_id       INT,
-  IN  p_comment           TEXT,
-  IN  p_user_id           INT,
-  IN  p_user_by           VARCHAR(50),
-  OUT p_id                INT)
+  IN  p_contragent_to_id   INT,
+  IN  p_location_from_id   INT,
+  IN  p_location_to_id     INT,
+  IN  p_is_own_transfer    TINYINT,
+  IN  p_contract_id        INT,
+  IN  p_request_id         INT,
+  IN  p_basis_id           INT,
+  IN  p_currency_id        INT,
+  IN  p_comment            TEXT,
+  IN  p_user_id            INT,
+  IN  p_user_by            VARCHAR(50),
+  OUT p_id                 INT)
 begin
 -- ---------------------------------------------------------------------
 -- Создание заголовка складского документа.
 --   * Создать документ можно только у типа с формой (DocumentType_Form),
 --     в том числе у типа-группы.
---   * Документ создаётся в статусе DRAFT своего типа; дата статуса
---     записывается в whdocument_status_marks.
+--   * Документ создаётся в статусе DRAFT своего типа. В
+--     whdocument_status_marks создаётся строка на каждый статус типа:
+--     DRAFT заполнен (status_date = create_at = NOW()), остальные пустые.
 --   * Заявка (p_request_id) должна быть документом типа 'Request_%'.
 --     Если контракт не указан, он берётся из заявки.
 --   * 0 в ссылках считается NULL.
@@ -78,6 +79,12 @@ begin
   SET p_id = LAST_INSERT_ID();
 
   INSERT INTO cwatis.whdocument_status_marks
-         (WhDocument_Id, DocumentStatus_Id, create_at, create_by, create_userid)
-  VALUES (p_id, v_draft_id, NOW(), LEFT(p_user_by, 10), NULLIF(p_user_id, 0));
+         (WhDocument_Id, DocumentStatus_Id, status_date, create_at, create_by, create_userid)
+  SELECT p_id, s.DocumentStatus_Id,
+         IF(s.DocumentStatus_Id = v_draft_id, NOW(), NULL),
+         IF(s.DocumentStatus_Id = v_draft_id, NOW(), NULL),
+         IF(s.DocumentStatus_Id = v_draft_id, LEFT(p_user_by, 10), NULL),
+         IF(s.DocumentStatus_Id = v_draft_id, NULLIF(p_user_id, 0), NULL)
+    FROM cwatis.documentstatuses s
+   WHERE s.DocumentType_id = p_type_id;
 END

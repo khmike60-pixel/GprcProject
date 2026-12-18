@@ -28,7 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
-            statusControl1 = new StatusControl();
+            pnlStatuses = new FlowLayoutPanel();
             lDocument = new C1.Win.Input.C1Label();
             lNumberDate = new C1.Win.Input.C1Label();
             btnCancel = new C1.Win.Input.C1Button();
@@ -39,13 +39,16 @@
             ((System.ComponentModel.ISupportInitialize)btnOk).BeginInit();
             SuspendLayout();
             // 
-            // statusControl1
+            // pnlStatuses
             // 
-            statusControl1.AutoSize = true;
-            statusControl1.Location = new Point(12, 35);
-            statusControl1.Name = "statusControl1";
-            statusControl1.Size = new Size(461, 30);
-            statusControl1.TabIndex = 0;
+            pnlStatuses.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            pnlStatuses.AutoScroll = true;
+            pnlStatuses.FlowDirection = FlowDirection.TopDown;
+            pnlStatuses.Location = new Point(8, 35);
+            pnlStatuses.Name = "pnlStatuses";
+            pnlStatuses.Size = new Size(471, 125);
+            pnlStatuses.TabIndex = 0;
+            pnlStatuses.WrapContents = false;
             // 
             // lDocument
             // 
@@ -93,9 +96,13 @@
             Controls.Add(btnCancel);
             Controls.Add(lNumberDate);
             Controls.Add(lDocument);
-            Controls.Add(statusControl1);
+            Controls.Add(pnlStatuses);
+            MaximizeBox = false;
+            MinimizeBox = false;
             Name = "SetStatusForm";
-            Text = "Установить статус";
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            Text = "Статусы документа";
             ((System.ComponentModel.ISupportInitialize)lDocument).EndInit();
             ((System.ComponentModel.ISupportInitialize)lNumberDate).EndInit();
             ((System.ComponentModel.ISupportInitialize)btnCancel).EndInit();
@@ -106,7 +113,7 @@
 
         #endregion
 
-        private StatusControl statusControl1;
+        private FlowLayoutPanel pnlStatuses;
         private C1.Win.Input.C1Label lDocument;
         private C1.Win.Input.C1Label lNumberDate;
         private C1.Win.Input.C1Button btnCancel;
