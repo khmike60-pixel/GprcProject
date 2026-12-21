@@ -77,7 +77,7 @@
             grid.IdName = null;
             grid.Location = new Point(0, 31);
             grid.Name = "grid";
-            grid.Rows.Count = 51;
+            grid.Rows.Count = 3;
             grid.SelectedRows = (List<int>)resources.GetObject("grid.SelectedRows");
             grid.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
             grid.Size = new Size(991, 419);

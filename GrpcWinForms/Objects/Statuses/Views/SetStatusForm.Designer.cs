@@ -98,7 +98,9 @@
             Controls.Add(lDocument);
             Controls.Add(pnlStatuses);
             MaximizeBox = false;
+            MaximumSize = new Size(499, 244);
             MinimizeBox = false;
+            MinimumSize = new Size(499, 244);
             Name = "SetStatusForm";
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;

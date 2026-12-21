@@ -59,7 +59,7 @@ namespace GrpcWinForms.Objects.Statuses.Views
         {
             if (statusControls.Count != rows.Count)
                 CreateStatusControls(rows.Count);
-
+            
             for (int i = 0; i < rows.Count; i++)
                 statusControls[i].Bind(rows[i]);
         }
