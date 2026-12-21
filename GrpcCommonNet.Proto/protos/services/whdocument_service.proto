@@ -42,7 +42,7 @@ service WhDocumentServices {
 }
 
 message WhDocumentFilterRequest {
-	string type_code = 1;								// ветка типов (WhDocuments, Request_Shipment, ...); код ордера-представления — документы базового типа, кроме черновиков
+	string type_code = 1;								// ветка типов (WhDocuments, Request_Shipment, ...); документ, у которого в ветке есть ордер-представление, даёт и строку ордера (кроме черновиков)
 	google.protobuf.Timestamp date_from = 2;
 	google.protobuf.Timestamp date_to = 3;
 	int32 contragent_from_id = 4;						// 0 — без отбора
@@ -52,6 +52,7 @@ message WhDocumentFilterRequest {
 	string number = 8;									// вхождение
 	reserved 9;											// было status_id
 	string status_code = 11;							// отбор по статусу; пусто — без отбора
+	int32 document_id = 12;								// только строки этого документа (переизображение после изменения); 0 — без отбора
 	google.protobuf.FieldMask field_mask = 10;			// поля документа в ответе
 }
 

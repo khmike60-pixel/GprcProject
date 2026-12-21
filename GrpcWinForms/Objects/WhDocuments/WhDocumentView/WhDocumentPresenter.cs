@@ -36,7 +36,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         private HeaderState? savedHeader;
 
         private sealed record HeaderState(string Number, DateTime? Date, DateTime? Operation,
-            int SenderId, int RecipientId, int LocationFromId, int LocationToId);
+            int SenderId, int RecipientId, int LocationFromId, int LocationToId,
+            DateTime? ReserveFrom, DateTime? ReserveTo, string Comment);
 
         public WhDocumentPresenter(IWhDocumentEditView view)
         {
@@ -94,6 +95,16 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.OperationDate = ToLocal(document.DateOperation) ?? (view.IsNew ? DateTime.Now : null);
             view.Sender = document.ContragentFrom;
             view.Recipient = document.ContragentTo;
+
+            if (view is ICommentView commentView)
+                commentView.Comment = document.Comment ?? string.Empty;
+
+            // Период брони (формы брони): у новой заявки — с сегодняшнего дня
+            if (view is IReserveDatesView reserve)
+            {
+                reserve.ReserveDateFrom = ToLocal(document.ReserveDateFrom)?.Date ?? (view.IsNew ? DateTime.Today : null);
+                reserve.ReserveDateTo = ToLocal(document.ReserveDateTo)?.Date;
+            }
 
             view.CddSender.GetDataSourceFuncAsync = WhDocumentRepository.LoadOurCompany;
             view.CddRecipient.GetDataSourceFuncAsync = WhDocumentRepository.LoadCompany;
@@ -264,7 +275,10 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.CddSender.SelectedItem?.Id ?? 0,
             view.CddRecipient.SelectedItem?.Id ?? 0,
             SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom)?.Id ?? 0,
-            SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo)?.Id ?? 0);
+            SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo)?.Id ?? 0,
+            (view as IReserveDatesView)?.ReserveDateFrom,
+            (view as IReserveDatesView)?.ReserveDateTo,
+            ((view as ICommentView)?.Comment ?? string.Empty).Trim());
 
         /// <summary>OK / Отмена / Применить: у нового документа — всегда, у сохранённого — если шапка изменена.</summary>
         private void UpdateButtons()
@@ -304,12 +318,33 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 return;
             }
 
+            if (view is IReserveDatesView reserveDates)
+            {
+                if (reserveDates.ReserveDateFrom == null || reserveDates.ReserveDateTo == null)
+                {
+                    view.ShowMessage("Укажите период брони: «Бронь с» и «по».", "Проверка данных");
+                    return;
+                }
+                if (reserveDates.ReserveDateFrom > reserveDates.ReserveDateTo)
+                {
+                    view.ShowMessage("Дата начала брони позже даты окончания.", "Проверка данных");
+                    return;
+                }
+            }
+
             WhDocument document = view.Document.Clone();
             document.Number = view.NumberText.Trim();
             document.Date = ToTimestamp(view.DocumentDate);
             document.DateOperation = ToTimestamp(view.OperationDate);
             document.ContragentFrom = IsSet(view.Sender) ? view.Sender : null;
             document.ContragentTo = IsSet(view.Recipient) ? view.Recipient : null;
+            if (view is ICommentView comment)
+                document.Comment = (comment.Comment ?? string.Empty).Trim();
+            if (view is IReserveDatesView reserveView)
+            {
+                document.ReserveDateFrom = ToTimestamp(reserveView.ReserveDateFrom);
+                document.ReserveDateTo = ToTimestamp(reserveView.ReserveDateTo);
+            }
             document.LocationFrom = SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom);
             document.LocationTo = SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo);
 

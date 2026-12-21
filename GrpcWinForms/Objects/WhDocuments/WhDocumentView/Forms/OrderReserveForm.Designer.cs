@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(OrderReserveForm));
+            GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
-            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -57,8 +57,8 @@
             tbNo = new C1.Win.Input.C1TextBox();
             lOrderDate = new C1.Win.Input.C1Label();
             tbDate = new C1.Win.Calendar.C1DateEdit();
-            lDateOperation = new C1.Win.Input.C1Label();
-            tbDateOperation = new C1.Win.Calendar.C1DateEdit();
+            lReserveDateFrom = new C1.Win.Input.C1Label();
+            dtReserveDateFrom = new C1.Win.Calendar.C1DateEdit();
             spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
             productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
@@ -66,6 +66,8 @@
             tsRequest = new ToolStrip();
             tsRefresh = new ToolStripButton();
             btnStatusesToolStrip = new ToolStripButton();
+            lReserveDateTo = new C1.Win.Input.C1Label();
+            dtReserveDateTo = new C1.Win.Calendar.C1DateEdit();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
@@ -88,13 +90,15 @@
             ((System.ComponentModel.ISupportInitialize)tbNo).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lOrderDate).BeginInit();
             ((System.ComponentModel.ISupportInitialize)tbDate).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)lDateOperation).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)tbDateOperation).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lReserveDateFrom).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dtReserveDateFrom).BeginInit();
             spDetails.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).BeginInit();
             c1DockingTab1.SuspendLayout();
             c1DockingTabPage1.SuspendLayout();
             tsRequest.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)lReserveDateTo).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)dtReserveDateTo).BeginInit();
             SuspendLayout();
             // 
             // c1SplitContainer1
@@ -198,7 +202,7 @@
             lBasic.Location = new Point(433, 20);
             lBasic.Name = "lBasic";
             lBasic.Size = new Size(81, 21);
-            lBasic.TabIndex = 15;
+            lBasic.TabIndex = 18;
             lBasic.Text = "Заявка:";
             lBasic.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -208,7 +212,7 @@
             sbBasic.Name = "sbBasic";
             sbBasic.Placeholder = "Заявка от даты";
             sbBasic.Size = new Size(232, 23);
-            sbBasic.TabIndex = 16;
+            sbBasic.TabIndex = 19;
             sbBasic.Value = "";
             // 
             // lContract
@@ -217,7 +221,7 @@
             lContract.Location = new Point(20, 20);
             lContract.Name = "lContract";
             lContract.Size = new Size(99, 21);
-            lContract.TabIndex = 17;
+            lContract.TabIndex = 16;
             lContract.Text = "Контракт:";
             lContract.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -245,7 +249,7 @@
             lSender.Location = new Point(4, 17);
             lSender.Name = "lSender";
             lSender.Size = new Size(115, 21);
-            lSender.TabIndex = 6;
+            lSender.TabIndex = 8;
             lSender.Text = "Отправитель:";
             lSender.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -260,18 +264,18 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent1.CountryId = 0;
-            contragent1.CountrySymbol = "";
-            contragent1.Entity = null;
-            contragent1.Id = 0;
-            contragent1.Name = "";
-            contragent1.Person = null;
-            contragent1.Prefix = "";
-            contragent1.Taxno = "";
-            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent1;
+            contragent3.CountryId = 0;
+            contragent3.CountrySymbol = "";
+            contragent3.Entity = null;
+            contragent3.Id = 0;
+            contragent3.Name = "";
+            contragent3.Person = null;
+            contragent3.Prefix = "";
+            contragent3.Taxno = "";
+            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent3;
             cddSender.Size = new Size(309, 23);
-            cddSender.TabIndex = 7;
+            cddSender.TabIndex = 9;
             cddSender.Value = "";
             // 
             // lRecipient
@@ -279,7 +283,7 @@
             lRecipient.Location = new Point(4, 46);
             lRecipient.Name = "lRecipient";
             lRecipient.Size = new Size(115, 21);
-            lRecipient.TabIndex = 10;
+            lRecipient.TabIndex = 12;
             lRecipient.Text = "Получатель:";
             lRecipient.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -294,18 +298,18 @@
             cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent2.CountryId = 0;
-            contragent2.CountrySymbol = "";
-            contragent2.Entity = null;
-            contragent2.Id = 0;
-            contragent2.Name = "";
-            contragent2.Person = null;
-            contragent2.Prefix = "";
-            contragent2.Taxno = "";
-            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent2;
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent1;
             cddRecipient.Size = new Size(308, 23);
-            cddRecipient.TabIndex = 11;
+            cddRecipient.TabIndex = 13;
             cddRecipient.Value = "";
             // 
             // lStockSender
@@ -314,7 +318,7 @@
             lStockSender.Location = new Point(444, 17);
             lStockSender.Name = "lStockSender";
             lStockSender.Size = new Size(70, 21);
-            lStockSender.TabIndex = 8;
+            lStockSender.TabIndex = 10;
             lStockSender.Text = "Со склада:";
             lStockSender.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -325,7 +329,7 @@
             tbStockRecipient.Name = "tbStockRecipient";
             tbStockRecipient.Placeholder = "Склад / место получателя";
             tbStockRecipient.Size = new Size(232, 23);
-            tbStockRecipient.TabIndex = 13;
+            tbStockRecipient.TabIndex = 15;
             tbStockRecipient.Value = "";
             // 
             // lStockRecipient
@@ -334,7 +338,7 @@
             lStockRecipient.Location = new Point(444, 46);
             lStockRecipient.Name = "lStockRecipient";
             lStockRecipient.Size = new Size(70, 21);
-            lStockRecipient.TabIndex = 12;
+            lStockRecipient.TabIndex = 14;
             lStockRecipient.Text = "На склад:";
             lStockRecipient.TextAlign = ContentAlignment.MiddleRight;
             // 
@@ -345,18 +349,20 @@
             tbStockSender.Name = "tbStockSender";
             tbStockSender.Placeholder = "Склад / место отправителя ";
             tbStockSender.Size = new Size(232, 23);
-            tbStockSender.TabIndex = 9;
+            tbStockSender.TabIndex = 11;
             tbStockSender.Value = "";
             // 
             // gbOrderData
             // 
             gbOrderData.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbOrderData.Controls.Add(lReserveDateTo);
+            gbOrderData.Controls.Add(dtReserveDateTo);
             gbOrderData.Controls.Add(lOrderNo);
             gbOrderData.Controls.Add(tbNo);
             gbOrderData.Controls.Add(lOrderDate);
             gbOrderData.Controls.Add(tbDate);
-            gbOrderData.Controls.Add(lDateOperation);
-            gbOrderData.Controls.Add(tbDateOperation);
+            gbOrderData.Controls.Add(lReserveDateFrom);
+            gbOrderData.Controls.Add(dtReserveDateFrom);
             gbOrderData.Font = new Font("Segoe UI", 9F);
             gbOrderData.Location = new Point(11, 12);
             gbOrderData.MinimumSize = new Size(726, 52);
@@ -386,11 +392,11 @@
             // lOrderDate
             // 
             lOrderDate.AutoSize = true;
-            lOrderDate.Location = new Point(225, 18);
+            lOrderDate.Location = new Point(213, 18);
             lOrderDate.Name = "lOrderDate";
-            lOrderDate.Size = new Size(102, 21);
+            lOrderDate.Size = new Size(28, 21);
             lOrderDate.TabIndex = 2;
-            lOrderDate.Text = "Дата документа:";
+            lOrderDate.Text = "от:";
             // 
             // tbDate
             // 
@@ -402,33 +408,32 @@
             tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
             tbDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
             tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.Location = new Point(333, 17);
+            tbDate.Location = new Point(247, 17);
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
             // 
-            // lDateOperation
+            // lReserveDateFrom
             // 
-            lDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lDateOperation.AutoSize = true;
-            lDateOperation.Location = new Point(510, 18);
-            lDateOperation.Name = "lDateOperation";
-            lDateOperation.Size = new Size(98, 21);
-            lDateOperation.TabIndex = 4;
-            lDateOperation.Text = "Дата операции:";
+            lReserveDateFrom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lReserveDateFrom.AutoSize = true;
+            lReserveDateFrom.Location = new Point(455, 18);
+            lReserveDateFrom.Name = "lReserveDateFrom";
+            lReserveDateFrom.Size = new Size(59, 21);
+            lReserveDateFrom.TabIndex = 4;
+            lReserveDateFrom.Text = "Бронь с:";
             // 
-            // tbDateOperation
+            // dtReserveDateFrom
             // 
-            tbDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbDateOperation.ButtonsSettings.UpDownButton.Visible = false;
-            tbDateOperation.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
-            tbDateOperation.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
-            tbDateOperation.CustomFormat = "dd.MM.yyyy HH:mm";
-            tbDateOperation.FormatType = C1.Win.Input.FormatType.CustomFormat;
-            tbDateOperation.Location = new Point(622, 17);
-            tbDateOperation.Name = "tbDateOperation";
-            tbDateOperation.Size = new Size(130, 23);
-            tbDateOperation.TabIndex = 5;
+            dtReserveDateFrom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            dtReserveDateFrom.ButtonsSettings.UpDownButton.Visible = false;
+            dtReserveDateFrom.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            dtReserveDateFrom.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            dtReserveDateFrom.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtReserveDateFrom.Location = new Point(520, 16);
+            dtReserveDateFrom.Name = "dtReserveDateFrom";
+            dtReserveDateFrom.Size = new Size(100, 23);
+            dtReserveDateFrom.TabIndex = 5;
             // 
             // spDetails
             // 
@@ -493,6 +498,32 @@
             btnStatusesToolStrip.Text = "Статусы";
             btnStatusesToolStrip.ToolTipText = "Статусы документа";
             // 
+            // lReserveDateTo
+            // 
+            lReserveDateTo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lReserveDateTo.AutoSize = true;
+            lReserveDateTo.Location = new Point(623, 18);
+            lReserveDateTo.Name = "lReserveDateTo";
+            lReserveDateTo.Size = new Size(27, 21);
+            lReserveDateTo.TabIndex = 6;
+            lReserveDateTo.Text = "по";
+            // 
+            // dtReserveDateTo
+            // 
+            dtReserveDateTo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            dtReserveDateTo.ButtonsSettings.UpDownButton.Visible = false;
+            dtReserveDateTo.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
+            dtReserveDateTo.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
+            dtReserveDateTo.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtReserveDateTo.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
+            dtReserveDateTo.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtReserveDateTo.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
+            dtReserveDateTo.FormatType = C1.Win.Input.FormatType.ShortDate;
+            dtReserveDateTo.Location = new Point(654, 17);
+            dtReserveDateTo.Name = "dtReserveDateTo";
+            dtReserveDateTo.Size = new Size(100, 23);
+            dtReserveDateTo.TabIndex = 7;
+            // 
             // OrderReserveForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -528,14 +559,16 @@
             ((System.ComponentModel.ISupportInitialize)tbNo).EndInit();
             ((System.ComponentModel.ISupportInitialize)lOrderDate).EndInit();
             ((System.ComponentModel.ISupportInitialize)tbDate).EndInit();
-            ((System.ComponentModel.ISupportInitialize)lDateOperation).EndInit();
-            ((System.ComponentModel.ISupportInitialize)tbDateOperation).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lReserveDateFrom).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dtReserveDateFrom).EndInit();
             spDetails.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).EndInit();
             c1DockingTab1.ResumeLayout(false);
             c1DockingTabPage1.ResumeLayout(false);
             tsRequest.ResumeLayout(false);
             tsRequest.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)lReserveDateTo).EndInit();
+            ((System.ComponentModel.ISupportInitialize)dtReserveDateTo).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -550,8 +583,8 @@
         private C1.Win.Input.C1Label lOrderDate;
         private C1.Win.Input.C1TextBox tbNo;
         private C1.Win.Input.C1Label lOrderNo;
-        private C1.Win.Calendar.C1DateEdit tbDateOperation;
-        private C1.Win.Input.C1Label lDateOperation;
+        private C1.Win.Calendar.C1DateEdit dtReserveDateFrom;
+        private C1.Win.Input.C1Label lReserveDateFrom;
         private C1.Win.Input.C1Label lSender;
         private C1.Win.Input.C1Label lRecipient;
         private Contragents.Components.CompanyDropDown cddSender;
@@ -575,5 +608,7 @@
         private ToolStrip tsRequest;
         private ToolStripButton tsRefresh;
         private ToolStripButton btnStatusesToolStrip;
+        private C1.Win.Input.C1Label lReserveDateTo;
+        private C1.Win.Calendar.C1DateEdit dtReserveDateTo;
     }
 }

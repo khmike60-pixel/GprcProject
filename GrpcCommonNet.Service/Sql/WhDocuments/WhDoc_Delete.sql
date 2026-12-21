@@ -4,7 +4,9 @@ begin
 -- ---------------------------------------------------------------------
 -- Удаление складских документов по списку Id одним запросом.
 --   p_ids — Id через запятую: '12,15,20'.
---   * Удаляются только документы в статусе DRAFT (условие в WHERE).
+--   * ВРЕМЕННО (скрипт 38): документы удаляются в любом статусе.
+--   * Вместе с документом удаляются документы, которые система создала по нему
+--     (у типа нет ручного перехода из DRAFT; ссылка Basis_Id) — приём с другого склада.
 --   * Документ, на который ссылается другой документ (заявка, основание),
 --     не удаляется: его пропускает DELETE IGNORE (внешний ключ).
 --     ORDER BY Id DESC: ссылающийся документ удаляется раньше основания.
@@ -20,11 +22,20 @@ begin
   END IF;
 
   IF v_ids <> '' THEN
+    -- Документы, созданные системой по удаляемым документам
+    DELETE IGNORE c
+      FROM cwatis.wh_documents c
+     WHERE c.Basis_Id IN (
+             SELECT j.id
+               FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
+       AND NOT EXISTS (SELECT 1 FROM cwatis.documenttype_transitions x
+                        WHERE x.DocumentType_Id = c.DocumentType_Id
+                          AND x.From_Code = 'DRAFT' AND x.Is_System = 0);
+
     DELETE IGNORE FROM cwatis.wh_documents
      WHERE WhDocument_Id IN (
              SELECT j.id
                FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
-       AND Status_Code = 'DRAFT'
      ORDER BY WhDocument_Id DESC;
   END IF;
 

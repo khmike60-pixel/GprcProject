@@ -4,12 +4,16 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_GetStatus`(
 begin
 -- ---------------------------------------------------------------------
 -- Статус складского документа для формы статусов, в представлении
--- p_view_id (0/NULL — тип документа). Три результата:
+-- p_view_id (0/NULL — тип документа). Четыре результата:
 --   1. Документ: текущий статус (код, наименование в представлении,
 --      краткое, дата).
 --   2. История: переходы по порядку (наименования — в представлении).
 --   3. Переходы пользователя из текущего статуса в этом представлении
 --      (системные не показываются).
+--   4. Статусы представления для формы: те, что есть в его переходах
+--      (ручных и системных) и в переходах его ордер-представлений (у заявки
+--      видны «Исполнен» и «Отклонен», которые ставит кладовщик в ордере),
+--      и текущий статус документа; по порядку.
 -- Используется: WhDocumentRepository.GetStatusAsync
 -- ---------------------------------------------------------------------
   DECLARE v_type_id INT;
@@ -48,5 +52,18 @@ begin
    WHERE x.DocumentType_Id = v_view_id
      AND x.From_Code = v_code
      AND x.Is_System = 0
+   ORDER BY b.DocumentStatus_Order;
+
+  SELECT b.DocumentStatus_Code AS Status_Code,
+         IFNULL(n.Status_Name, b.DocumentStatus_Name) AS Status_Name,
+         b.DocumentStatus_Short AS Status_Short, b.DocumentStatus_Order
+    FROM cwatis.documentstatus_base b
+    LEFT JOIN cwatis.documenttype_status_names n ON n.DocumentType_Id = v_view_id AND n.Status_Code = b.DocumentStatus_Code
+   WHERE b.DocumentStatus_Code = v_code
+      OR EXISTS (SELECT 1 FROM cwatis.documenttype_transitions x
+                  WHERE (x.DocumentType_Id = v_view_id
+                         OR x.DocumentType_Id IN (SELECT o.DocumentType_Id FROM cwatis.documenttypes o
+                                                   WHERE o.Base_Type_Id = v_view_id))
+                    AND (x.From_Code = b.DocumentStatus_Code OR x.To_Code = b.DocumentStatus_Code))
    ORDER BY b.DocumentStatus_Order;
 END

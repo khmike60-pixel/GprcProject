@@ -25,7 +25,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         public string Status => Document.Status?.Short?.Trim() ?? string.Empty;
         public string Number => Document.Number;
         public DateTime? Date => Document.Date?.ToDateTime().ToLocalTime();
-        public string Type => Document.Type?.Name ?? string.Empty;
+        /// <summary>Тип строки: у строки ордера — ордер-представление, иначе тип документа.</summary>
+        public string Type => (Document.View ?? Document.Type)?.Name ?? string.Empty;
         public string ContragentFrom => Document.ContragentFrom?.Name ?? string.Empty;
         public string LocationFrom => Document.LocationFrom?.Name ?? string.Empty;
         public string ContragentTo => Document.ContragentTo?.Name ?? string.Empty;

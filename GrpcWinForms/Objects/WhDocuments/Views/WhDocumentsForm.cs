@@ -186,14 +186,41 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         #region Создание и редактирование документов
 
-        public WhDocument? CurrentDocument
+        public WhDocument? CurrentDocument => CurrentRow?.Document;
+
+        public WhDocumentRow? CurrentRow
         {
             get
             {
                 int row = gridStockOperation.Row;
                 if (row < gridStockOperation.Rows.Fixed || row >= gridStockOperation.Rows.Count) return null;
-                return (gridStockOperation.Rows[row].DataSource as WhDocumentRow)?.Document;
+                return gridStockOperation.Rows[row].DataSource as WhDocumentRow;
             }
+        }
+
+        public bool MoveCurrentFrom(ICollection<WhDocumentRow> rows)
+        {
+            WhDocumentRow? current = CurrentRow;
+            if (current == null || !rows.Contains(current)) return true;
+
+            int fixedRows = gridStockOperation.Rows.Fixed;
+            int count = gridStockOperation.Rows.Count;
+            int start = gridStockOperation.Row;
+
+            // Следующая строка данных не из rows, иначе предыдущая (строки футеров без DataSource пропускаются)
+            for (int r = start + 1; r < count; r++)
+                if (gridStockOperation.Rows[r].DataSource is WhDocumentRow next && !rows.Contains(next))
+                {
+                    gridStockOperation.Row = r;
+                    return true;
+                }
+            for (int r = start - 1; r >= fixedRows; r--)
+                if (gridStockOperation.Rows[r].DataSource is WhDocumentRow previous && !rows.Contains(previous))
+                {
+                    gridStockOperation.Row = r;
+                    return true;
+                }
+            return false;
         }
 
         public IList<WhDocument> MarkedDocuments

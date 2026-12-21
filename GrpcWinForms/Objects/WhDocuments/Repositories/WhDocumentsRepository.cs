@@ -17,7 +17,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         /// </summary>
         public static readonly string[] HeaderMask =
         {
-            "number", "date", "date_operation", "contragent_from", "contragent_to", "via_contragent", "location_from", "location_to"
+            "number", "date", "date_operation", "reserve_date_from", "reserve_date_to",
+            "contragent_from", "contragent_to", "via_contragent", "location_from", "location_to", "comment"
         };
 
         /// <summary>Поле шапки, которое можно менять и в статусе CONFIRMED (кладовщик указывает при исполнении).</summary>

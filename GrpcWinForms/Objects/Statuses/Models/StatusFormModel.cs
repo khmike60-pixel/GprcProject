@@ -1,0 +1,192 @@
+﻿using GrpcCommonNet.Library.Common;
+
+namespace GrpcWinForms.Objects.Statuses.Models
+{
+    /// <summary>Строка формы статусов (StatusControl).</summary>
+    public sealed record StatusRow(
+        string Code,
+        string Name,
+        bool IsCurrent,
+        bool Checked,
+        bool CheckEnabled,
+        string CheckText,
+        DateTime? Date,
+        bool DateEditable,
+        DateTime? AuditDate,
+        string AuditHint);
+
+    /// <summary>
+    /// Логика формы статусов (без UI): строки статусов представления и выбор одного перехода.
+    ///   * Отмечены статусы, пройденные документом с последнего перехода в черновик (или с создания),
+    ///     с датой статуса, аудитом и аббревиатурой того, кто перевёл. Снять их нельзя.
+    ///   * Текущий статус (жирный) можно снять, если из него есть переход назад (в статус с меньшим
+    ///     порядком): документ возвращается в ближайший такой статус, отметки после него снимаются.
+    ///   * Статусы впереди (переходы в статус с большим порядком) доступны: отметка — переход в этот статус.
+    ///   * Одна операция — один переход: после выбора остальные статусы недоступны; вернуть отметку —
+    ///     отказаться от перехода. Дата нового статуса редактируется (по умолчанию — сейчас).
+    /// </summary>
+    public sealed class StatusFormModel
+    {
+        private readonly List<DocumentStatus> statuses;
+        private readonly Dictionary<string, StatusHistoryItem> path = new();
+        private readonly HashSet<string> forward;
+        private readonly DocumentStatus? back;
+        private readonly string userSymbol;
+        private readonly Func<DateTime> now;
+
+        public StatusFormModel(DocumentStatusInfo info, string userSymbol, Func<DateTime>? now = null)
+        {
+            ArgumentNullException.ThrowIfNull(info);
+            this.userSymbol = userSymbol ?? string.Empty;
+            this.now = now ?? (() => DateTime.Now);
+
+            CurrentCode = info.Current?.Code ?? string.Empty;
+            CurrentDate = info.StatusDate?.ToDateTime().ToLocalTime();
+
+            statuses = info.Statuses.OrderBy(s => s.Order).ToList();
+            // Старый сервер (без статусов представления): текущий и доступные
+            if (statuses.Count == 0)
+            {
+                if (info.Current != null) statuses.Add(info.Current);
+                statuses.AddRange(info.Transitions.Where(t => t.Code != CurrentCode));
+                statuses = statuses.OrderBy(s => s.Order).ToList();
+            }
+
+            int currentOrder = Order(CurrentCode);
+            back = info.Transitions.Where(t => Order(t.Code) < currentOrder).OrderByDescending(t => Order(t.Code)).FirstOrDefault();
+            forward = info.Transitions.Where(t => Order(t.Code) > currentOrder).Select(t => t.Code).ToHashSet();
+            HasDraft = statuses.Any(s => s.Code == "DRAFT");
+
+            // Путь: история с последнего перехода в черновик (или с начала)
+            List<StatusHistoryItem> history = info.History.ToList();
+            int start = history.FindLastIndex(h => h.To?.Code == "DRAFT");
+            foreach (StatusHistoryItem h in history.Skip(Math.Max(start, 0)))
+                if (h.To != null) path[h.To.Code] = h;
+        }
+
+        public string CurrentCode { get; }
+        public DateTime? CurrentDate { get; }
+
+        /// <summary>В представлении есть черновик (заявка); нет — ордер.</summary>
+        private bool HasDraft { get; }
+
+        /// <summary>Выбранный переход (код нового статуса); null — не выбран.</summary>
+        public string? Selected { get; private set; }
+
+        /// <summary>Выбран возврат назад (снята отметка текущего статуса).</summary>
+        public bool IsBack => Selected != null && Selected == back?.Code;
+
+        /// <summary>Дата нового статуса (по умолчанию — момент выбора).</summary>
+        public DateTime SelectedDate { get; private set; }
+
+        public string SelectedName => NameOf(Selected);
+
+        /// <summary>Для выбранного перехода нужна причина.</summary>
+        public bool ReasonRequired => Selected == "REJECTED";
+
+        /// <summary>Подсказка под статусами.</summary>
+        public string Hint
+        {
+            get
+            {
+                if (IsBack) return $"Документ вернётся в статус «{SelectedName}».";
+                if (Selected != null) return $"Документ перейдёт в статус «{SelectedName}».";
+                if (back == null && CurrentCode != "DRAFT")
+                    return HasDraft ? "Из этого статуса документ назад не возвращается." : "Вернуть документ можно в заявке.";
+                return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Дата из редактора (без времени): сегодня — текущий момент; день текущего статуса — не раньше
+        /// его даты и времени; другой день — начало дня.
+        /// </summary>
+        public void SetSelectedDate(DateTime date)
+        {
+            DateTime day = date.Date;
+            if (day == now().Date) SelectedDate = now();
+            else if (CurrentDate.HasValue && day == CurrentDate.Value.Date) SelectedDate = CurrentDate.Value;
+            else SelectedDate = day;
+        }
+
+        /// <summary>Отметка или снятие флажка статуса.</summary>
+        public void Toggle(string code, bool isChecked)
+        {
+            if (code == CurrentCode)
+            {
+                if (!isChecked && Selected == null && back != null) Select(back.Code);   // возврат назад
+                else if (isChecked && IsBack) Selected = null;                            // отказ от возврата
+                return;
+            }
+            if (isChecked && Selected == null && forward.Contains(code)) Select(code);     // переход вперёд
+            else if (!isChecked && Selected == code && !IsBack) Selected = null;            // отказ от перехода
+        }
+
+        private void Select(string code)
+        {
+            Selected = code;
+            SelectedDate = now();
+        }
+
+        /// <summary>Проверка перед записью; null — можно записывать.</summary>
+        public string? Validate(string reason)
+        {
+            if (Selected == null) return "Отметьте новый статус документа или снимите отметку текущего.";
+            if (SelectedDate > now()) return "Дата статуса не может быть позже текущего момента.";
+            if (CurrentDate.HasValue && SelectedDate < CurrentDate.Value)
+                return $"Дата статуса не может быть раньше даты текущего статуса ({CurrentDate:dd.MM.yyyy HH:mm}).";
+            if (ReasonRequired && string.IsNullOrWhiteSpace(reason)) return "Укажите причину отклонения.";
+            return null;
+        }
+
+        public IReadOnlyList<StatusRow> Rows() => statuses.Select(s =>
+        {
+            path.TryGetValue(s.Code, out StatusHistoryItem? h);
+            bool isCurrent = s.Code == CurrentCode;
+            bool isTarget = Selected == s.Code;
+
+            bool isChecked;
+            bool enabled;
+            if (Selected == null)
+            {
+                isChecked = h != null;
+                enabled = (isCurrent && back != null) || forward.Contains(s.Code);
+            }
+            else if (IsBack)
+            {
+                // Возврат: отмечено до статуса возврата включительно
+                isChecked = isTarget || (h != null && s.Order <= Order(Selected));
+                enabled = isCurrent;
+            }
+            else
+            {
+                isChecked = h != null || isTarget;
+                enabled = isTarget;
+            }
+
+            bool showHistory = h != null && isChecked && !isTarget;
+            string hint = h == null ? string.Empty
+                : $"Перевёл: {h.Audit?.CreateBy} {h.Audit?.CreateAt?.ToDateTime().ToLocalTime():dd.MM.yyyy HH:mm}"
+                  + (h.IsSystem ? " (система)" : string.Empty)
+                  + (string.IsNullOrWhiteSpace(h.Reason) ? string.Empty : "\nПричина: " + h.Reason);
+            if (isCurrent && Selected == null && back == null && CurrentCode != "DRAFT")
+                hint = (hint.Length > 0 ? hint + "\n" : string.Empty) + Hint;
+
+            return new StatusRow(
+                s.Code,
+                s.Name,
+                isCurrent,
+                isChecked,
+                enabled,
+                isTarget ? userSymbol : showHistory ? h!.Audit?.CreateBy ?? string.Empty : string.Empty,
+                isTarget ? SelectedDate : showHistory ? h!.StatusDate?.ToDateTime().ToLocalTime() : null,
+                isTarget,
+                showHistory ? h!.Audit?.CreateAt?.ToDateTime().ToLocalTime() : null,
+                hint);
+        }).ToList();
+
+        private int Order(string? code) => statuses.FirstOrDefault(s => s.Code == code)?.Order ?? 0;
+
+        private string NameOf(string? code) => statuses.FirstOrDefault(s => s.Code == code)?.Name ?? code ?? string.Empty;
+    }
+}

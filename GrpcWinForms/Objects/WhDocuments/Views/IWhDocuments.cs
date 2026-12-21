@@ -15,6 +15,15 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         /// <summary>Строки текущего документа (нижняя панель «Товары»).</summary>
         BindingList<WhDocumentLineRow> Lines { set; }
+
+        /// <summary>Текущая строка списка; null — нет.</summary>
+        WhDocumentRow? CurrentRow { get; }
+
+        /// <summary>
+        /// Если текущая строка входит в rows — переводит курсор на ближайшую строку грида не из rows
+        /// (следующую, иначе предыдущую). false — такой строки нет.
+        /// </summary>
+        bool MoveCurrentFrom(ICollection<WhDocumentRow> rows);
         #endregion
 
         #region Фильтры

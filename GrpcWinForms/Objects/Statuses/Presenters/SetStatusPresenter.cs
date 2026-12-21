@@ -1,26 +1,20 @@
-﻿using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Models;
+﻿using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Statuses.Models;
 using GrpcWinForms.Objects.Statuses.Views;
 
 namespace GrpcWinForms.Objects.Statuses.Presenters
 {
     /// <summary>
-    /// Логика универсальной формы статусов. Вид документа скрыт за IStatusSource.
-    /// Одна операция — один переход: пользователь задаёт дату (и причину), нажимает кнопку перехода,
-    /// после подтверждения переход записывается сразу. Форма остаётся открытой и показывает
-    /// новый статус, историю и следующие переходы. Закрытие возвращает OK, если статус менялся.
+    /// Логика формы статусов. Вид документа скрыт за IStatusSource, правила строк — в StatusFormModel.
+    /// Пользователь снимает отметку текущего статуса (возврат назад) или отмечает статус впереди —
+    /// один переход; при необходимости меняет его дату и причину. OK записывает переход, Cancel — без изменений.
     /// </summary>
     public sealed class SetStatusPresenter
     {
         private readonly ISetStatusView view;
         private readonly IStatusSource source;
-        private DocumentStatusInfo? info;
+        private StatusFormModel? model;
         private bool busy;
-        private bool changed;
-
-        /// <summary>Статус менялся (форма возвращает OK).</summary>
-        public bool Changed => changed;
 
         public SetStatusPresenter(ISetStatusView view, IStatusSource source)
         {
@@ -28,9 +22,14 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             this.source = source ?? throw new ArgumentNullException(nameof(source));
 
             this.view.ViewLoaded += OnViewLoaded;
-            this.view.TransitionClicked += OnTransitionClicked;
-            this.view.CloseClicked += (s, e) =>
-                this.view.CloseWithResult(changed ? DialogResult.OK : DialogResult.Cancel);
+            this.view.OkClicked += OnOkClicked;
+            this.view.CancelClicked += (s, e) => this.view.CloseWithResult(DialogResult.Cancel);
+            this.view.StatusCheckChanged += (s, e) => { model?.Toggle(e.Code, e.Checked); Show(); };
+            this.view.StatusDateChanged += (s, e) =>
+            {
+                if (model != null && model.Selected == e.Code && e.Date is DateTime d) model.SetSelectedDate(d);
+                Show();
+            };
         }
 
         // async void обработчики: исключение закрыло бы приложение, поэтому перехватываем и показываем
@@ -38,17 +37,20 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
         {
             view.DocumentKind = source.DocumentKind + ":";
             view.DocumentNumberDate = source.DocumentNumberDate;
+            view.OkEnabled = false;
+            view.ReasonEnabled = false;
 
             busy = true;
             Utils.SetBusy(true, view);
             try
             {
-                Show(await source.LoadAsync());
+                model = new StatusFormModel(await source.LoadAsync(), MainClass.User?.UserSymbol ?? string.Empty);
+                Show();
             }
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage("Ошибка при загрузке статуса: " + ex.Message, "Статусы документа");
+                view.ShowMessage("Ошибка при загрузке статусов: " + ex.Message, "Статусы документа");
                 view.CloseWithResult(DialogResult.Cancel);
             }
             finally
@@ -58,39 +60,38 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             }
         }
 
-        private async void OnTransitionClicked(object? sender, string toCode)
+        private async void OnOkClicked(object? sender, EventArgs e)
         {
-            if (info == null || busy) return;
+            if (model == null || busy) return;
+            if (model.Selected == null)
+            {
+                view.CloseWithResult(DialogResult.Cancel);
+                return;
+            }
 
-            string toName = info.Transitions.FirstOrDefault(t => t.Code == toCode)?.Name ?? toCode;
             string reason = (view.Reason ?? string.Empty).Trim();
-            DateTime date = view.StatusDate;
-
-            if (toCode == "REJECTED" && reason.Length == 0)
+            string? error = model.Validate(reason);
+            if (error != null)
             {
-                view.ShowMessage("Укажите причину отклонения.", "Статусы документа");
+                view.ShowMessage(error, "Статусы документа");
                 return;
             }
-            if (date > DateTime.Now)
-            {
-                view.ShowMessage("Дата статуса не может быть позже текущего момента.", "Статусы документа");
-                return;
-            }
-            if (!view.Confirm($"Перевести документ в статус «{toName}» с датой {date:dd.MM.yyyy HH:mm}?", "Статусы документа"))
-                return;
 
             busy = true;
+            view.OkEnabled = false;
             Utils.SetBusy(true, view);
             try
             {
-                Show(await source.SetAsync(info.Current?.Code ?? string.Empty, toCode, date, reason));
-                changed = true;
-                view.Reason = string.Empty;
+                await source.SetAsync(model.CurrentCode, model.Selected, model.SelectedDate, reason);
+                Utils.SetBusy(false, view);
+                view.CloseWithResult(DialogResult.OK);
             }
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
                 view.ShowMessage("Ошибка при смене статуса: " + ex.Message, "Статусы документа");
+                busy = false;
+                Show();
             }
             finally
             {
@@ -99,22 +100,14 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             }
         }
 
-        private void Show(DocumentStatusInfo value)
+        private void Show()
         {
-            info = value;
-            view.ShowCurrent(value.Current?.Name ?? string.Empty, value.Current?.Short ?? string.Empty, ToLocal(value.StatusDate));
-            view.ShowHistory(value.History.Select(h => new StatusHistoryRow(
-                ToLocal(h.StatusDate),
-                h.From?.Name ?? string.Empty,
-                h.To?.Name ?? string.Empty,
-                h.Reason ?? string.Empty,
-                (h.Audit?.CreateBy ?? string.Empty) + (h.IsSystem ? " (система)" : string.Empty),
-                ToLocal(h.Audit?.CreateAt))).ToList());
-            view.ShowTransitions(value.Transitions.OrderBy(t => t.Order)
-                .Select(t => new StatusTransitionItem(t.Code, t.Name)).ToList());
-            view.StatusDate = DateTime.Now;
+            if (model == null) return;
+            view.ShowStatuses(model.Rows());
+            view.OkEnabled = !busy && model.Selected != null;
+            view.ReasonEnabled = model.ReasonRequired;
+            view.Hint = model.Hint;
+            if (!model.ReasonRequired) view.Reason = string.Empty;
         }
-
-        private static DateTime? ToLocal(Google.Protobuf.WellKnownTypes.Timestamp? value) => value?.ToDateTime().ToLocalTime();
     }
 }

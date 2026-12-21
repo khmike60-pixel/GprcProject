@@ -4,6 +4,8 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Update`(
   IN p_number             VARCHAR(50),
   IN p_date               DATE,
   IN p_date_operation     DATETIME,
+  IN p_reserve_date_from  DATE,
+  IN p_reserve_date_to    DATE,
   IN p_contragent_from_id INT,
   IN p_contragent_to_id   INT,
   IN p_via_contragent_id  INT,
@@ -21,7 +23,8 @@ begin
 -- ---------------------------------------------------------------------
 -- Изменение заголовка складского документа.
 --   p_mask — изменяемые поля через запятую, имена как в proto WhDocument:
---     number, date, date_operation, contragent_from, contragent_to,
+--     number, date, date_operation, reserve_date_from, reserve_date_to,
+--     contragent_from, contragent_to,
 --     via_contragent, location_from, location_to, is_own_transfer, contract,
 --     request, basis, currency, comment.
 --   Пустая маска: поля не меняются, только проверка статуса и отметка
@@ -29,6 +32,7 @@ begin
 --   * Изменять можно только документ в статусе DRAFT. Исключение —
 --     via_contragent («через кого»): его можно менять и в CONFIRMED
 --     (кладовщик указывает при исполнении ордера).
+--   * Даты брони: начало не позже окончания (с учётом неизменяемой даты).
 --   * Тип и статус здесь не меняются (статус — WhDoc_SetStatus).
 --   * Заявка должна быть документом типа 'Request_%'. Если после
 --     изменения контракта нет, а заявка есть, контракт берётся из заявки.
@@ -40,8 +44,11 @@ begin
   DECLARE v_code      VARCHAR(30);
   DECLARE v_found     INT DEFAULT 0;
   DECLARE v_only_via  TINYINT;
+  DECLARE v_res_from  DATE;
+  DECLARE v_res_to    DATE;
 
-  SELECT 1, d.Status_Code INTO v_found, v_code
+  SELECT 1, d.Status_Code, d.Reserve_Date_From, d.Reserve_Date_To
+    INTO v_found, v_code, v_res_from, v_res_to
     FROM cwatis.wh_documents d
    WHERE d.WhDocument_Id = p_id
      FOR UPDATE;
@@ -57,6 +64,11 @@ begin
   IF FIND_IN_SET('date', v_mask) AND p_date IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Не указана дата документа';
   END IF;
+  IF FIND_IN_SET('reserve_date_from', v_mask) THEN SET v_res_from = p_reserve_date_from; END IF;
+  IF FIND_IN_SET('reserve_date_to', v_mask) THEN SET v_res_to = p_reserve_date_to; END IF;
+  IF v_res_from > v_res_to THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Дата начала брони позже даты окончания';
+  END IF;
   IF FIND_IN_SET('request', v_mask) THEN
     CALL cwatis.WhDoc__CheckRequest(NULLIF(p_request_id, 0));
   END IF;
@@ -65,6 +77,8 @@ begin
      SET d.WhDocument_Number        = IF(FIND_IN_SET('number', v_mask),          NULLIF(TRIM(p_number), ''),       d.WhDocument_Number),
          d.WhDocument_Date          = IF(FIND_IN_SET('date', v_mask),            p_date,                           d.WhDocument_Date),
          d.WhDocument_DateOperation = IF(FIND_IN_SET('date_operation', v_mask),  p_date_operation,                 d.WhDocument_DateOperation),
+         d.Reserve_Date_From        = IF(FIND_IN_SET('reserve_date_from', v_mask), p_reserve_date_from,            d.Reserve_Date_From),
+         d.Reserve_Date_To          = IF(FIND_IN_SET('reserve_date_to', v_mask),   p_reserve_date_to,              d.Reserve_Date_To),
          d.ContragentFrom_Id        = IF(FIND_IN_SET('contragent_from', v_mask), NULLIF(p_contragent_from_id, 0),  d.ContragentFrom_Id),
          d.ContragentTo_Id          = IF(FIND_IN_SET('contragent_to', v_mask),   NULLIF(p_contragent_to_id, 0),    d.ContragentTo_Id),
          d.ViaContragent_Id         = IF(FIND_IN_SET('via_contragent', v_mask),  NULLIF(p_via_contragent_id, 0),   d.ViaContragent_Id),

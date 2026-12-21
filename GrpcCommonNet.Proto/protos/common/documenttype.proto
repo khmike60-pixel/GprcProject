@@ -88,6 +88,7 @@ message DocumentStatusInfo {
 	repeated StatusHistoryItem history = 5;				// Переходы по порядку
 	repeated DocumentStatus transitions = 6;			// Куда пользователь может перевести документ из текущего статуса
 	repeated int32 linked_document_ids = 7;				// Только в ответе на запись: связанные документы (перемещение), которые могли измениться или появиться
+	repeated DocumentStatus statuses = 8;				// Статусы представления для формы: из его переходов и текущий; по порядку
 }
 
 // Запрос статуса документа.

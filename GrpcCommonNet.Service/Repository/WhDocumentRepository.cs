@@ -26,7 +26,7 @@ namespace GrpcCommonNet.Service.Repository
         // Поля заголовка, которые меняет WhDoc_Update (имена как в proto WhDocument)
         private static readonly HashSet<string> HeaderFields = new()
         {
-            "number", "date", "date_operation", "contragent_from", "contragent_to", "via_contragent",
+            "number", "date", "date_operation", "reserve_date_from", "reserve_date_to", "contragent_from", "contragent_to", "via_contragent",
             "location_from", "location_to", "is_own_transfer", "contract", "request",
             "basis", "currency", "comment"
         };
@@ -52,10 +52,11 @@ namespace GrpcCommonNet.Service.Repository
         /// <summary>
         /// Список документов: заголовки и итоги по строкам, без строк.
         /// Отбор по ветке типов (type_code и все подчинённые типы), датам, контрагентам,
-        /// местам (с вложенными), вхождению номера и статусу. Пустые значения — без отбора.
-        /// type_code — ордер-представление: документы базового типа, кроме черновиков;
-        /// наименования статусов — в представлении, документы получают view.
-        /// Отдельный тип — наименования статусов этого типа; ветка — общие наименования.
+        /// местам (с вложенными), вхождению номера, статусу и id документа. Пустые значения — без отбора.
+        /// Документ базового типа, у которого в ветке есть ордер-представление, даёт в списке две строки:
+        ///   строку документа (тип документа) и, если он не черновик, строку ордера: view = представление,
+        ///   номер «O_» + номер документа, дата — дата перехода в CONFIRMED, наименования статусов представления.
+        /// type_code — само представление: только строки ордеров. Ответ: View — тип списка, если это представление.
         /// </summary>
         public async Task<(List<WhDocumentModel> Documents, DocumentType? View)> GetListAsync(WhDocumentFilterRequest filter)
         {
@@ -67,30 +68,49 @@ namespace GrpcCommonNet.Service.Repository
                 DocumentType? listType = string.IsNullOrWhiteSpace(filter.TypeCode)
                     ? null
                     : await ReadTypeAsync(conn, filter.TypeCode.Trim());
-                DocumentType? view = listType != null && listType.BaseTypeId > 0 ? listType : null;
+                DocumentType? listView = listType != null && listType.BaseTypeId > 0 ? listType : null;
+                Dictionary<int, DocumentType> views = await ReadViewTypesAsync(conn);
 
                 using var cmd = conn.CreateCommand();
                 var ctes = new List<string>();
                 var where = new StringBuilder(" WHERE 1 = 1");
 
-                // Наименования статусов: представление / отдельный тип с формой / общие (-1)
-                int viewId = view?.Id
-                    ?? (listType != null && !string.IsNullOrWhiteSpace(listType.Form) ? listType.Id : -1);
-                cmd.Parameters.AddWithValue("@ViewId", viewId);
-
-                if (view != null)
-                {
-                    where.Append(" AND d.DocumentType_Id = @BaseTypeId AND d.Status_Code <> 'DRAFT'");
-                    cmd.Parameters.AddWithValue("@BaseTypeId", view.BaseTypeId);
-                }
-                else if (!string.IsNullOrWhiteSpace(filter.TypeCode))
+                // Типы списка: ветка type_code или все типы
+                if (!string.IsNullOrWhiteSpace(filter.TypeCode))
                 {
                     ctes.Add(@"type_branch AS (
                         SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t WHERE t.DocumentType_Code = @TypeCode
                         UNION
                         SELECT t.DocumentType_Id FROM cwatis.documenttypes t JOIN type_branch b ON t.ParentId = b.id)");
-                    where.Append(" AND d.DocumentType_Id IN (SELECT id FROM type_branch)");
                     cmd.Parameters.AddWithValue("@TypeCode", filter.TypeCode.Trim());
+                }
+                else
+                {
+                    ctes.Add("type_branch AS (SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t)");
+                }
+
+                // Строки списка: документы типов ветки + ордера (представления из ветки) по документам не в черновике
+                ctes.Add(@"list_rows AS (
+                        SELECT d.WhDocument_Id AS Row_Doc_Id, 0 AS Row_View_Id,
+                               CAST(d.WhDocument_Date AS DATETIME) AS Row_Date
+                          FROM cwatis.wh_documents d
+                         WHERE d.DocumentType_Id IN (SELECT id FROM type_branch)
+                        UNION ALL
+                        SELECT d.WhDocument_Id, v.DocumentType_Id,
+                               IFNULL((SELECT h.Status_Date
+                                         FROM cwatis.whdocument_status_history h
+                                        WHERE h.WhDocument_Id = d.WhDocument_Id AND h.To_Code = 'CONFIRMED'
+                                        ORDER BY h.History_Id DESC
+                                        LIMIT 1), d.Status_Date)
+                          FROM cwatis.documenttypes v
+                          JOIN cwatis.wh_documents d ON d.DocumentType_Id = v.Base_Type_Id AND d.Status_Code <> 'DRAFT'
+                         WHERE v.Base_Type_Id IS NOT NULL
+                           AND v.DocumentType_Id IN (SELECT id FROM type_branch))");
+
+                if (filter.DocumentId > 0)
+                {
+                    where.Append(" AND d.WhDocument_Id = @DocumentId");
+                    cmd.Parameters.AddWithValue("@DocumentId", filter.DocumentId);
                 }
                 if (filter.LocationFromId > 0)
                 {
@@ -104,14 +124,15 @@ namespace GrpcCommonNet.Service.Repository
                     where.Append(" AND d.LocationTo_Id IN (SELECT id FROM loc_to_branch)");
                     cmd.Parameters.AddWithValue("@LocationToId", filter.LocationToId);
                 }
+                // Дата строки: у документа — дата документа, у ордера — дата подтверждения
                 if (filter.DateFrom != null)
                 {
-                    where.Append(" AND d.WhDocument_Date >= @DateFrom");
+                    where.Append(" AND DATE(lr.Row_Date) >= @DateFrom");
                     cmd.Parameters.AddWithValue("@DateFrom", ToLocalDate(filter.DateFrom));
                 }
                 if (filter.DateTo != null)
                 {
-                    where.Append(" AND d.WhDocument_Date <= @DateTo");
+                    where.Append(" AND DATE(lr.Row_Date) <= @DateTo");
                     cmd.Parameters.AddWithValue("@DateTo", ToLocalDate(filter.DateTo));
                 }
                 if (filter.ContragentFromId > 0)
@@ -126,7 +147,8 @@ namespace GrpcCommonNet.Service.Repository
                 }
                 if (!string.IsNullOrWhiteSpace(filter.Number))
                 {
-                    where.Append(" AND d.WhDocument_Number LIKE CONCAT('%', @Number, '%')");
+                    where.Append(" AND IF(lr.Row_View_Id > 0, CONCAT('" + OrderNumberPrefix + "', d.WhDocument_Number), d.WhDocument_Number)"
+                               + " LIKE CONCAT('%', @Number, '%')");
                     cmd.Parameters.AddWithValue("@Number", filter.Number.Trim());
                 }
                 if (!string.IsNullOrWhiteSpace(filter.StatusCode))
@@ -136,26 +158,60 @@ namespace GrpcCommonNet.Service.Repository
                 }
 
                 cmd.CommandText =
-                    (ctes.Count > 0 ? "WITH RECURSIVE " + string.Join(",\n", ctes) + "\n" : "")
-                    + HeaderSelect
+                    "WITH RECURSIVE " + string.Join(",\n", ctes) + "\n"
+                    + ListSelect
                     + where
-                    + " ORDER BY d.WhDocument_Date DESC, d.WhDocument_Id DESC";
+                    + " ORDER BY lr.Row_Date DESC, d.WhDocument_Id DESC, lr.Row_View_Id DESC";
 
                 var list = new List<WhDocumentModel>();
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
                 {
                     var d = FillDocument(rdr);
-                    if (view != null) d.View = view.Clone();
+                    int rowViewId = GetInt(rdr, "Row_View_Id");
+                    if (rowViewId > 0 && views.TryGetValue(rowViewId, out DocumentType? view))
+                    {
+                        d.View = view.Clone();
+                        d.Number = OrderNumberPrefix + d.Number;
+                        d.Date = GetTimestamp(rdr, "Row_Date");
+                    }
                     list.Add(d);
                 }
-                return (list, view);
+                return (list, listView);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in GetListAsync: " + ex.Message);
                 throw;
             }
+        }
+
+        /// <summary>Номер строки ордера в списке: «O_» + номер документа.</summary>
+        private const string OrderNumberPrefix = "O_";
+
+        /// <summary>Ордер-представления (типы с Base_Type_Id) по Id.</summary>
+        private static async Task<Dictionary<int, DocumentType>> ReadViewTypesAsync(MySqlConnection conn)
+        {
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT t.DocumentType_Id, t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form, t.Base_Type_Id
+                  FROM cwatis.documenttypes t
+                 WHERE t.Base_Type_Id IS NOT NULL";
+            var views = new Dictionary<int, DocumentType>();
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())
+            {
+                var t = new DocumentType
+                {
+                    Id = GetInt(rdr, "DocumentType_Id"),
+                    Name = GetString(rdr, "DocumentType_Name"),
+                    Code = GetString(rdr, "DocumentType_Code"),
+                    Form = GetString(rdr, "DocumentType_Form"),
+                    BaseTypeId = GetInt(rdr, "Base_Type_Id")
+                };
+                views[t.Id] = t;
+            }
+            return views;
         }
 
         /// <summary>
@@ -384,7 +440,7 @@ namespace GrpcCommonNet.Service.Repository
             return ids;
         }
 
-        /// <summary>Три результата WhDoc_GetStatus: текущий статус, история, переходы.</summary>
+        /// <summary>Результаты WhDoc_GetStatus: текущий статус, история, переходы, статусы представления (со скрипта 37).</summary>
         private static async Task<DocumentStatusInfo> ReadStatusInfoAsync(MySqlConnection conn, int id, int viewTypeId)
         {
             var info = new DocumentStatusInfo { DocumentId = id };
@@ -434,6 +490,20 @@ namespace GrpcCommonNet.Service.Repository
                         Code = GetString(rdr, "To_Code"),
                         IsBase = true,
                         Name = GetString(rdr, "To_Name"),
+                        Order = GetInt(rdr, "DocumentStatus_Order")
+                    });
+            }
+
+            // Четвёртый результат (скрипт 37): статусы представления для формы статусов
+            if (await rdr.NextResultAsync())
+            {
+                while (await rdr.ReadAsync())
+                    info.Statuses.Add(new DocumentStatus
+                    {
+                        Code = GetString(rdr, "Status_Code"),
+                        IsBase = true,
+                        Name = GetString(rdr, "Status_Name"),
+                        Short = GetString(rdr, "Status_Short"),
                         Order = GetInt(rdr, "DocumentStatus_Order")
                     });
             }
@@ -680,6 +750,8 @@ namespace GrpcCommonNet.Service.Repository
             p.AddWithValue("p_number", DbNullIfEmpty(d.Number));
             p.AddWithValue("p_date", d.Date == null ? DBNull.Value : ToLocalDate(d.Date));
             p.AddWithValue("p_date_operation", d.DateOperation == null ? DBNull.Value : ToLocalDateTime(d.DateOperation));
+            p.AddWithValue("p_reserve_date_from", d.ReserveDateFrom == null ? DBNull.Value : ToLocalDate(d.ReserveDateFrom));
+            p.AddWithValue("p_reserve_date_to", d.ReserveDateTo == null ? DBNull.Value : ToLocalDate(d.ReserveDateTo));
             p.AddWithValue("p_contragent_from_id", DbNullIfZero(d.ContragentFrom?.Id ?? 0));
             p.AddWithValue("p_contragent_to_id", DbNullIfZero(d.ContragentTo?.Id ?? 0));
             p.AddWithValue("p_via_contragent_id", DbNullIfZero(d.ViaContragent?.Id ?? 0));
@@ -749,7 +821,7 @@ namespace GrpcCommonNet.Service.Repository
 
         private const string HeaderSelect = @"
             SELECT d.WhDocument_Id, d.DocumentType_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
-                   d.WhDocument_Date, d.WhDocument_DateOperation, d.IsOwnTransfer, d.WhDocument_Comment,
+                   d.WhDocument_Date, d.WhDocument_DateOperation, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
                    IFNULL(sn.Status_Name, sb.DocumentStatus_Name) AS Status_Name,
@@ -793,6 +865,29 @@ namespace GrpcCommonNet.Service.Repository
                        FROM cwatis.wh_document_lines l
                       WHERE l.WhDocument_Id = d.WhDocument_Id) tot ON TRUE
             ";
+
+        /// <summary>
+        /// Заголовок для списка: строки list_rows (документ или его ордер-представление).
+        /// Наименования статусов — представления строки, у строки документа — его типа.
+        /// </summary>
+        private static readonly string ListSelect = MakeListSelect();
+
+        private static string MakeListSelect()
+        {
+            string s = HeaderSelect;
+            string Replace(string text, string from, string to)
+            {
+                if (!text.Contains(from))
+                    throw new InvalidOperationException("ListSelect: не найден фрагмент HeaderSelect: " + from);
+                return text.Replace(from, to);
+            }
+            s = Replace(s, "SELECT d.WhDocument_Id,", "SELECT lr.Row_View_Id, lr.Row_Date, d.WhDocument_Id,");
+            s = Replace(s, "CASE WHEN @ViewId > 0 THEN @ViewId WHEN @ViewId = 0 THEN d.DocumentType_Id END",
+                           "IF(lr.Row_View_Id > 0, lr.Row_View_Id, d.DocumentType_Id)");
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"FROM cwatis\.wh_documents d(?=\s)",
+                "FROM list_rows lr JOIN cwatis.wh_documents d ON d.WhDocument_Id = lr.Row_Doc_Id");
+            return s;
+        }
 
         private const string LinesSelect = @"
             SELECT l.WhDocLine_Id, l.WhDocument_Id, l.WhDocLine_Order, l.MGoodGroupId, l.WhDocLine_Name, l.UnitId,
@@ -852,6 +947,8 @@ namespace GrpcCommonNet.Service.Repository
                 Number = GetString(rdr, "WhDocument_Number"),
                 Date = GetTimestamp(rdr, "WhDocument_Date"),
                 DateOperation = GetTimestamp(rdr, "WhDocument_DateOperation"),
+                ReserveDateFrom = GetTimestamp(rdr, "Reserve_Date_From"),
+                ReserveDateTo = GetTimestamp(rdr, "Reserve_Date_To"),
                 IsOwnTransfer = GetInt(rdr, "IsOwnTransfer") != 0,
                 Comment = GetString(rdr, "WhDocument_Comment"),
                 Type = new DocumentType

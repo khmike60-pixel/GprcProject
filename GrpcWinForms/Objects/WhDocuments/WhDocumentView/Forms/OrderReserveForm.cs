@@ -5,10 +5,10 @@ using GrpcWinForms.Objects.Contragents.Components;
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
     /// <summary>
-    /// Ордер на бронь (тип Order_Reserve, DocumentType_Form = OrderReserveForm).
-    /// Дата операции ордера — дата проведения.
+    /// Ордер на бронь (тип Order_Reserve, DocumentType_Form = OrderReserveForm) — представление заявки на бронь.
+    /// Период брони показывается из заявки, только для чтения (задаёт менеджер в заявке).
     /// </summary>
-    public partial class OrderReserveForm : Form, IWhDocumentEditView
+    public partial class OrderReserveForm : Form, IWhDocumentEditView, IReserveDatesView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -25,6 +25,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public OrderReserveForm()
         {
             InitializeComponent();
+            // Период брони задаёт менеджер в заявке; в ордере — только просмотр
+            dtReserveDateFrom.ReadOnly = true;
+            dtReserveDateTo.ReadOnly = true;
             presenter = new WhDocumentPresenter(this);
 
             Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
@@ -34,7 +37,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnStatusesToolStrip.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
-            foreach (Control control in new Control[] { tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient })
+            foreach (Control control in new Control[] { tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient })
                 control.TextChanged += (s, e) => HeaderChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -52,11 +55,19 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
-        /// <summary>Дата проведения (дата и время).</summary>
-        public DateTime? OperationDate
+        /// <summary>Дата операции: на форме брони её нет — хранится значение документа.</summary>
+        public DateTime? OperationDate { get; set; }
+
+        public DateTime? ReserveDateFrom
         {
-            get => tbDateOperation.Value is DateTime d ? d : null;
-            set => tbDateOperation.Value = value.HasValue ? value.Value : DBNull.Value;
+            get => dtReserveDateFrom.Value is DateTime d ? d.Date : null;
+            set => dtReserveDateFrom.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+        }
+
+        public DateTime? ReserveDateTo
+        {
+            get => dtReserveDateTo.Value is DateTime d ? d.Date : null;
+            set => dtReserveDateTo.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
         public Contragent? Sender

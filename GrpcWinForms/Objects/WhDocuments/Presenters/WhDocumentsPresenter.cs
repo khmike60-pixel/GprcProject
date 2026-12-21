@@ -35,6 +35,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         /// </summary>
         private DocumentType? _listView;
 
+        /// <summary>Фильтр, по которому загружен список: по нему перечитываются строки изменённого документа.</summary>
+        private WhDocumentFilterRequest? _filter;
+
         /// <summary>Документ, строки которого показаны внизу, и номер последнего запроса строк.</summary>
         private int _linesDocumentId = -1;
         private int _linesRequest;
@@ -120,14 +123,15 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
         /// <summary>
         /// Копия документа строки для формы: полный тип (с формой) из загруженного дерева типов
-        /// и представление списка (форма ордера и переходы ордера).
+        /// и представление строки (у строки ордера — форма ордера и переходы ордера).
         /// </summary>
         private WhDocument PrepareDocument(WhDocument current)
         {
             WhDocument document = current.Clone();
             document.Type = _documentTypes.FirstOrDefault(t => t.Id == current.Type?.Id) ?? current.Type;
-            if (_listView != null)
-                document.View = _documentTypes.FirstOrDefault(t => t.Id == _listView.Id) ?? _listView;
+            // Строка ордера пришла с представлением; строка документа — без него
+            if (current.View != null)
+                document.View = _documentTypes.FirstOrDefault(t => t.Id == current.View.Id) ?? current.View;
             else
                 document.View = null;
             return document;
@@ -204,6 +208,26 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                     return;
                 }
 
+                // Строки документа и его ордера — одна запись: удаляем один раз (показываем как документ)
+                documents = documents.GroupBy(d => d.Id)
+                    .Select(g => g.OrderBy(d => d.View == null ? 0 : 1).First())
+                    .ToList();
+
+                // В ордере документ не удаляется — только в заявке
+                List<WhDocument> orders = documents.Where(d => d.View != null).ToList();
+                if (orders.Count > 0)
+                {
+                    documents = documents.Where(d => d.View == null).ToList();
+                    string text = "Ордер удалить нельзя: документ удаляется в заявке.\n"
+                        + string.Join("\n", orders.Select(Caption));
+                    if (documents.Count == 0)
+                    {
+                        _view.ShowMessage(text, "Удаление");
+                        return;
+                    }
+                    _view.ShowMessage(text + "\n\nОстальные документы будут удалены после подтверждения.", "Удаление");
+                }
+
                 string question = documents.Count == 1
                     ? $"Удалить документ «{Caption(documents[0])}»?"
                     : $"Удалить помеченные документы ({documents.Count})?";
@@ -235,7 +259,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                         return string.IsNullOrWhiteSpace(u.Reason) ? name : $"{name}: {u.Reason}";
                     });
                     _view.ShowMessage("Не удалены:\n" + string.Join("\n", lines)
-                        + "\n\nУдалить можно только черновик, на который не ссылаются другие документы.", "Удаление");
+                        + "\n\nДокумент не удаляется, если на него ссылаются другие документы.", "Удаление");
                 }
             }
             catch (Exception ex)
@@ -245,7 +269,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         }
 
         private static string Caption(WhDocument d) =>
-            $"{d.Type?.Name} № {d.Number} от {d.Date?.ToDateTime().ToLocalTime():d}".Trim();
+            $"{(d.View ?? d.Type)?.Name} № {d.Number} от {d.Date?.ToDateTime().ToLocalTime():d}".Trim();
 
         #endregion
 
@@ -264,28 +288,17 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             var list = _view.Documents;
             if (list == null) return;
 
-            int index = -1;
-            for (int i = 0; i < list.Count; i++)
-                if (list[i].Id == document.Id) { index = i; break; }
-
             switch (e.ChangeType)
             {
                 case WhDocumentChangeType.Created:
-                    // Новый документ показываем, только если его тип входит в ветку этого списка
-                    if (index >= 0) list[index] = ToRow(document);
-                    else if (BelongsToList(document)) list.Insert(0, ToRow(document));
-                    break;
-
                 case WhDocumentChangeType.Updated:
-                    if (index >= 0)
-                    {
-                        if (BelongsToList(document)) list[index] = ToRow(document);
-                        else list.RemoveAt(index);
-                    }
-                    else if (_listView != null && BelongsToList(document))
-                        list.Insert(0, ToRow(document));   // заявка подтверждена — появляется в списке ордеров
+                    // Строки документа в этом списке (документ и его ордер) перечитываем с сервера по фильтру списка:
+                    // сервер решает, входит ли документ в список и какие у строк номер, дата и наименования статусов
+                    _ = RefreshDocumentRowsAsync(document.Id);
+
                     // Сохранённый документ приходит полностью (со строками): обновляем нижнюю панель
-                    if (document.Id == _linesDocumentId && _view.CurrentDocument?.Id == document.Id)
+                    if (e.ChangeType == WhDocumentChangeType.Updated
+                        && document.Id == _linesDocumentId && _view.CurrentDocument?.Id == document.Id)
                     {
                         ++_linesRequest;
                         ShowLines(document);
@@ -293,21 +306,106 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                     break;
 
                 case WhDocumentChangeType.Deleted:
-                    if (index >= 0) list.RemoveAt(index);
+                    RemoveRows(list.Where(r => r.Id == document.Id).ToList());
                     break;
             }
         }
 
         /// <summary>
-        /// Документ входит в этот список: в ордер-представлении — документ базового типа не в черновике,
-        /// иначе — тип документа входит в ветку типов, загруженную для этого списка.
+        /// Удаляет строки из источника грида по одной (без полного обновления грида).
+        /// Сначала курсор уводится с удаляемых строк: если удалять текущую строку, грид (SmartGrid,
+        /// поправка курсора в зоне футеров) выбирает строку по старому номеру и падает при перерисовке.
+        /// Удаляются все строки списка — тогда одно полное обновление.
         /// </summary>
-        private bool BelongsToList(WhDocument document)
+        private void RemoveRows(ICollection<WhDocumentRow> rows)
         {
-            if (document.Type == null) return false;
-            if (_listView != null)
-                return document.Type.Id == _listView.BaseTypeId && document.Status?.Code != "DRAFT";
-            return _documentTypes.Any(t => t.Id == document.Type.Id);
+            var list = _view.Documents;
+            if (list == null || rows.Count == 0) return;
+
+            if (_view.MoveCurrentFrom(rows))
+            {
+                for (int i = list.Count - 1; i >= 0; i--)
+                    if (rows.Contains(list[i])) list.RemoveAt(i);
+            }
+            else
+            {
+                // Других строк нет: убираем все без уведомлений по строкам
+                list.RaiseListChangedEvents = false;
+                try
+                {
+                    for (int i = list.Count - 1; i >= 0; i--)
+                        if (rows.Contains(list[i])) list.RemoveAt(i);
+                }
+                finally
+                {
+                    list.RaiseListChangedEvents = true;
+                    list.ResetBindings();
+                }
+            }
+            _ = LoadLinesAsync();       // текущая строка могла смениться — строки внизу по новой текущей
+        }
+
+        /// <summary>
+        /// Строки документа заменяются по месту: строка с тем же представлением — заменой элемента,
+        /// лишние — удалением (RemoveRows), новые — вставкой перед строками документа (или в начало).
+        /// Грид целиком не обновляется.
+        /// </summary>
+        private void ReplaceDocumentRows(int documentId, List<WhDocumentRow> newRows)
+        {
+            var list = _view.Documents;
+            if (list == null) return;
+
+            static int Key(WhDocumentRow r) => r.Document.View?.Id ?? 0;
+            var unused = new List<WhDocumentRow>(newRows);
+            var stale = new List<WhDocumentRow>();
+
+            foreach (WhDocumentRow old in list.Where(r => r.Id == documentId).ToList())
+            {
+                WhDocumentRow? match = unused.FirstOrDefault(n => Key(n) == Key(old));
+                if (match != null)
+                {
+                    list[list.IndexOf(old)] = match;
+                    unused.Remove(match);
+                }
+                else
+                {
+                    stale.Add(old);
+                }
+            }
+
+            RemoveRows(stale);
+
+            if (unused.Count > 0)
+            {
+                int position = 0;
+                for (int i = 0; i < list.Count; i++)
+                    if (list[i].Id == documentId) { position = i; break; }
+                foreach (WhDocumentRow row in unused)
+                    list.Insert(Math.Min(position++, list.Count), row);
+            }
+        }
+
+        /// <summary>
+        /// Заменяет строки документа (строку документа и строки его ордеров) строками, полученными с сервера
+        /// по фильтру этого списка. Нет строк в ответе — документ из списка убирается.
+        /// Новые строки встают на место прежних, у нового документа — в начало списка.
+        /// </summary>
+        private async Task RefreshDocumentRowsAsync(int documentId)
+        {
+            if (_filter == null || documentId <= 0) return;
+            try
+            {
+                WhDocumentFilterRequest filter = _filter.Clone();
+                filter.DocumentId = documentId;
+                (List<WhDocument> documents, _) = await WhDocumentsRepository.GetListWithViewAsync(filter);
+
+                _view.RunOnUiThread(() => ReplaceDocumentRows(documentId, documents.Select(ToRow).ToList()));
+            }
+            catch (Exception ex)
+            {
+                _view.RunOnUiThread(() =>
+                    _view.ShowMessage("Ошибка при обновлении документа в списке: " + ex.Message, "Складские документы"));
+            }
         }
 
         #endregion
@@ -339,6 +437,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
                 (List<WhDocument> documents, DocumentType? listView) = await WhDocumentsRepository.GetListWithViewAsync(filter);
                 _listView = listView != null && listView.Id > 0 ? listView : null;
+                _filter = filter;
                 _view.Documents = new System.ComponentModel.BindingList<WhDocumentRow>(documents.Select(ToRow).ToList());
             }
             catch (Exception ex)
@@ -354,12 +453,6 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
         private WhDocumentRow ToRow(WhDocument document)
         {
-            // Документы из событий читаются без представления: в списке ордеров показываем их как ордер
-            if (_listView != null && document.View == null && document.Type?.Id == _listView.BaseTypeId)
-            {
-                document = document.Clone();
-                document.View = _listView;
-            }
             int typeId = document.Type?.Id ?? 0;
             return new WhDocumentRow(document,
                 _incomingTypeIds?.Contains(typeId) == true,
