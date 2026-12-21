@@ -101,7 +101,5 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         }
 
         #endregion
-
-        
     }
 }
