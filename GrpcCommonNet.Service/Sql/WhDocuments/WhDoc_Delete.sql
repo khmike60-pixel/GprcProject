@@ -1,4 +1,5 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Delete`(IN p_ids TEXT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Delete`(
+  IN p_ids TEXT)
 begin
 -- ---------------------------------------------------------------------
 -- Удаление складских документов по списку Id одним запросом.
@@ -6,9 +7,8 @@ begin
 --   * Удаляются только документы в статусе DRAFT (условие в WHERE).
 --   * Документ, на который ссылается другой документ (заявка, основание),
 --     не удаляется: его пропускает DELETE IGNORE (внешний ключ).
---     ORDER BY Id DESC: ордер удаляется раньше своей заявки, поэтому
---     заявка и ордер по ней из одного списка удаляются за раз.
---   * Строки и отметки статусов удаляются каскадом.
+--     ORDER BY Id DESC: ссылающийся документ удаляется раньше основания.
+--   * Строки и история статусов удаляются каскадом.
 --   * Id, которых нет в базе, считаются удалёнными.
 -- Результат: WhDocument_Id неудалённых документов.
 -- Используется: WhDocumentRepository.DeleteIdsAsync
@@ -24,10 +24,7 @@ begin
      WHERE WhDocument_Id IN (
              SELECT j.id
                FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
-       AND DocumentStatus_Id IN (
-             SELECT s.DocumentStatus_Id
-               FROM cwatis.documentstatuses s
-              WHERE s.DocumentStatus_Code = 'DRAFT')
+       AND Status_Code = 'DRAFT'
      ORDER BY WhDocument_Id DESC;
   END IF;
 

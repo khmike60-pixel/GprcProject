@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using Google.Protobuf.WellKnownTypes;
+using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.Statuses.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
@@ -6,22 +7,33 @@ using GrpcWinForms.Objects.WhDocuments.Repositories;
 namespace GrpcWinForms.Objects.Statuses.Sources
 {
     /// <summary>
-    /// Статусы складского документа для формы статусов.
-    /// После записи документ перечитывается и рассылается событие Updated (WhDocumentEventService):
-    /// список и открытая форма документа переизображают его. Связанные документы, которые могли
-    /// измениться или появиться по правилам статусов (ордер по заявке, заявка по ордеру),
-    /// рассылаются событием Created: список добавляет новый или заменяет существующий.
+    /// Статус складского документа в представлении viewTypeId (ордер-представление или тип документа).
+    /// После перехода документ перечитывается и рассылается событие Updated (WhDocumentEventService);
+    /// связанные документы (перемещение: отгрузка ↔ приемка) — событием Created: список добавляет
+    /// новый документ или заменяет существующий.
     /// </summary>
     public sealed class WhDocumentStatusSource : IStatusSource
     {
         private readonly WhDocument document;
+        private readonly int viewTypeId;
 
-        public WhDocumentStatusSource(WhDocument document)
+        /// <param name="document">Документ.</param>
+        /// <param name="viewTypeId">Представление, из формы или списка которого меняется статус; 0 — тип документа.</param>
+        public WhDocumentStatusSource(WhDocument document, int viewTypeId = 0)
         {
             this.document = document ?? throw new ArgumentNullException(nameof(document));
+            this.viewTypeId = viewTypeId;
         }
 
-        public string DocumentKind => string.IsNullOrWhiteSpace(document.Type?.Name) ? "Документ" : document.Type.Name;
+        public string DocumentKind
+        {
+            get
+            {
+                string? name = document.View?.Name;
+                if (string.IsNullOrWhiteSpace(name)) name = document.Type?.Name;
+                return string.IsNullOrWhiteSpace(name) ? "Документ" : name;
+            }
+        }
 
         public string DocumentNumberDate
         {
@@ -34,22 +46,31 @@ namespace GrpcWinForms.Objects.Statuses.Sources
             }
         }
 
-        public Task<DocumentStatusMarks> LoadAsync() => WhDocumentsRepository.GetStatusMarksAsync(document.Id);
+        public Task<DocumentStatusInfo> LoadAsync() => WhDocumentsRepository.GetStatusAsync(document.Id, viewTypeId);
 
-        public async Task<DocumentStatusMarks> SaveAsync(int expectedStatusId, IReadOnlyList<StatusStep> steps)
+        public async Task<DocumentStatusInfo> SetAsync(string expectedCode, string toCode, DateTime date, string reason)
         {
-            DocumentStatusMarks marks = await WhDocumentsRepository.SetStatusesAsync(document.Id, expectedStatusId, steps);
+            var request = new SetStatusRequest
+            {
+                DocumentId = document.Id,
+                ViewTypeId = viewTypeId,
+                ExpectedCode = expectedCode ?? string.Empty,
+                ToCode = toCode,
+                StatusDate = Timestamp.FromDateTime(DateTime.SpecifyKind(date, DateTimeKind.Local).ToUniversalTime()),
+                Reason = reason ?? string.Empty
+            };
+            DocumentStatusInfo info = await WhDocumentsRepository.SetStatusAsync(request);
 
             WhDocument saved = await WhDocumentsRepository.GetAsync(document.Id);
             WhDocumentEventService.Instance.RaiseWhDocumentChanged(saved, WhDocumentChangeType.Updated);
 
-            foreach (int linkedId in marks.LinkedDocumentIds.Distinct())
+            foreach (int linkedId in info.LinkedDocumentIds.Distinct())
             {
                 if (linkedId == document.Id) continue;
                 WhDocument linked = await WhDocumentsRepository.GetAsync(linkedId);
                 WhDocumentEventService.Instance.RaiseWhDocumentChanged(linked, WhDocumentChangeType.Created);
             }
-            return marks;
+            return info;
         }
     }
 }

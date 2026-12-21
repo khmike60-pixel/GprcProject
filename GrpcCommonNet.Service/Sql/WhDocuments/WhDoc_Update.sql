@@ -6,6 +6,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Update`(
   IN p_date_operation     DATETIME,
   IN p_contragent_from_id INT,
   IN p_contragent_to_id   INT,
+  IN p_via_contragent_id  INT,
   IN p_location_from_id   INT,
   IN p_location_to_id     INT,
   IN p_is_own_transfer    TINYINT,
@@ -21,11 +22,13 @@ begin
 -- Изменение заголовка складского документа.
 --   p_mask — изменяемые поля через запятую, имена как в proto WhDocument:
 --     number, date, date_operation, contragent_from, contragent_to,
---     location_from, location_to, is_own_transfer, contract, request,
---     basis, currency, comment.
+--     via_contragent, location_from, location_to, is_own_transfer, contract,
+--     request, basis, currency, comment.
 --   Пустая маска: поля не меняются, только проверка статуса и отметка
---   об изменении (так вызывается при замене одних строк).
---   * Изменять можно только документ в статусе DRAFT.
+--   об изменении (так вызывается при замене строк).
+--   * Изменять можно только документ в статусе DRAFT. Исключение —
+--     via_contragent («через кого»): его можно менять и в CONFIRMED
+--     (кладовщик указывает при исполнении ордера).
 --   * Тип и статус здесь не меняются (статус — WhDoc_SetStatus).
 --   * Заявка должна быть документом типа 'Request_%'. Если после
 --     изменения контракта нет, а заявка есть, контракт берётся из заявки.
@@ -33,20 +36,22 @@ begin
 --   * Своей транзакции нет: вызывается в транзакции репозитория.
 -- Используется: WhDocumentRepository.UpdateAsync
 -- ---------------------------------------------------------------------
-  DECLARE v_mask   TEXT DEFAULT REPLACE(IFNULL(p_mask, ''), ' ', '');
-  DECLARE v_code   VARCHAR(30);
-  DECLARE v_found  INT DEFAULT 0;
+  DECLARE v_mask      TEXT DEFAULT REPLACE(IFNULL(p_mask, ''), ' ', '');
+  DECLARE v_code      VARCHAR(30);
+  DECLARE v_found     INT DEFAULT 0;
+  DECLARE v_only_via  TINYINT;
 
-  SELECT 1, s.DocumentStatus_Code INTO v_found, v_code
+  SELECT 1, d.Status_Code INTO v_found, v_code
     FROM cwatis.wh_documents d
-    LEFT JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
    WHERE d.WhDocument_Id = p_id
      FOR UPDATE;
 
   IF v_found = 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Документ не найден';
   END IF;
-  IF NOT (v_code <=> 'DRAFT') THEN
+
+  SET v_only_via = (v_mask = 'via_contragent');
+  IF NOT (v_code = 'DRAFT' OR (v_only_via AND v_code = 'CONFIRMED')) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Изменять можно только документ в статусе DRAFT';
   END IF;
   IF FIND_IN_SET('date', v_mask) AND p_date IS NULL THEN
@@ -62,6 +67,7 @@ begin
          d.WhDocument_DateOperation = IF(FIND_IN_SET('date_operation', v_mask),  p_date_operation,                 d.WhDocument_DateOperation),
          d.ContragentFrom_Id        = IF(FIND_IN_SET('contragent_from', v_mask), NULLIF(p_contragent_from_id, 0),  d.ContragentFrom_Id),
          d.ContragentTo_Id          = IF(FIND_IN_SET('contragent_to', v_mask),   NULLIF(p_contragent_to_id, 0),    d.ContragentTo_Id),
+         d.ViaContragent_Id         = IF(FIND_IN_SET('via_contragent', v_mask),  NULLIF(p_via_contragent_id, 0),   d.ViaContragent_Id),
          d.LocationFrom_Id          = IF(FIND_IN_SET('location_from', v_mask),   NULLIF(p_location_from_id, 0),    d.LocationFrom_Id),
          d.LocationTo_Id            = IF(FIND_IN_SET('location_to', v_mask),     NULLIF(p_location_to_id, 0),      d.LocationTo_Id),
          d.IsOwnTransfer            = IF(FIND_IN_SET('is_own_transfer', v_mask), IFNULL(p_is_own_transfer, 0),     d.IsOwnTransfer),

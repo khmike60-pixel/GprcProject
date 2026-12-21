@@ -1,7 +1,11 @@
-﻿using GrpcWinForms.Objects.Statuses.Models;
-
-namespace GrpcWinForms.Objects.Statuses.Views
+﻿namespace GrpcWinForms.Objects.Statuses.Views
 {
+    /// <summary>Строка истории статусов для показа.</summary>
+    public sealed record StatusHistoryRow(DateTime? Date, string From, string To, string Reason, string Who, DateTime? WrittenAt);
+
+    /// <summary>Переход, доступный пользователю: код и наименование нового статуса.</summary>
+    public sealed record StatusTransitionItem(string Code, string Name);
+
     /// <summary>Форма статусов документа (SetStatusForm) для SetStatusPresenter.</summary>
     public interface ISetStatusView
     {
@@ -11,37 +15,30 @@ namespace GrpcWinForms.Objects.Statuses.Views
         /// <summary>Номер и дата: «1234 от 15.06.2026».</summary>
         string DocumentNumberDate { set; }
 
-        /// <summary>Показать статусы: по StatusControl на каждый (создаются при первом вызове).</summary>
-        void ShowStatuses(IReadOnlyList<StatusRow> rows);
+        /// <summary>Текущий статус: наименование, краткое, дата.</summary>
+        void ShowCurrent(string name, string shortName, DateTime? date);
 
-        /// <summary>Кнопка OK: есть несохранённые изменения.</summary>
-        bool OkEnabled { set; }
+        /// <summary>История переходов по порядку.</summary>
+        void ShowHistory(IReadOnlyList<StatusHistoryRow> rows);
 
+        /// <summary>Кнопки переходов, доступных пользователю (пусто — переходов нет).</summary>
+        void ShowTransitions(IReadOnlyList<StatusTransitionItem> transitions);
+
+        /// <summary>Дата нового статуса (по умолчанию — сейчас).</summary>
+        DateTime StatusDate { get; set; }
+
+        /// <summary>Причина (обязательна для «Отклонить»).</summary>
+        string Reason { get; set; }
+
+        bool Confirm(string text, string caption = "");
         void ShowMessage(string text, string caption = "");
         void CloseWithResult(DialogResult result);
 
         event EventHandler? ViewLoaded;
-        event EventHandler? OkClicked;
-        event EventHandler? CancelClicked;
 
-        /// <summary>Пользователь поставил или снял отметку статуса.</summary>
-        event EventHandler<StatusCheckEventArgs>? StatusCheckChanged;
+        /// <summary>Пользователь выбрал переход (код нового статуса).</summary>
+        event EventHandler<string>? TransitionClicked;
 
-        /// <summary>Пользователь изменил дату статуса.</summary>
-        event EventHandler<StatusDateEventArgs>? StatusDateChanged;
-    }
-
-    public sealed class StatusCheckEventArgs : EventArgs
-    {
-        public StatusCheckEventArgs(int statusId, bool isChecked) { StatusId = statusId; Checked = isChecked; }
-        public int StatusId { get; }
-        public bool Checked { get; }
-    }
-
-    public sealed class StatusDateEventArgs : EventArgs
-    {
-        public StatusDateEventArgs(int statusId, DateTime? date) { StatusId = statusId; Date = date; }
-        public int StatusId { get; }
-        public DateTime? Date { get; }
+        event EventHandler? CloseClicked;
     }
 }

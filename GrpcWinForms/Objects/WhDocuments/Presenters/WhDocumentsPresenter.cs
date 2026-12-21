@@ -29,6 +29,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         private HashSet<int>? _incomingTypeIds;
         private HashSet<int>? _outgoingTypeIds;
 
+        /// <summary>
+        /// Ордер-представление списка (тип с Base_Type_Id), если список загружен по нему: в списке документы
+        /// базового типа без черновиков, наименования статусов и форма — представления. null — обычный список.
+        /// </summary>
+        private DocumentType? _listView;
+
         /// <summary>Документ, строки которого показаны внизу, и номер последнего запроса строк.</summary>
         private int _linesDocumentId = -1;
         private int _linesRequest;
@@ -61,7 +67,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         /// </summary>
         private void OnCreateRequested()
         {
-            List<DocumentType> types = _documentTypes.Where(WhDocumentFormFactory.HasForm).ToList();
+            if (_listView != null)
+            {
+                _view.ShowMessage("Документ создаётся в заявке, а не в ордере.", "Новый документ");
+                return;
+            }
+
+            // Ордер-представления — не самостоятельные типы: документы в них не создаются
+            List<DocumentType> types = _documentTypes.Where(t => t.BaseTypeId <= 0 && WhDocumentFormFactory.HasForm(t)).ToList();
             if (types.Count == 0)
             {
                 _view.ShowMessage("Для документов этого вида не задана форма (поле «Форма» в справочнике типов документов).", "Новый документ");
@@ -89,11 +102,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 return;
             }
 
-            // Полный тип (с формой) берём из загруженного дерева типов
-            WhDocument document = current.Clone();
-            document.Type = _documentTypes.FirstOrDefault(t => t.Id == current.Type?.Id) ?? current.Type;
-
-            _view.OpenDocument(document, isNew: false);
+            _view.OpenDocument(PrepareDocument(current), isNew: false);
         }
 
         /// <summary>Форма статусов документа текущей строки. Строку переизобразит событие Updated.</summary>
@@ -106,9 +115,22 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 return;
             }
 
+            _view.EditStatuses(PrepareDocument(current));
+        }
+
+        /// <summary>
+        /// Копия документа строки для формы: полный тип (с формой) из загруженного дерева типов
+        /// и представление списка (форма ордера и переходы ордера).
+        /// </summary>
+        private WhDocument PrepareDocument(WhDocument current)
+        {
             WhDocument document = current.Clone();
             document.Type = _documentTypes.FirstOrDefault(t => t.Id == current.Type?.Id) ?? current.Type;
-            _view.EditStatuses(document);
+            if (_listView != null)
+                document.View = _documentTypes.FirstOrDefault(t => t.Id == _listView.Id) ?? _listView;
+            else
+                document.View = null;
+            return document;
         }
 
         #endregion
@@ -260,6 +282,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                         if (BelongsToList(document)) list[index] = ToRow(document);
                         else list.RemoveAt(index);
                     }
+                    else if (_listView != null && BelongsToList(document))
+                        list.Insert(0, ToRow(document));   // заявка подтверждена — появляется в списке ордеров
                     // Сохранённый документ приходит полностью (со строками): обновляем нижнюю панель
                     if (document.Id == _linesDocumentId && _view.CurrentDocument?.Id == document.Id)
                     {
@@ -274,9 +298,17 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             }
         }
 
-        /// <summary>Тип документа входит в ветку типов, загруженную для этого списка.</summary>
-        private bool BelongsToList(WhDocument document) =>
-            document.Type != null && _documentTypes.Any(t => t.Id == document.Type.Id);
+        /// <summary>
+        /// Документ входит в этот список: в ордер-представлении — документ базового типа не в черновике,
+        /// иначе — тип документа входит в ветку типов, загруженную для этого списка.
+        /// </summary>
+        private bool BelongsToList(WhDocument document)
+        {
+            if (document.Type == null) return false;
+            if (_listView != null)
+                return document.Type.Id == _listView.BaseTypeId && document.Status?.Code != "DRAFT";
+            return _documentTypes.Any(t => t.Id == document.Type.Id);
+        }
 
         #endregion
 
@@ -305,7 +337,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                     filter.DateTo = ToTimestamp(period.To.Date);
                 }
 
-                List<WhDocument> documents = await WhDocumentsRepository.GetListAsync(filter);
+                (List<WhDocument> documents, DocumentType? listView) = await WhDocumentsRepository.GetListWithViewAsync(filter);
+                _listView = listView != null && listView.Id > 0 ? listView : null;
                 _view.Documents = new System.ComponentModel.BindingList<WhDocumentRow>(documents.Select(ToRow).ToList());
             }
             catch (Exception ex)
@@ -321,6 +354,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
         private WhDocumentRow ToRow(WhDocument document)
         {
+            // Документы из событий читаются без представления: в списке ордеров показываем их как ордер
+            if (_listView != null && document.View == null && document.Type?.Id == _listView.BaseTypeId)
+            {
+                document = document.Clone();
+                document.View = _listView;
+            }
             int typeId = document.Type?.Id ?? 0;
             return new WhDocumentRow(document,
                 _incomingTypeIds?.Contains(typeId) == true,
@@ -409,19 +448,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             try
             {
                 if (type == null) type = new() { Code = "WhDocuments" };
-                List<TreeDocumentType> items = (await new DocumentTypesRepository().GetChildsAsync(type.Code, DocumentTypeFieldMasks.Tree))
-                    .Select(TreeDocumentType.From).ToList();
+                List<DocumentType> types = await new DocumentTypesRepository().GetChildsAsync(type.Code, DocumentTypeFieldMasks.Tree);
+                List<TreeDocumentType> items = types.Select(TreeDocumentType.From).ToList();
 
-                // Типы этого списка — для создания и открытия документов
+                // Типы этого списка — для создания и открытия документов (с базовым типом представлений)
                 _documentTypes.Clear();
-                _documentTypes.AddRange(items.Select(i => new DocumentType
-                {
-                    Id = i.Id,
-                    Parent = i.Parent,
-                    Code = i.Code,
-                    Name = i.Name,
-                    Form = i.Form ?? string.Empty
-                }));
+                _documentTypes.AddRange(types.Select(t => t.Clone()));
                 List<TreeWhDocType> whDocTypes = new List<TreeWhDocType>();
                 foreach (TreeDocumentType item in items)
                 {

@@ -5,27 +5,28 @@ namespace GrpcWinForms.Objects.Statuses.Views
 {
     /// <summary>
     /// Универсальная форма статусов документа (любой вид документа — через IStatusSource).
-    /// Показывает ВСЕ статусы типа документа, по StatusControl на каждый, в порядке статусов.
-    /// Недоступный статус — StatusControl.Enabled = false.
-    /// OK записывает все изменения одной транзакцией; Cancel их отменяет.
-    /// Правила — в SetStatusPresenter / StatusEditModel.
+    /// Показывает текущий статус, историю переходов и кнопки переходов, доступных пользователю
+    /// в представлении источника. Переход записывается сразу (после подтверждения); форма остаётся
+    /// открытой. «Закрыть» — DialogResult.OK, если статус менялся.
     /// </summary>
     public partial class SetStatusForm : Form, ISetStatusView
     {
         private readonly SetStatusPresenter presenter;
-        private readonly List<StatusControl> statusControls = new();
 
         public SetStatusForm(IStatusSource source)
         {
             InitializeComponent();
+            SetupHistoryGrid();
             presenter = new SetStatusPresenter(this, source);
 
             Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
-            btnOk.Click += (s, e) => OkClicked?.Invoke(this, EventArgs.Empty);
-            btnCancel.Click += (s, e) => CancelClicked?.Invoke(this, EventArgs.Empty);
+            btnClose.Click += (s, e) => CloseClicked?.Invoke(this, EventArgs.Empty);
+            // крестик и Esc: результат как у «Закрыть» — OK, если статус менялся
+            FormClosing += (s, e) => { if (presenter.Changed) DialogResult = DialogResult.OK; };
+            CancelButton = btnClose;
         }
 
-        /// <summary>Открывает форму статусов модально. true — статусы записаны.</summary>
+        /// <summary>Открывает форму статусов модально. true — статус менялся.</summary>
         public static bool Edit(IWin32Window? owner, IStatusSource source)
         {
             using var form = new SetStatusForm(source);
@@ -39,30 +40,85 @@ namespace GrpcWinForms.Objects.Statuses.Views
             set
             {
                 lDocument.Text = value;
-                lDocument.Value = value;
-                lNumberDate.Left = lDocument.Right + 4;
+                lNumberDate.Left = lDocument.Right + 6;
             }
         }
 
-        public string DocumentNumberDate
+        public string DocumentNumberDate { set => lNumberDate.Text = value; }
+
+        public void ShowCurrent(string name, string shortName, DateTime? date)
         {
-            set
-            {
-                lNumberDate.Text = value;
-                lNumberDate.Left = lDocument.Right + 4;
-            }
+            string text = string.IsNullOrWhiteSpace(shortName) ? name : $"{shortName}  {name}";
+            lCurrent.Text = date.HasValue ? $"{text}  ({date:dd.MM.yyyy HH:mm})" : text;
         }
 
-        public bool OkEnabled { set => btnOk.Enabled = value; }
-
-        public void ShowStatuses(IReadOnlyList<StatusRow> rows)
+        public void ShowHistory(IReadOnlyList<StatusHistoryRow> rows)
         {
-            if (statusControls.Count != rows.Count)
-                CreateStatusControls(rows.Count);
-            
+            gridHistory.Rows.Count = gridHistory.Rows.Fixed + rows.Count;
             for (int i = 0; i < rows.Count; i++)
-                statusControls[i].Bind(rows[i]);
+            {
+                int r = gridHistory.Rows.Fixed + i;
+                StatusHistoryRow row = rows[i];
+                gridHistory[r, "Date"] = row.Date;
+                gridHistory[r, "From"] = row.From;
+                gridHistory[r, "To"] = row.To;
+                gridHistory[r, "Reason"] = row.Reason;
+                gridHistory[r, "Who"] = row.Who;
+                gridHistory[r, "WrittenAt"] = row.WrittenAt;
+            }
+            if (rows.Count > 0) gridHistory.ShowCell(gridHistory.Rows.Count - 1, 0);
         }
+
+        public void ShowTransitions(IReadOnlyList<StatusTransitionItem> transitions)
+        {
+            pnlTransitions.SuspendLayout();
+            foreach (Control c in pnlTransitions.Controls.Cast<Control>().ToList())
+                c.Dispose();
+            pnlTransitions.Controls.Clear();
+
+            foreach (StatusTransitionItem t in transitions)
+            {
+                var button = new Button
+                {
+                    Text = t.Name,
+                    Tag = t.Code,
+                    AutoSize = true,
+                    AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                    MinimumSize = new Size(90, 25),
+                    UseVisualStyleBackColor = true
+                };
+                button.Click += (s, e) => TransitionClicked?.Invoke(this, (string)((Button)s!).Tag!);
+                pnlTransitions.Controls.Add(button);
+            }
+
+            if (transitions.Count == 0)
+                pnlTransitions.Controls.Add(new Label
+                {
+                    Text = "Из текущего статуса в этой форме переходов нет",
+                    AutoSize = true,
+                    Padding = new Padding(0, 6, 0, 0)
+                });
+            pnlTransitions.ResumeLayout(true);
+
+            bool any = transitions.Count > 0;
+            dtStatus.Enabled = any;
+            tbReason.Enabled = any;
+        }
+
+        public DateTime StatusDate
+        {
+            get => dtStatus.Value;
+            set => dtStatus.Value = value;
+        }
+
+        public string Reason
+        {
+            get => tbReason.Text;
+            set => tbReason.Text = value;
+        }
+
+        public bool Confirm(string text, string caption = "") =>
+            MessageBox.Show(this, text, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 
@@ -73,38 +129,33 @@ namespace GrpcWinForms.Objects.Statuses.Views
         }
 
         public event EventHandler? ViewLoaded;
-        public event EventHandler? OkClicked;
-        public event EventHandler? CancelClicked;
-        public event EventHandler<StatusCheckEventArgs>? StatusCheckChanged;
-        public event EventHandler<StatusDateEventArgs>? StatusDateChanged;
+        public event EventHandler<string>? TransitionClicked;
+        public event EventHandler? CloseClicked;
 
         #endregion
 
-        private void CreateStatusControls(int count)
+        private void SetupHistoryGrid()
         {
-            pnlStatuses.SuspendLayout();
-            foreach (var control in statusControls) control.Dispose();
-            statusControls.Clear();
-            pnlStatuses.Controls.Clear();
+            gridHistory.Cols.Count = 6;
+            gridHistory.Cols.Fixed = 0;
+            gridHistory.Rows.Count = 1;
+            gridHistory.Rows.Fixed = 1;
+            SetColumn(0, "Date", "Дата статуса", 115, typeof(DateTime), "dd.MM.yyyy HH:mm");
+            SetColumn(1, "From", "Из статуса", 110, typeof(string), null);
+            SetColumn(2, "To", "В статус", 110, typeof(string), null);
+            SetColumn(3, "Reason", "Причина", 150, typeof(string), null);
+            SetColumn(4, "Who", "Кто", 70, typeof(string), null);
+            SetColumn(5, "WrittenAt", "Записано", 115, typeof(DateTime), "dd.MM.yyyy HH:mm");
+        }
 
-            for (int i = 0; i < count; i++)
-            {
-                var control = new StatusControl { Margin = new Padding(0, 0, 0, 2) };
-                control.CheckChanged += (s, e) => StatusCheckChanged?.Invoke(this, e);
-                control.DateChanged += (s, e) => StatusDateChanged?.Invoke(this, e);
-                statusControls.Add(control);
-                pnlStatuses.Controls.Add(control);
-            }
-            pnlStatuses.ResumeLayout(true);
-
-            // Высота формы — по числу статусов (не больше рабочей области экрана)
-            if (statusControls.Count > 0)
-            {
-                int rowsHeight = statusControls.Sum(c => c.Height + c.Margin.Vertical) + 4;
-                int extra = ClientSize.Height - pnlStatuses.Height;
-                int maxHeight = Screen.FromControl(this).WorkingArea.Height - 100;
-                ClientSize = new Size(ClientSize.Width, Math.Min(extra + rowsHeight, maxHeight));
-            }
+        private void SetColumn(int index, string name, string caption, int width, System.Type type, string? format)
+        {
+            var col = gridHistory.Cols[index];
+            col.Name = name;
+            col.Caption = caption;
+            col.Width = width;
+            col.DataType = type;
+            if (format != null) col.Format = format;
         }
     }
 }

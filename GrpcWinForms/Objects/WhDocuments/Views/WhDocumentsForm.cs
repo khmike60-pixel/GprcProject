@@ -240,7 +240,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 FormCollection forms = System.Windows.Forms.Application.OpenForms;
                 Form? opened = null;
                 foreach (var f in forms)
-                    if (f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id)
+                    if (f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id
+                        && (v.Document.View?.Id ?? 0) == (document.View?.Id ?? 0))   // заявка и ордер — разные формы
                     {
                         opened = (Form)f; break;
                     }
@@ -255,7 +256,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             Form form;
             try
             {
-                form = WhDocumentFormFactory.Create(document.Type);
+                // Ордер-представление открывается своей формой
+                form = WhDocumentFormFactory.Create(document.View ?? document.Type);
             }
             catch (InvalidOperationException ex)
             {
@@ -280,7 +282,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         }
 
         public bool EditStatuses(WhDocument document) =>
-            SetStatusForm.Edit(this, new WhDocumentStatusSource(document));
+            SetStatusForm.Edit(this, new WhDocumentStatusSource(document, document.View?.Id ?? 0));
 
         public void RunOnUiThread(Action action)
         {

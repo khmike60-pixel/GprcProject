@@ -1,4 +1,5 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Delete`(IN p_ids TEXT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Delete`(
+  IN p_ids TEXT)
 begin
 -- ---------------------------------------------------------------------
 -- Удаление строк складских документов по списку Id одним запросом.
@@ -7,7 +8,7 @@ begin
 --   * Своей транзакции нет: вызывается внутри транзакции репозитория.
 --   * Id, которых нет в базе, считаются удалёнными.
 -- Результат: WhDocLine_Id неудалённых строк.
--- Используется: WhDocumentRepository (изменение документа)
+-- Используется: WhDocumentRepository.DeleteLinesAsync
 -- ---------------------------------------------------------------------
   DECLARE v_ids TEXT DEFAULT REPLACE(IFNULL(p_ids, ''), ' ', '');
 
@@ -23,8 +24,7 @@ begin
        AND WhDocument_Id IN (
              SELECT d.WhDocument_Id
                FROM cwatis.wh_documents d
-               JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
-              WHERE s.DocumentStatus_Code = 'DRAFT');
+              WHERE d.Status_Code = 'DRAFT');
   END IF;
 
   SELECT l.WhDocLine_Id

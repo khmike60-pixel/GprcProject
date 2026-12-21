@@ -301,6 +301,8 @@ namespace GrpcCommonNet.Service.Repository
             docType.IsDefault = rdr["DocumentType_IsDefault"] == DBNull.Value ? false : Convert.ToBoolean(rdr["DocumentType_IsDefault"]);
             docType.IsContract = rdr["IsContract"] == DBNull.Value ? false : Convert.ToBoolean(rdr["IsContract"]);
             docType.KindId = rdr["KindId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["KindId"]);
+            docType.BaseTypeId = HasColumn(rdr, "Base_Type_Id") && rdr["Base_Type_Id"] != DBNull.Value
+                ? Convert.ToInt32(rdr["Base_Type_Id"]) : 0;
 
             // Утверждение: заполняется, если есть хоть одно из полей, иначе Update затрёт его
             if (rdr["Approved_UserId"] != DBNull.Value || rdr["Approved_By"] != DBNull.Value || rdr["Approved_Date"] != DBNull.Value)
@@ -321,6 +323,14 @@ namespace GrpcCommonNet.Service.Repository
 
         // 0 — нет ссылки: в БД пишется NULL
         private static object DbNullIfZero(int value) => value == 0 ? DBNull.Value : value;
+
+        private static bool HasColumn(DbDataReader rdr, string name)
+        {
+            for (int i = 0; i < rdr.FieldCount; i++)
+                if (string.Equals(rdr.GetName(i), name, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
+        }
 
         // Пустая строка — NULL
         private static object DbNullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value;

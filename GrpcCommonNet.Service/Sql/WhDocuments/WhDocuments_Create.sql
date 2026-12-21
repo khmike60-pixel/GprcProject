@@ -1,5 +1,5 @@
 -- =====================================================================
--- Складские документы: реестр, строки, даты статусов.
+-- Складские документы: реестр, строки, история статусов (схема статусов — скрипт 36).
 -- Склад — место из global_db.locations: location_type = 2 (склад)
 -- или место глубже него (ячейка, полка); это проверяют процедуры.
 -- Используется: (процедуры складских документов — будут добавлены)
@@ -8,12 +8,14 @@
 CREATE TABLE IF NOT EXISTS cwatis.wh_documents (
   WhDocument_Id            INT          NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор складского документа',
   DocumentType_Id          INT          NOT NULL COMMENT 'Тип документа (documenttypes)',
-  DocumentStatus_Id        INT          NULL     COMMENT 'Текущий статус (documentstatuses); новый документ — DRAFT',
+  Status_Code              VARCHAR(30)  NOT NULL DEFAULT 'DRAFT' COMMENT 'Текущий статус (documentstatus_base)',
+  Status_Date              DATETIME     NULL     COMMENT 'Дата текущего статуса',
   WhDocument_Number        VARCHAR(50)  NULL     COMMENT 'Номер; пока вводится вручную',
   WhDocument_Date          DATE         NOT NULL COMMENT 'Дата документа',
   WhDocument_DateOperation DATETIME     NULL     COMMENT 'Дата операции: у ордера — дата проведения, у заявки — желаемая дата отгрузки',
   ContragentFrom_Id        INT          NULL     COMMENT 'Отправитель (global_db.m_subject)',
   ContragentTo_Id          INT          NULL     COMMENT 'Получатель (global_db.m_subject)',
+  ViaContragent_Id         INT          NULL     COMMENT 'Через кого (физлицо, global_db.m_subject)',
   LocationFrom_Id          INT          NULL     COMMENT 'Склад или место на складе отправителя (global_db.locations)',
   LocationTo_Id            INT          NULL     COMMENT 'Склад или место на складе получателя (global_db.locations)',
   IsOwnTransfer            TINYINT(1)   NOT NULL DEFAULT 0 COMMENT 'Перемещение на собственный склад',
@@ -31,7 +33,8 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_documents (
   PRIMARY KEY (WhDocument_Id),
   KEY ix_whdoc_type_date (DocumentType_Id, WhDocument_Date),
   KEY ix_whdoc_date (WhDocument_Date),
-  KEY ix_whdoc_status (DocumentStatus_Id),
+  KEY ix_whdoc_status (Status_Code),
+  KEY ix_whdoc_via (ViaContragent_Id),
   KEY ix_whdoc_contract (Contract_Id),
   KEY ix_whdoc_request (Request_Id),
   KEY ix_whdoc_basis (Basis_Id),
@@ -41,7 +44,8 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_documents (
   KEY ix_whdoc_loc_to (LocationTo_Id),
   KEY ix_whdoc_currency (CurrencyId),
   CONSTRAINT fk_whdoc_type     FOREIGN KEY (DocumentType_Id)   REFERENCES cwatis.documenttypes (DocumentType_Id),
-  CONSTRAINT fk_whdoc_status   FOREIGN KEY (DocumentStatus_Id) REFERENCES cwatis.documentstatuses (DocumentStatus_Id),
+  CONSTRAINT fk_whdoc_status_code FOREIGN KEY (Status_Code) REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_whdoc_via      FOREIGN KEY (ViaContragent_Id)  REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_from     FOREIGN KEY (ContragentFrom_Id) REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_to       FOREIGN KEY (ContragentTo_Id)   REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_loc_from FOREIGN KEY (LocationFrom_Id)   REFERENCES global_db.locations (location_id),
@@ -83,25 +87,28 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Строки складских документов';
 
-CREATE TABLE IF NOT EXISTS cwatis.whdocument_status_marks (
-  Mark_Id            INT         NOT NULL AUTO_INCREMENT,
-  WhDocument_Id      INT         NOT NULL,
-  DocumentStatus_Id  INT         NOT NULL,
-  status_date        DATETIME    NULL     COMMENT 'Дата вступления статуса в силу; NULL — статус не установлен',
-  create_at          DATETIME    NULL     COMMENT 'Когда документ переведён в статус (запись отметки)',
-  create_by          VARCHAR(10) NULL     COMMENT 'Кто перевёл в статус: аббревиатура',
-  create_userid      INT         NULL     COMMENT 'Кто перевёл в статус (refers.m_user)',
-  update_at          DATETIME    NULL     COMMENT 'Когда последний раз изменена дата статуса',
-  update_by          VARCHAR(10) NULL     COMMENT 'Кто изменил дату статуса: аббревиатура',
-  update_userid      INT         NULL     COMMENT 'Кто изменил дату статуса (refers.m_user)',
-  PRIMARY KEY (Mark_Id),
-  UNIQUE KEY uq_whdoc_status (WhDocument_Id, DocumentStatus_Id),
-  KEY ix_wsm_status (DocumentStatus_Id),
-  KEY ix_wsm_user (create_userid),
-  KEY ix_wsm_upd_user (update_userid),
-  CONSTRAINT fk_wsm_doc      FOREIGN KEY (WhDocument_Id)     REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
-  CONSTRAINT fk_wsm_status   FOREIGN KEY (DocumentStatus_Id) REFERENCES cwatis.documentstatuses (DocumentStatus_Id),
-  CONSTRAINT fk_wsm_user     FOREIGN KEY (create_userid)     REFERENCES refers.m_user (UserId) ON DELETE SET NULL,
-  CONSTRAINT fk_wsm_upd_user FOREIGN KEY (update_userid)     REFERENCES refers.m_user (UserId) ON DELETE SET NULL
+CREATE TABLE IF NOT EXISTS cwatis.whdocument_status_history (
+  History_Id     INT          NOT NULL AUTO_INCREMENT,
+  WhDocument_Id  INT          NOT NULL COMMENT 'Документ',
+  View_Type_Id   INT          NULL     COMMENT 'Представление, из которого изменён статус',
+  From_Code      VARCHAR(30)  NULL     COMMENT 'Из статуса; NULL — создание документа',
+  To_Code        VARCHAR(30)  NOT NULL COMMENT 'В статус',
+  Status_Date    DATETIME     NOT NULL COMMENT 'Дата статуса (вводит пользователь)',
+  Reason         TEXT         NULL     COMMENT 'Причина (обязательна для REJECTED)',
+  Is_System      TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '1 — изменено системой',
+  create_at      DATETIME     NOT NULL COMMENT 'Когда записано',
+  create_by      VARCHAR(50)  NULL     COMMENT 'Кто: аббревиатура',
+  create_userid  INT          NULL     COMMENT 'Кто (refers.m_user)',
+  PRIMARY KEY (History_Id),
+  KEY ix_wsh_doc (WhDocument_Id, History_Id),
+  KEY ix_wsh_view (View_Type_Id),
+  KEY ix_wsh_from (From_Code),
+  KEY ix_wsh_to (To_Code),
+  KEY ix_wsh_user (create_userid),
+  CONSTRAINT fk_wsh_doc  FOREIGN KEY (WhDocument_Id) REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
+  CONSTRAINT fk_wsh_view FOREIGN KEY (View_Type_Id)  REFERENCES cwatis.documenttypes (DocumentType_Id) ON DELETE SET NULL,
+  CONSTRAINT fk_wsh_from FOREIGN KEY (From_Code)     REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_wsh_to   FOREIGN KEY (To_Code)       REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_wsh_user FOREIGN KEY (create_userid) REFERENCES refers.m_user (UserId) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3
-  COMMENT='Отметки статусов складского документа: по строке на каждый статус типа';
+  COMMENT='История статусов складского документа (только добавление)';

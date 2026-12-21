@@ -29,8 +29,9 @@ namespace GrpcCommonNet.Service.Services
             LogCall(nameof(GetWhDocuments), request, context);
             try
             {
-                var response = new ListWhDocumentResponse();
-                response.Documents.AddRange(await _repo.GetListAsync(request));
+                var (documents, view) = await _repo.GetListAsync(request);
+                var response = new ListWhDocumentResponse { View = view };
+                response.Documents.AddRange(documents);
                 response.Result = new Result { Status = Status.Ok };
                 return response;
             }
@@ -109,33 +110,33 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
-        public override async Task<DocumentStatusMarksResponse> GetWhDocumentStatusMarks(WhDocumentRequest request, ServerCallContext context)
+        public override async Task<DocumentStatusInfoResponse> GetWhDocumentStatus(DocumentStatusRequest request, ServerCallContext context)
         {
-            LogCall(nameof(GetWhDocumentStatusMarks), request, context);
+            LogCall(nameof(GetWhDocumentStatus), request, context);
             try
             {
-                var marks = await _repo.GetStatusMarksAsync(request.Id);
-                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.Ok }, Marks = marks };
+                var info = await _repo.GetStatusAsync(request.DocumentId, request.ViewTypeId);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.Ok }, Info = info };
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, ex.Message);
-                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
             }
         }
 
-        public override async Task<DocumentStatusMarksResponse> SetWhDocumentStatuses(SetStatusesRequest request, ServerCallContext context)
+        public override async Task<DocumentStatusInfoResponse> SetWhDocumentStatus(SetStatusRequest request, ServerCallContext context)
         {
-            UserData user = LogCall(nameof(SetWhDocumentStatuses), request, context);
+            UserData user = LogCall(nameof(SetWhDocumentStatus), request, context);
             try
             {
-                var marks = await _repo.SetStatusesAsync(request, user);
-                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.Ok }, Marks = marks };
+                var info = await _repo.SetStatusAsync(request, user);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.Ok }, Info = info };
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, ex.Message);
-                return new DocumentStatusMarksResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
             }
         }
 

@@ -6,11 +6,13 @@ import "google/protobuf/timestamp.proto";
 import "google/protobuf/field_mask.proto";
 import "protos/common/general.proto";
 import "protos/common/WhDocument.proto";
-import "protos/common/documenttype.proto";	// StatusMark, SetStatusesRequest
+import "protos/common/documenttype.proto";	// DocumentStatusInfo, SetStatusRequest
 
 package whdocument;
 
-// Складские документы (wh_documents, wh_document_lines, whdocument_status_marks).
+// Складские документы (wh_documents, wh_document_lines, whdocument_status_history).
+// Заявка и ордер (бронь, отгрузка, поступление) — одна запись; ордер — представление
+// (DocumentType.base_type_id) со своей формой, наименованиями статусов и переходами.
 // Create и Update возвращают документ, перечитанный из БД после сохранения:
 // его могут изменить процедуры и триггеры.
 service WhDocumentServices {
@@ -25,10 +27,10 @@ service WhDocumentServices {
 	// Единственный метод удаления: один документ — список из одного элемента
 	rpc DeleteIdsWhDocument(DeleteIdsWhDocumentRequest) returns (UndeletedIdsWhDocumentResponse);
 
-	// Статусы документа: отметки всех статусов типа и разрешённые переходы
-	rpc GetWhDocumentStatusMarks(WhDocumentRequest) returns (Common.DocumentStatusMarksResponse);
-	// Смена статусов последовательностью шагов одной транзакцией; возвращает отметки, перечитанные из БД
-	rpc SetWhDocumentStatuses(Common.SetStatusesRequest) returns (Common.DocumentStatusMarksResponse);
+	// Статус документа в представлении: текущий, история, разрешённые переходы
+	rpc GetWhDocumentStatus(Common.DocumentStatusRequest) returns (Common.DocumentStatusInfoResponse);
+	// Перевод в другой статус (один переход); возвращает статус, перечитанный из БД
+	rpc SetWhDocumentStatus(Common.SetStatusRequest) returns (Common.DocumentStatusInfoResponse);
 
 	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
 	// Добавление строк в конец документа (order = 0 — следующий номер)
@@ -40,7 +42,7 @@ service WhDocumentServices {
 }
 
 message WhDocumentFilterRequest {
-	string type_code = 1;								// ветка типов (WhDocuments, Request_Shipment, ...)
+	string type_code = 1;								// ветка типов (WhDocuments, Request_Shipment, ...); код ордера-представления — документы базового типа, кроме черновиков
 	google.protobuf.Timestamp date_from = 2;
 	google.protobuf.Timestamp date_to = 3;
 	int32 contragent_from_id = 4;						// 0 — без отбора
@@ -48,13 +50,15 @@ message WhDocumentFilterRequest {
 	int32 location_from_id = 6;						// отбор с учётом вложенных мест
 	int32 location_to_id = 7;
 	string number = 8;									// вхождение
-	int32 status_id = 9;
+	reserved 9;											// было status_id
+	string status_code = 11;							// отбор по статусу; пусто — без отбора
 	google.protobuf.FieldMask field_mask = 10;			// поля документа в ответе
 }
 
 message ListWhDocumentResponse {
 	Common.Result result = 1;
 	repeated Common.WhDocument documents = 2;
+	Common.DocumentType view = 3;						// type_code — ордер-представление: его тип (id, name, code, form, base_type_id); иначе нет
 }
 
 message WhDocumentRequest {

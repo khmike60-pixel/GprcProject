@@ -13,8 +13,9 @@ using WhDocumentModel = GrpcCommonNet.Library.Common.WhDocument;
 namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
-    /// Складские документы (cwatis.wh_documents, wh_document_lines, whdocument_status_marks).
-    /// Статусы: GetStatusMarksAsync / SetStatusesAsync (процедуры WhDoc_GetStatusMarks / WhDoc_SetStatuses).
+    /// Складские документы (cwatis.wh_documents, wh_document_lines, whdocument_status_history).
+    /// Заявка и ордер — одна запись; ордер — представление (documenttypes.Base_Type_Id).
+    /// Статусы: GetStatusAsync / SetStatusAsync (процедуры WhDoc_GetStatus / WhDoc_SetStatus).
     /// Чтение — SQL в репозитории; запись — процедуры Sql/WhDocuments/WhDoc_*.
     /// Создание и изменение идут одной транзакцией: заголовок, затем каждая строка.
     /// После записи документ перечитывается из БД: его могут изменить процедуры и триггеры.
@@ -25,7 +26,7 @@ namespace GrpcCommonNet.Service.Repository
         // Поля заголовка, которые меняет WhDoc_Update (имена как в proto WhDocument)
         private static readonly HashSet<string> HeaderFields = new()
         {
-            "number", "date", "date_operation", "contragent_from", "contragent_to",
+            "number", "date", "date_operation", "contragent_from", "contragent_to", "via_contragent",
             "location_from", "location_to", "is_own_transfer", "contract", "request",
             "basis", "currency", "comment"
         };
@@ -52,19 +53,37 @@ namespace GrpcCommonNet.Service.Repository
         /// Список документов: заголовки и итоги по строкам, без строк.
         /// Отбор по ветке типов (type_code и все подчинённые типы), датам, контрагентам,
         /// местам (с вложенными), вхождению номера и статусу. Пустые значения — без отбора.
+        /// type_code — ордер-представление: документы базового типа, кроме черновиков;
+        /// наименования статусов — в представлении, документы получают view.
+        /// Отдельный тип — наименования статусов этого типа; ветка — общие наименования.
         /// </summary>
-        public async Task<List<WhDocumentModel>> GetListAsync(WhDocumentFilterRequest filter)
+        public async Task<(List<WhDocumentModel> Documents, DocumentType? View)> GetListAsync(WhDocumentFilterRequest filter)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
 
+                DocumentType? listType = string.IsNullOrWhiteSpace(filter.TypeCode)
+                    ? null
+                    : await ReadTypeAsync(conn, filter.TypeCode.Trim());
+                DocumentType? view = listType != null && listType.BaseTypeId > 0 ? listType : null;
+
+                using var cmd = conn.CreateCommand();
                 var ctes = new List<string>();
                 var where = new StringBuilder(" WHERE 1 = 1");
 
-                if (!string.IsNullOrWhiteSpace(filter.TypeCode))
+                // Наименования статусов: представление / отдельный тип с формой / общие (-1)
+                int viewId = view?.Id
+                    ?? (listType != null && !string.IsNullOrWhiteSpace(listType.Form) ? listType.Id : -1);
+                cmd.Parameters.AddWithValue("@ViewId", viewId);
+
+                if (view != null)
+                {
+                    where.Append(" AND d.DocumentType_Id = @BaseTypeId AND d.Status_Code <> 'DRAFT'");
+                    cmd.Parameters.AddWithValue("@BaseTypeId", view.BaseTypeId);
+                }
+                else if (!string.IsNullOrWhiteSpace(filter.TypeCode))
                 {
                     ctes.Add(@"type_branch AS (
                         SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t WHERE t.DocumentType_Code = @TypeCode
@@ -110,10 +129,10 @@ namespace GrpcCommonNet.Service.Repository
                     where.Append(" AND d.WhDocument_Number LIKE CONCAT('%', @Number, '%')");
                     cmd.Parameters.AddWithValue("@Number", filter.Number.Trim());
                 }
-                if (filter.StatusId > 0)
+                if (!string.IsNullOrWhiteSpace(filter.StatusCode))
                 {
-                    where.Append(" AND d.DocumentStatus_Id = @StatusId");
-                    cmd.Parameters.AddWithValue("@StatusId", filter.StatusId);
+                    where.Append(" AND d.Status_Code = @StatusCode");
+                    cmd.Parameters.AddWithValue("@StatusCode", filter.StatusCode.Trim());
                 }
 
                 cmd.CommandText =
@@ -125,8 +144,12 @@ namespace GrpcCommonNet.Service.Repository
                 var list = new List<WhDocumentModel>();
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
-                    list.Add(FillDocument(rdr));
-                return list;
+                {
+                    var d = FillDocument(rdr);
+                    if (view != null) d.View = view.Clone();
+                    list.Add(d);
+                }
+                return (list, view);
             }
             catch (Exception ex)
             {
@@ -137,7 +160,7 @@ namespace GrpcCommonNet.Service.Repository
 
         /// <summary>
         /// Один документ. Строки читаются, если маска пуста или содержит "lines".
-        /// null — документа нет. Отметки статусов — GetStatusMarksAsync.
+        /// null — документа нет. Статус с историей — GetStatusAsync.
         /// </summary>
         public async Task<WhDocumentModel?> GetByIdAsync(int id, FieldMask? mask = null)
         {
@@ -274,46 +297,51 @@ namespace GrpcCommonNet.Service.Repository
         #region статусы
 
         /// <summary>
-        /// Отметки всех статусов типа документа и разрешённые переходы (cwatis.WhDoc_GetStatusMarks).
-        /// Нет документа — исключение «Документ не найден».
+        /// Статус документа в представлении (cwatis.WhDoc_GetStatus): текущий, история,
+        /// переходы пользователя. viewTypeId = 0 — тип документа.
         /// </summary>
-        public async Task<DocumentStatusMarks> GetStatusMarksAsync(int id)
+        public async Task<DocumentStatusInfo> GetStatusAsync(int id, int viewTypeId)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await ReadStatusMarksAsync(conn, null, id);
+                return await ReadStatusInfoAsync(conn, id, viewTypeId);
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in GetStatusMarksAsync: " + ex.Message);
+                _logger.LogError(ex, "Error in GetStatusAsync: " + ex.Message);
                 throw;
             }
         }
 
         /// <summary>
-        /// Смена статусов последовательностью шагов (cwatis.WhDoc_SetStatuses) одной транзакцией.
-        /// Даты шагов приходят в UTC и передаются в процедуру местным временем сервера.
-        /// Возвращает отметки, перечитанные из БД.
+        /// Перевод в другой статус (cwatis.WhDoc_SetStatus) одной транзакцией: проверки,
+        /// запись, синхронизация перемещения. Дата приходит в UTC и передаётся местным временем
+        /// сервера. Возвращает статус, перечитанный из БД, и связанные документы.
         /// </summary>
-        public async Task<DocumentStatusMarks> SetStatusesAsync(SetStatusesRequest request, UserData user)
+        public async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request, UserData user)
         {
             try
             {
                 if (request.DocumentId <= 0)
                     throw new ArgumentException("Не указан документ");
+                if (string.IsNullOrWhiteSpace(request.ToCode))
+                    throw new ArgumentException("Не указан новый статус");
 
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
                 using var tx = await conn.BeginTransactionAsync();
                 try
                 {
-                    using var cmd = new MySqlCommand("cwatis.WhDoc_SetStatuses", conn, tx);
+                    using var cmd = new MySqlCommand("cwatis.WhDoc_SetStatus", conn, tx);
                     cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("p_id", request.DocumentId);
-                    cmd.Parameters.AddWithValue("p_expected_status_id", request.ExpectedStatusId);
-                    cmd.Parameters.AddWithValue("p_steps", StepsJson(request.Steps));
+                    cmd.Parameters.AddWithValue("p_view_id", DbNullIfZero(request.ViewTypeId));
+                    cmd.Parameters.AddWithValue("p_expected_code", request.ExpectedCode ?? "");
+                    cmd.Parameters.AddWithValue("p_to_code", request.ToCode.Trim());
+                    cmd.Parameters.AddWithValue("p_date", request.StatusDate == null ? DBNull.Value : ToLocalDateTime(request.StatusDate));
+                    cmd.Parameters.AddWithValue("p_reason", DbNullIfEmpty(request.Reason));
                     AddUser(cmd, user);
                     await cmd.ExecuteNonQueryAsync();
                     await tx.CommitAsync();
@@ -324,31 +352,31 @@ namespace GrpcCommonNet.Service.Repository
                     throw;
                 }
 
-                var marks = await ReadStatusMarksAsync(conn, null, request.DocumentId);
-                marks.LinkedDocumentIds.AddRange(await ReadLinkedIdsAsync(conn, request.DocumentId));
-                return marks;
+                var info = await ReadStatusInfoAsync(conn, request.DocumentId, request.ViewTypeId);
+                info.LinkedDocumentIds.AddRange(await ReadLinkedIdsAsync(conn, request.DocumentId));
+                return info;
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error in SetStatusesAsync: " + ex.Message);
+                _logger.LogError(ex, "Error in SetStatusAsync: " + ex.Message);
                 throw;
             }
         }
 
         /// <summary>
-        /// Связанные документы: заявка-основание (Request_Id) и документы по этому документу.
-        /// Правила статусов (documentstatus_actions) могли их изменить или создать.
+        /// Связанные документы: основание (Basis_Id) и документы по этому документу
+        /// (перемещение: приемка по отгрузке). Смена статуса могла их изменить или создать.
         /// </summary>
         private static async Task<List<int>> ReadLinkedIdsAsync(MySqlConnection conn, int id)
         {
             var ids = new List<int>();
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
-                SELECT d.Request_Id AS Id FROM cwatis.wh_documents d
-                 WHERE d.WhDocument_Id = @Id AND d.Request_Id IS NOT NULL
+                SELECT d.Basis_Id AS Id FROM cwatis.wh_documents d
+                 WHERE d.WhDocument_Id = @Id AND d.Basis_Id IS NOT NULL
                 UNION
                 SELECT d.WhDocument_Id FROM cwatis.wh_documents d
-                 WHERE d.Request_Id = @Id";
+                 WHERE d.Basis_Id = @Id";
             cmd.Parameters.AddWithValue("@Id", id);
             using var rdr = await cmd.ExecuteReaderAsync();
             while (await rdr.ReadAsync())
@@ -356,67 +384,83 @@ namespace GrpcCommonNet.Service.Repository
             return ids;
         }
 
-        /// <summary>Шаги в JSON для WhDoc_SetStatuses: [{"status_id":201,"status_date":"2026-12-17 15:00:00"}, ...].</summary>
-        private static string StepsJson(IEnumerable<StatusStep> steps)
+        /// <summary>Три результата WhDoc_GetStatus: текущий статус, история, переходы.</summary>
+        private static async Task<DocumentStatusInfo> ReadStatusInfoAsync(MySqlConnection conn, int id, int viewTypeId)
         {
-            var sb = new StringBuilder("[");
-            bool first = true;
-            foreach (var step in steps)
-            {
-                if (!first) sb.Append(',');
-                first = false;
-                sb.Append("{\"status_id\":").Append(step.StatusId).Append(",\"status_date\":");
-                if (step.StatusDate == null)
-                    sb.Append("null");
-                else
-                    sb.Append('"').Append(step.StatusDate.ToDateTime().ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")).Append('"');
-                sb.Append('}');
-            }
-            return sb.Append(']').ToString();
-        }
-
-        /// <summary>Два результата WhDoc_GetStatusMarks: отметки статусов и переходы.</summary>
-        private static async Task<DocumentStatusMarks> ReadStatusMarksAsync(MySqlConnection conn, MySqlTransaction? tx, int id)
-        {
-            var result = new DocumentStatusMarks { DocumentId = id };
-            using var cmd = new MySqlCommand("cwatis.WhDoc_GetStatusMarks", conn, tx);
+            var info = new DocumentStatusInfo { DocumentId = id };
+            using var cmd = new MySqlCommand("cwatis.WhDoc_GetStatus", conn);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("p_id", id);
+            cmd.Parameters.AddWithValue("p_view_id", DbNullIfZero(viewTypeId));
             using var rdr = await cmd.ExecuteReaderAsync();
-            while (await rdr.ReadAsync())
-                result.Marks.Add(FillStatusMark(rdr));
+
+            if (await rdr.ReadAsync())
+            {
+                info.ViewTypeId = GetInt(rdr, "View_Type_Id");
+                info.Current = new DocumentStatus
+                {
+                    Code = GetString(rdr, "Status_Code"),
+                    IsBase = true,
+                    Name = GetString(rdr, "Status_Name"),
+                    Short = GetString(rdr, "Status_Short")
+                };
+                info.StatusDate = GetTimestamp(rdr, "Status_Date");
+            }
+
             if (await rdr.NextResultAsync())
             {
                 while (await rdr.ReadAsync())
-                    result.Transitions.Add(new DocumentStatusTransition
+                {
+                    var item = new StatusHistoryItem
                     {
-                        FromStatusId = GetInt(rdr, "FromStatus_Id"),
-                        ToStatusId = GetInt(rdr, "ToStatus_Id")
+                        Id = GetInt(rdr, "History_Id"),
+                        To = new DocumentStatus { Code = GetString(rdr, "To_Code"), IsBase = true, Name = GetString(rdr, "To_Name") },
+                        StatusDate = GetTimestamp(rdr, "Status_Date"),
+                        Reason = GetString(rdr, "Reason"),
+                        IsSystem = GetInt(rdr, "Is_System") != 0,
+                        Audit = GetAudit(rdr, withUpdate: false)
+                    };
+                    if (!IsNull(rdr, "From_Code"))
+                        item.From = new DocumentStatus { Code = GetString(rdr, "From_Code"), IsBase = true, Name = GetString(rdr, "From_Name") };
+                    info.History.Add(item);
+                }
+            }
+
+            if (await rdr.NextResultAsync())
+            {
+                while (await rdr.ReadAsync())
+                    info.Transitions.Add(new DocumentStatus
+                    {
+                        Code = GetString(rdr, "To_Code"),
+                        IsBase = true,
+                        Name = GetString(rdr, "To_Name"),
+                        Order = GetInt(rdr, "DocumentStatus_Order")
                     });
             }
-            return result;
+            return info;
         }
 
-        private static StatusMark FillStatusMark(DbDataReader rdr)
+        /// <summary>Тип документа по коду (для списка: представление или обычный тип). null — не найден.</summary>
+        private static async Task<DocumentType?> ReadTypeAsync(MySqlConnection conn, string code)
         {
-            var mark = new StatusMark
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = @"
+                SELECT t.DocumentType_Id, t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form, t.Base_Type_Id
+                  FROM cwatis.documenttypes t
+                 WHERE t.DocumentType_Code = @Code
+                 ORDER BY t.DocumentType_Id
+                 LIMIT 1";
+            cmd.Parameters.AddWithValue("@Code", code);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            if (!await rdr.ReadAsync()) return null;
+            return new DocumentType
             {
-                Status = new DocumentStatus
-                {
-                    Id = GetInt(rdr, "DocumentStatus_Id"),
-                    ParentId = GetInt(rdr, "Parent_Status_Id"),
-                    Code = GetString(rdr, "DocumentStatus_Code"),
-                    IsBase = !IsNull(rdr, "DocumentStatus_Code"),
-                    Name = GetString(rdr, "DocumentStatus_Name"),
-                    Short = GetString(rdr, "DocumentStatus_Short"),
-                    Order = GetInt(rdr, "DocumentStatus_Order")
-                },
-                StatusDate = GetTimestamp(rdr, "status_date"),
-                IsCurrent = GetInt(rdr, "IsCurrent") != 0
+                Id = GetInt(rdr, "DocumentType_Id"),
+                Name = GetString(rdr, "DocumentType_Name"),
+                Code = GetString(rdr, "DocumentType_Code"),
+                Form = GetString(rdr, "DocumentType_Form"),
+                BaseTypeId = GetInt(rdr, "Base_Type_Id")
             };
-            if (mark.StatusDate != null)
-                mark.Audit = GetAudit(rdr, withUpdate: true);
-            return mark;
         }
 
         #endregion
@@ -638,6 +682,7 @@ namespace GrpcCommonNet.Service.Repository
             p.AddWithValue("p_date_operation", d.DateOperation == null ? DBNull.Value : ToLocalDateTime(d.DateOperation));
             p.AddWithValue("p_contragent_from_id", DbNullIfZero(d.ContragentFrom?.Id ?? 0));
             p.AddWithValue("p_contragent_to_id", DbNullIfZero(d.ContragentTo?.Id ?? 0));
+            p.AddWithValue("p_via_contragent_id", DbNullIfZero(d.ViaContragent?.Id ?? 0));
             p.AddWithValue("p_location_from_id", DbNullIfZero(d.LocationFrom?.Id ?? 0));
             p.AddWithValue("p_location_to_id", DbNullIfZero(d.LocationTo?.Id ?? 0));
             p.AddWithValue("p_is_own_transfer", d.IsOwnTransfer ? 1 : 0);
@@ -703,11 +748,12 @@ namespace GrpcCommonNet.Service.Repository
         #region внутренние методы: чтение
 
         private const string HeaderSelect = @"
-            SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.WhDocument_Number,
+            SELECT d.WhDocument_Id, d.DocumentType_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
                    d.WhDocument_Date, d.WhDocument_DateOperation, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
-                   s.DocumentStatus_Code, s.DocumentStatus_Name, s.DocumentStatus_Short, s.DocumentStatus_Order,
+                   IFNULL(sn.Status_Name, sb.DocumentStatus_Name) AS Status_Name,
+                   sb.DocumentStatus_Short AS Status_Short, sb.DocumentStatus_Order AS Status_Order,
                    d.LocationFrom_Id, lf.location_name AS LocFrom_Name, lf.location_names AS LocFrom_Names,
                    lf.location_type AS LocFrom_Type, lf.location_ParentId AS LocFrom_ParentId,
                    d.LocationTo_Id, lt.location_name AS LocTo_Name, lt.location_names AS LocTo_Names,
@@ -716,6 +762,8 @@ namespace GrpcCommonNet.Service.Repository
                    cf.TIN_SUBJ AS CgFrom_Tin, cf.PIN_SUBJ AS CgFrom_Pin, cf.Prefix AS CgFrom_Prefix,
                    d.ContragentTo_Id, ct.MCODE_SUBJ AS CgTo_Name, ct.TYPE_SUBJ AS CgTo_Type,
                    ct.TIN_SUBJ AS CgTo_Tin, ct.PIN_SUBJ AS CgTo_Pin, ct.Prefix AS CgTo_Prefix,
+                   d.ViaContragent_Id, cv.MCODE_SUBJ AS CgVia_Name, cv.TYPE_SUBJ AS CgVia_Type,
+                   cv.TIN_SUBJ AS CgVia_Tin, cv.PIN_SUBJ AS CgVia_Pin, cv.Prefix AS CgVia_Prefix,
                    d.Contract_Id, c.contract_Number, c.contract_Date, c.contract_Name,
                    d.Request_Id, r.WhDocument_Number AS Req_Number, r.WhDocument_Date AS Req_Date,
                    r.DocumentType_Id AS Req_TypeId, rt.DocumentType_Code AS Req_TypeCode, rt.DocumentType_Name AS Req_TypeName,
@@ -725,11 +773,15 @@ namespace GrpcCommonNet.Service.Repository
                    tot.Amount AS Tot_Amount, tot.SumVat AS Tot_SumVat, tot.Sum AS Tot_Sum
               FROM cwatis.wh_documents d
               JOIN cwatis.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
-              LEFT JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
+              LEFT JOIN cwatis.documentstatus_base sb ON sb.DocumentStatus_Code = d.Status_Code
+              LEFT JOIN cwatis.documenttype_status_names sn
+                     ON sn.Status_Code = d.Status_Code
+                    AND sn.DocumentType_Id = CASE WHEN @ViewId > 0 THEN @ViewId WHEN @ViewId = 0 THEN d.DocumentType_Id END
               LEFT JOIN global_db.locations lf ON lf.location_id = d.LocationFrom_Id
               LEFT JOIN global_db.locations lt ON lt.location_id = d.LocationTo_Id
               LEFT JOIN global_db.m_subject cf ON cf.ID_M_SUBJ = d.ContragentFrom_Id
               LEFT JOIN global_db.m_subject ct ON ct.ID_M_SUBJ = d.ContragentTo_Id
+              LEFT JOIN global_db.m_subject cv ON cv.ID_M_SUBJ = d.ViaContragent_Id
               LEFT JOIN cwatis.contracts c ON c.contract_id = d.Contract_Id
               LEFT JOIN cwatis.wh_documents r ON r.WhDocument_Id = d.Request_Id
               LEFT JOIN cwatis.documenttypes rt ON rt.DocumentType_Id = r.DocumentType_Id
@@ -768,6 +820,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 cmd.CommandText = HeaderSelect + " WHERE d.WhDocument_Id = @Id";
                 cmd.Parameters.AddWithValue("@Id", id);
+                cmd.Parameters.AddWithValue("@ViewId", 0);        // наименования статусов — по типу документа
                 using var rdr = await cmd.ExecuteReaderAsync();
                 if (await rdr.ReadAsync())
                     doc = FillDocument(rdr);
@@ -814,22 +867,22 @@ namespace GrpcCommonNet.Service.Repository
                 Sum = GetDecimalValue(rdr, "Tot_Sum")
             };
 
-            if (!IsNull(rdr, "DocumentStatus_Id"))
-                d.Status = new DocumentStatus
-                {
-                    Id = GetInt(rdr, "DocumentStatus_Id"),
-                    DocumentTypeId = d.Type.Id,
-                    Code = GetString(rdr, "DocumentStatus_Code"),
-                    IsBase = !IsNull(rdr, "DocumentStatus_Code"),
-                    Name = GetString(rdr, "DocumentStatus_Name"),
-                    Short = GetString(rdr, "DocumentStatus_Short"),
-                    Order = GetInt(rdr, "DocumentStatus_Order")
-                };
+            d.Status = new DocumentStatus
+            {
+                DocumentTypeId = d.Type.Id,
+                Code = GetString(rdr, "Status_Code"),
+                IsBase = true,
+                Name = GetString(rdr, "Status_Name"),
+                Short = GetString(rdr, "Status_Short"),
+                Order = GetInt(rdr, "Status_Order")
+            };
+            d.StatusDate = GetTimestamp(rdr, "Status_Date");
 
             d.LocationFrom = GetLocation(rdr, "LocationFrom_Id", "LocFrom_");
             d.LocationTo = GetLocation(rdr, "LocationTo_Id", "LocTo_");
             d.ContragentFrom = GetContragent(rdr, "ContragentFrom_Id", "CgFrom_");
             d.ContragentTo = GetContragent(rdr, "ContragentTo_Id", "CgTo_");
+            d.ViaContragent = GetContragent(rdr, "ViaContragent_Id", "CgVia_");
 
             if (!IsNull(rdr, "Contract_Id"))
                 d.Contract = new ContractModel

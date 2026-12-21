@@ -3,7 +3,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
   IN  p_order       INT,
   IN  p_good_id     INT,
   IN  p_name        VARCHAR(255),
-  IN  p_unit_id     INT,            -- не используется: ед. изм. берётся из товара
+  IN  p_unit_id     INT,
   IN  p_qty         DECIMAL(20,2),
   IN  p_price       DECIMAL(20,2),
   IN  p_amount      DECIMAL(20,2),
@@ -25,7 +25,7 @@ begin
 --   * Суммы приходят готовыми из клиента и не пересчитываются.
 --   * Своей транзакции нет: вызывается в транзакции репозитория.
 -- Результат: p_id — Id новой строки.
--- Используется: WhDocumentRepository.CreateAsync, UpdateAsync
+-- Используется: WhDocumentRepository.CreateAsync, AddLinesAsync
 -- ---------------------------------------------------------------------
   DECLARE v_code  VARCHAR(30);
   DECLARE v_found INT DEFAULT 0;
@@ -33,9 +33,8 @@ begin
   DECLARE v_good  INT DEFAULT 0;
   DECLARE v_unit  INT DEFAULT NULL;
 
-  SELECT 1, s.DocumentStatus_Code INTO v_found, v_code
+  SELECT 1, d.Status_Code INTO v_found, v_code
     FROM cwatis.wh_documents d
-    LEFT JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
    WHERE d.WhDocument_Id = p_document_id;
 
   IF v_found = 0 THEN

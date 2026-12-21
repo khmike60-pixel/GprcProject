@@ -1,17 +1,17 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Update`(
-  IN  p_id          INT,
-  IN  p_mask        TEXT,
-  IN  p_order       INT,
-  IN  p_name        VARCHAR(255),
-  IN  p_qty         DECIMAL(20,2),
-  IN  p_price       DECIMAL(20,2),
-  IN  p_amount      DECIMAL(20,2),
-  IN  p_vat_prc     DECIMAL(5,2),
-  IN  p_sum_vat     DECIMAL(20,2),
-  IN  p_sum         DECIMAL(20,2),
-  IN  p_comment     TEXT,
-  IN  p_user_id     INT,
-  IN  p_user_by     VARCHAR(50))
+  IN p_id      INT,
+  IN p_mask    TEXT,
+  IN p_order   INT,
+  IN p_name    VARCHAR(255),
+  IN p_qty     DECIMAL(20,2),
+  IN p_price   DECIMAL(20,2),
+  IN p_amount  DECIMAL(20,2),
+  IN p_vat_prc DECIMAL(5,2),
+  IN p_sum_vat DECIMAL(20,2),
+  IN p_sum     DECIMAL(20,2),
+  IN p_comment TEXT,
+  IN p_user_id INT,
+  IN p_user_by VARCHAR(50))
 begin
 -- ---------------------------------------------------------------------
 -- Изменение одной строки складского документа.
@@ -29,10 +29,9 @@ begin
   DECLARE v_doc   INT;
   DECLARE v_code  VARCHAR(30);
 
-  SELECT 1, l.WhDocument_Id, s.DocumentStatus_Code INTO v_found, v_doc, v_code
+  SELECT 1, l.WhDocument_Id, d.Status_Code INTO v_found, v_doc, v_code
     FROM cwatis.wh_document_lines l
     JOIN cwatis.wh_documents d ON d.WhDocument_Id = l.WhDocument_Id
-    LEFT JOIN cwatis.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
    WHERE l.WhDocLine_Id = p_id
      FOR UPDATE;
 

@@ -17,19 +17,29 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         /// </summary>
         public static readonly string[] HeaderMask =
         {
-            "number", "date", "date_operation", "contragent_from", "contragent_to", "location_from", "location_to"
+            "number", "date", "date_operation", "contragent_from", "contragent_to", "via_contragent", "location_from", "location_to"
         };
+
+        /// <summary>Поле шапки, которое можно менять и в статусе CONFIRMED (кладовщик указывает при исполнении).</summary>
+        public static readonly string[] ViaMask = { "via_contragent" };
 
         /// <summary>Поля строки, которые меняются вместе с кол-вом, ценой или % НДС (суммы считает клиент).</summary>
         public static readonly string[] LineAmountFields = { "quantity", "price", "vat_prc", "amount", "sum_vat", "sum" };
 
         /// <summary>Список документов (заголовки и итоги, без строк).</summary>
-        public static async Task<List<WhDocument>> GetListAsync(WhDocumentFilterRequest filter)
+        public static async Task<List<WhDocument>> GetListAsync(WhDocumentFilterRequest filter) =>
+            (await GetListWithViewAsync(filter)).Documents;
+
+        /// <summary>
+        /// Список документов и представление списка: type_code — ордер-представление
+        /// (документы базового типа без черновиков) — его тип, иначе null.
+        /// </summary>
+        public static async Task<(List<WhDocument> Documents, DocumentType? View)> GetListWithViewAsync(WhDocumentFilterRequest filter)
         {
             ListWhDocumentResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.WhDocument.GetWhDocumentsAsync(filter).ResponseAsync);
             Check(response.Result);
-            return response.Documents.ToList();
+            return (response.Documents.ToList(), response.View);
         }
 
         /// <summary>Один документ со строками.</summary>
@@ -43,10 +53,10 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         }
 
         /// <summary>
-        /// Сохранение: Id = 0 — создание, иначе изменение полей HeaderMask (строки не меняются).
-        /// Возвращает документ, перечитанный сервером из БД.
+        /// Сохранение: Id = 0 — создание, иначе изменение полей mask (по умолчанию HeaderMask;
+        /// строки не меняются). Возвращает документ, перечитанный сервером из БД.
         /// </summary>
-        public static async Task<WhDocument> SaveAsync(WhDocument document)
+        public static async Task<WhDocument> SaveAsync(WhDocument document, IEnumerable<string>? mask = null)
         {
             var request = new SaveWhDocumentRequest { Document = document };
             WhDocumentResponse response;
@@ -59,7 +69,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
             else
             {
                 request.FieldMask = new FieldMask();
-                request.FieldMask.Paths.AddRange(HeaderMask);
+                request.FieldMask.Paths.AddRange(mask ?? HeaderMask);
                 response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.WhDocument.UpdateWhDocumentAsync(request).ResponseAsync);
             }
@@ -81,28 +91,26 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
 
         #region Статусы
 
-        /// <summary>Отметки всех статусов типа документа и разрешённые переходы.</summary>
-        public static async Task<DocumentStatusMarks> GetStatusMarksAsync(int id)
+        /// <summary>Статус документа в представлении: текущий, история, переходы пользователя.</summary>
+        public static async Task<DocumentStatusInfo> GetStatusAsync(int id, int viewTypeId)
         {
-            var request = new WhDocumentRequest { Id = id };
-            DocumentStatusMarksResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.WhDocument.GetWhDocumentStatusMarksAsync(request).ResponseAsync);
+            var request = new DocumentStatusRequest { DocumentId = id, ViewTypeId = viewTypeId };
+            DocumentStatusInfoResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.GetWhDocumentStatusAsync(request).ResponseAsync);
             Check(response.Result);
-            return response.Marks;
+            return response.Info;
         }
 
         /// <summary>
-        /// Смена статусов шагами одной транзакцией. expectedStatusId — текущий статус на момент загрузки.
-        /// Возвращает отметки, перечитанные из БД.
+        /// Перевод документа в другой статус (один переход). Возвращает статус, перечитанный из БД,
+        /// и связанные документы, которые могли измениться (перемещение).
         /// </summary>
-        public static async Task<DocumentStatusMarks> SetStatusesAsync(int id, int expectedStatusId, IEnumerable<StatusStep> steps)
+        public static async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request)
         {
-            var request = new SetStatusesRequest { DocumentId = id, ExpectedStatusId = expectedStatusId };
-            request.Steps.AddRange(steps);
-            DocumentStatusMarksResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.WhDocument.SetWhDocumentStatusesAsync(request).ResponseAsync);
+            DocumentStatusInfoResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.SetWhDocumentStatusAsync(request).ResponseAsync);
             Check(response.Result);
-            return response.Marks;
+            return response.Info;
         }
 
         #endregion

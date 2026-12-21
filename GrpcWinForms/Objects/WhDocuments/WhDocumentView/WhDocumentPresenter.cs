@@ -82,10 +82,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             // Существующий документ читаем полностью (в строке списка нет строк документа и дат статусов)
             if (!view.IsNew && document.Id > 0)
             {
-                WhDocument loaded = await WhDocumentsRepository.GetAsync(document.Id);
-                if (string.IsNullOrWhiteSpace(loaded.Type?.Form) && document.Type != null)
-                    loaded.Type = document.Type;
-                view.Document = document = loaded;
+                view.Document = document = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
             }
 
             // Строки сохраняются сразу; добавлять их можно только у созданного документа в статусе DRAFT
@@ -104,8 +101,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             bool hasPlaceFrom = false;
             bool hasPlaceTo = false;
 
-            // По коду типа документа (подтипы наследуют код родителя)
-            switch (document.Type?.Code)
+            // По коду представления (ордер) или типа документа (подтипы наследуют код родителя)
+            switch ((document.View ?? document.Type)?.Code)
             {
                 case "Request_Shipment":
                     // Заявка на отгрузку: склад отгрузки (откуда) нужен, склад поступления (куда) не нужен.
@@ -138,6 +135,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 case "Order_Surplus":
                     // Оприходование по акту инвентаризации: склад отгрузки (откуда) не нужен, склад оприходования (куда) нужен.
                     hasPlaceFrom = false; hasPlaceTo = true;
+                    break;
+                case "Order_TransferOut":
+                case "Order_TransferIn":
+                    // Перемещение (отгрузка на другой склад и прием с другого склада): нужны оба склада.
+                    hasPlaceFrom = true; hasPlaceTo = true;
                     break;
                 case "Inventory_Act":
                     // Акт инвентаризации: инвентаризируемый склад — в поле «откуда» (на форме «Склад:»).
@@ -208,15 +210,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
             try
             {
-                if (!SetStatusForm.Edit(view as System.Windows.Forms.IWin32Window, new WhDocumentStatusSource(document)))
+                // Переходы — представления формы: в форме заявки — заявки, в форме ордера — ордера
+                if (!SetStatusForm.Edit(view as System.Windows.Forms.IWin32Window,
+                        new WhDocumentStatusSource(document, document.View?.Id ?? 0)))
                     return;
 
                 Utils.SetBusy(true, view);
                 try
                 {
-                    WhDocument loaded = await WhDocumentsRepository.GetAsync(document.Id);
-                    if (string.IsNullOrWhiteSpace(loaded.Type?.Form) && document.Type != null)
-                        loaded.Type = document.Type;
+                    WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                     view.Document = loaded;
                     view.LinesGrid.SetLines(loaded.Lines);
                     view.LinesGrid.ReadOnly = !CanEditLines(loaded);
@@ -232,8 +234,25 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             }
         }
 
+        /// <summary>Строки правятся только в черновике и не в форме ордера.</summary>
         private bool CanEditLines(WhDocument document) =>
-            !view.IsNew && document.Id > 0 && (string.IsNullOrEmpty(document.Status?.Code) || document.Status.Code == "DRAFT");
+            !view.IsNew && document.Id > 0 && document.View == null && IsDraft(document);
+
+        private static bool IsDraft(WhDocument document) =>
+            string.IsNullOrEmpty(document.Status?.Code) || document.Status.Code == "DRAFT";
+
+        /// <summary>
+        /// Документ, перечитанный с сервера, приходит без представления и, возможно, без формы типа:
+        /// берём их из документа формы, чтобы форма оставалась формой заявки или ордера.
+        /// </summary>
+        private static WhDocument KeepTypeAndView(WhDocument loaded, WhDocument current)
+        {
+            if (string.IsNullOrWhiteSpace(loaded.Type?.Form) && current.Type != null)
+                loaded.Type = current.Type;
+            if (loaded.View == null && current.View != null)
+                loaded.View = current.View;
+            return loaded;
+        }
 
         #region Шапка: изменения и сохранение
 
@@ -277,6 +296,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 return;
             }
 
+            // Вне черновика шапку менять нельзя (позже здесь будет только «Через кого» — ViaMask)
+            if (!view.IsNew && view.Document.Id > 0 && !IsDraft(view.Document))
+            {
+                view.ShowMessage($"Документ в статусе «{view.Document.Status?.Name}»: шапку можно изменить только в черновике.",
+                    "Сохранение документа");
+                return;
+            }
+
             WhDocument document = view.Document.Clone();
             document.Number = view.NumberText.Trim();
             document.Date = ToTimestamp(view.DocumentDate);
@@ -308,7 +335,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 WhDocumentEventService.Instance.RaiseWhDocumentChanged(
                     saved, isNew ? WhDocumentChangeType.Created : WhDocumentChangeType.Updated);
 
-                view.Document = saved;
+                view.Document = saved = KeepTypeAndView(saved, document);
                 view.IsNew = false;
 
                 if (close && !isNew)

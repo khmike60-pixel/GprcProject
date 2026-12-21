@@ -40,6 +40,8 @@ namespace GrpcWinForms.Forms
             WhIncomingToolStripMenuItem = new ToolStripMenuItem();
             WhRequestInputToolStripMenuItem = new ToolStripMenuItem();
             WhOrderInputToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderTransferOutToolStripMenuItem = new ToolStripMenuItem();
+            WhOrderTransferInToolStripMenuItem = new ToolStripMenuItem();
             WhOrderSurplusToolStripMenuItem = new ToolStripMenuItem();
             WhIncomingAllToolStripMenuItem = new ToolStripMenuItem();
             WhDocumentsAllToolStripMenuItem = new ToolStripMenuItem();
@@ -217,7 +219,7 @@ namespace GrpcWinForms.Forms
             // 
             // WhOutgoingToolStripMenuItem
             // 
-            WhOutgoingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestReserveToolStripMenuItem, WhRequestShipmentToolStripMenuItem, WhOrderReserveToolStripMenuItem, WhOrderOutputToolStripMenuItem, WhOrderWriteOffToolStripMenuItem, whOutgoingSeparator, WhOutgoingAllToolStripMenuItem });
+            WhOutgoingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestReserveToolStripMenuItem, WhRequestShipmentToolStripMenuItem, WhOrderReserveToolStripMenuItem, WhOrderOutputToolStripMenuItem, WhOrderTransferOutToolStripMenuItem, WhOrderWriteOffToolStripMenuItem, whOutgoingSeparator, WhOutgoingAllToolStripMenuItem });
             WhOutgoingToolStripMenuItem.Name = "WhOutgoingToolStripMenuItem";
             WhOutgoingToolStripMenuItem.Size = new Size(300, 22);
             WhOutgoingToolStripMenuItem.Text = "Расходные документы";
@@ -254,6 +256,14 @@ namespace GrpcWinForms.Forms
             WhOrderOutputToolStripMenuItem.Text = "Ордера отгрузки со склада";
             WhOrderOutputToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
+            // WhOrderTransferOutToolStripMenuItem
+            // 
+            WhOrderTransferOutToolStripMenuItem.Name = "WhOrderTransferOutToolStripMenuItem";
+            WhOrderTransferOutToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderTransferOutToolStripMenuItem.Tag = "Order_TransferOut";
+            WhOrderTransferOutToolStripMenuItem.Text = "Отгрузка на другой склад";
+            WhOrderTransferOutToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
             // WhOrderWriteOffToolStripMenuItem
             // 
             WhOrderWriteOffToolStripMenuItem.Name = "WhOrderWriteOffToolStripMenuItem";
@@ -277,7 +287,7 @@ namespace GrpcWinForms.Forms
             // 
             // WhIncomingToolStripMenuItem
             // 
-            WhIncomingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestInputToolStripMenuItem, WhOrderInputToolStripMenuItem, WhOrderSurplusToolStripMenuItem, whIncomingSeparator, WhIncomingAllToolStripMenuItem });
+            WhIncomingToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhRequestInputToolStripMenuItem, WhOrderInputToolStripMenuItem, WhOrderTransferInToolStripMenuItem, WhOrderSurplusToolStripMenuItem, whIncomingSeparator, WhIncomingAllToolStripMenuItem });
             WhIncomingToolStripMenuItem.Name = "WhIncomingToolStripMenuItem";
             WhIncomingToolStripMenuItem.Size = new Size(300, 22);
             WhIncomingToolStripMenuItem.Text = "Приходные документы";
@@ -297,6 +307,14 @@ namespace GrpcWinForms.Forms
             WhOrderInputToolStripMenuItem.Tag = "Order_Input";
             WhOrderInputToolStripMenuItem.Text = "Ордера приема на склад";
             WhOrderInputToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // WhOrderTransferInToolStripMenuItem
+            // 
+            WhOrderTransferInToolStripMenuItem.Name = "WhOrderTransferInToolStripMenuItem";
+            WhOrderTransferInToolStripMenuItem.Size = new Size(330, 22);
+            WhOrderTransferInToolStripMenuItem.Tag = "Order_TransferIn";
+            WhOrderTransferInToolStripMenuItem.Text = "Прием с другого склада";
+            WhOrderTransferInToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
             // 
             // WhOrderSurplusToolStripMenuItem
             // 
@@ -734,6 +752,8 @@ namespace GrpcWinForms.Forms
         private ToolStripMenuItem WhIncomingToolStripMenuItem;
         private ToolStripMenuItem WhRequestInputToolStripMenuItem;
         private ToolStripMenuItem WhOrderInputToolStripMenuItem;
+        private ToolStripMenuItem WhOrderTransferOutToolStripMenuItem;
+        private ToolStripMenuItem WhOrderTransferInToolStripMenuItem;
         private ToolStripMenuItem WhOrderSurplusToolStripMenuItem;
         private ToolStripMenuItem WhIncomingAllToolStripMenuItem;
         private ToolStripMenuItem WhDocumentsAllToolStripMenuItem;
