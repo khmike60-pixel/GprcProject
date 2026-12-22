@@ -56,6 +56,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>«Статусы»: форма статусов документа.</summary>
         event EventHandler? StatusesClicked;
 
+        /// <summary>Кнопка «Откатить статус» (откат последнего перехода; право на кнопку — через механизм прав).</summary>
+        event EventHandler? RevertStatusClicked;
+
         /// <summary>Изменено одно из полей шапки.</summary>
         event EventHandler? HeaderChanged;
     }

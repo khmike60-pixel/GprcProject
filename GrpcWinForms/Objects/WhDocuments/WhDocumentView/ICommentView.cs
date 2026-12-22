@@ -7,5 +7,8 @@
     public interface ICommentView
     {
         string Comment { get; set; }
+
+        /// <summary>Только просмотр: шапку можно менять только в черновике (в ордере комментарий не правится).</summary>
+        bool CommentReadOnly { set; }
     }
 }

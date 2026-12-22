@@ -81,6 +81,10 @@ namespace GrpcWinForms.Objects.Statuses.Models
 
         public string SelectedName => NameOf(Selected);
 
+        /// <summary>Выбран переход в окончательный статус (из него переходов нет) — нужно подтверждение.</summary>
+        public bool SelectedIsFinal => Selected != null && !IsBack
+            && statuses.FirstOrDefault(s => s.Code == Selected)?.IsFinal == true;
+
         /// <summary>Для выбранного перехода нужна причина.</summary>
         public bool ReasonRequired => Selected == "REJECTED";
 

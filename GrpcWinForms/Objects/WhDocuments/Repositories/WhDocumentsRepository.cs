@@ -106,6 +106,16 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         /// Перевод документа в другой статус (один переход). Возвращает статус, перечитанный из БД,
         /// и связанные документы, которые могли измениться (перемещение).
         /// </summary>
+        /// <summary>Откат последнего перехода статуса. Возвращает изменённые и удалённые документы.</summary>
+        public static async Task<RevertWhDocumentStatusResponse> RevertStatusAsync(int documentId, string expectedCode)
+        {
+            var request = new RevertWhDocumentStatusRequest { DocumentId = documentId, ExpectedCode = expectedCode ?? string.Empty };
+            RevertWhDocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.RevertWhDocumentStatusAsync(request).ResponseAsync);
+            Check(response.Result);
+            return response;
+        }
+
         public static async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request)
         {
             DocumentStatusInfoResponse response = await GrpcRetry.CallAsync(() =>

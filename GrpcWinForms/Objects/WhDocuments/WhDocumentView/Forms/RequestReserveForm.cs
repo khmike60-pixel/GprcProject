@@ -8,7 +8,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
     /// Заявка на бронь (тип Request_Reserve, DocumentType_Form = RequestReserveForm).
     /// Период брони — «Бронь с» / «по» (IReserveDatesView). Даты операции на форме нет.
     /// </summary>
-    public partial class RequestReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView
+    public partial class RequestReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView, IDocumentSumView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -20,6 +20,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public event EventHandler? CancelClicked;
         public event EventHandler? ApplyClicked;
         public event EventHandler? StatusesClicked;
+        public event EventHandler? RevertStatusClicked;
         public event EventHandler? HeaderChanged;
 
         public CompanyDropDown CddSender
@@ -37,6 +38,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public RequestReserveForm()
         {
             InitializeComponent();
+            sumContractControl1.ReadOnly = true;      // суммы только показываются
             presenter = new WhDocumentPresenter(this);
 
             Load += (s, e) => ViewLoaded?.Invoke(this, EventArgs.Empty);
@@ -45,6 +47,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnApply.Click += (s, e) => ApplyClicked?.Invoke(this, EventArgs.Empty);
             //btnStatuses.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
             btnStatusesToolStrip.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
+            btnRevertStatus.Click += (s, e) => RevertStatusClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             foreach (Control control in new Control[] { tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment })
@@ -75,6 +78,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             get => tbComment.Text;
             set => tbComment.Text = value ?? string.Empty;
         }
+
+        public bool CommentReadOnly { set => tbComment.ReadOnly = value; }
+
+        /// <summary>Сумма по документу (итог «Сумма с НДС» строк) — в блоке сумм.</summary>
+        public decimal DocumentSum { set => sumContractControl1.textBoxSumContract.Value = value; }
 
         public DateTime? ReserveDateFrom
         {

@@ -55,7 +55,8 @@ namespace GrpcCommonNet.Service.Repository
         /// местам (с вложенными), вхождению номера, статусу и id документа. Пустые значения — без отбора.
         /// Документ базового типа, у которого в ветке есть ордер-представление, даёт в списке две строки:
         ///   строку документа (тип документа) и, если он не черновик, строку ордера: view = представление,
-        ///   номер «O_» + номер документа, дата — дата перехода в CONFIRMED, наименования статусов представления.
+        ///   номер — номер документа + «_O», дата — дата перехода в CONFIRMED, наименования статусов представления.
+        ///   Порядок: по дате и Id документа, ордер — сразу после своей заявки.
         /// type_code — само представление: только строки ордеров. Ответ: View — тип списка, если это представление.
         /// </summary>
         public async Task<(List<WhDocumentModel> Documents, DocumentType? View)> GetListAsync(WhDocumentFilterRequest filter)
@@ -147,7 +148,7 @@ namespace GrpcCommonNet.Service.Repository
                 }
                 if (!string.IsNullOrWhiteSpace(filter.Number))
                 {
-                    where.Append(" AND IF(lr.Row_View_Id > 0, CONCAT('" + OrderNumberPrefix + "', d.WhDocument_Number), d.WhDocument_Number)"
+                    where.Append(" AND IF(lr.Row_View_Id > 0, CONCAT(d.WhDocument_Number, '" + OrderNumberSuffix + "'), d.WhDocument_Number)"
                                + " LIKE CONCAT('%', @Number, '%')");
                     cmd.Parameters.AddWithValue("@Number", filter.Number.Trim());
                 }
@@ -161,7 +162,7 @@ namespace GrpcCommonNet.Service.Repository
                     "WITH RECURSIVE " + string.Join(",\n", ctes) + "\n"
                     + ListSelect
                     + where
-                    + " ORDER BY lr.Row_Date DESC, d.WhDocument_Id DESC, lr.Row_View_Id DESC";
+                    + " ORDER BY d.WhDocument_Date DESC, d.WhDocument_Id DESC, lr.Row_View_Id";
 
                 var list = new List<WhDocumentModel>();
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -172,7 +173,7 @@ namespace GrpcCommonNet.Service.Repository
                     if (rowViewId > 0 && views.TryGetValue(rowViewId, out DocumentType? view))
                     {
                         d.View = view.Clone();
-                        d.Number = OrderNumberPrefix + d.Number;
+                        d.Number = d.Number + OrderNumberSuffix;
                         d.Date = GetTimestamp(rdr, "Row_Date");
                     }
                     list.Add(d);
@@ -186,8 +187,8 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Номер строки ордера в списке: «O_» + номер документа.</summary>
-        private const string OrderNumberPrefix = "O_";
+        /// <summary>Номер строки ордера в списке: номер заявки + «_O» (заявка и её ордер рядом при сортировке по номеру).</summary>
+        public const string OrderNumberSuffix = "_O";
 
         /// <summary>Ордер-представления (типы с Base_Type_Id) по Id.</summary>
         private static async Task<Dictionary<int, DocumentType>> ReadViewTypesAsync(MySqlConnection conn)
@@ -376,6 +377,54 @@ namespace GrpcCommonNet.Service.Repository
         /// запись, синхронизация перемещения. Дата приходит в UTC и передаётся местным временем
         /// сервера. Возвращает статус, перечитанный из БД, и связанные документы.
         /// </summary>
+        /// <summary>
+        /// Откат последнего перехода статуса документа (WhDoc_RevertStatus) в транзакции.
+        /// Возвращает изменённые и удалённые документы (связанные документы той же операции).
+        /// </summary>
+        public async Task<(List<int> Updated, List<int> Deleted)> RevertStatusAsync(int documentId, string expectedCode, UserData user)
+        {
+            try
+            {
+                if (documentId <= 0)
+                    throw new ArgumentException("Не указан документ");
+
+                var updated = new List<int>();
+                var deleted = new List<int>();
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    using var cmd = new MySqlCommand("cwatis.WhDoc_RevertStatus", conn, tx);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_id", documentId);
+                    cmd.Parameters.AddWithValue("p_expected_code", expectedCode ?? "");
+                    AddUser(cmd, user);
+                    using (var rdr = await cmd.ExecuteReaderAsync())
+                    {
+                        while (await rdr.ReadAsync())
+                        {
+                            int id = GetInt(rdr, "WhDocument_Id");
+                            if (GetString(rdr, "Action") == "D") deleted.Add(id);
+                            else updated.Add(id);
+                        }
+                    }
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+                return (updated, deleted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in RevertStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
         public async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request, UserData user)
         {
             try
@@ -494,9 +543,11 @@ namespace GrpcCommonNet.Service.Repository
                     });
             }
 
-            // Четвёртый результат (скрипт 37): статусы представления для формы статусов
+            // Четвёртый результат (скрипт 37): статусы представления для формы статусов;
+            // Is_Final (скрипт 41) — окончательный статус
             if (await rdr.NextResultAsync())
             {
+                bool hasFinal = Enumerable.Range(0, rdr.FieldCount).Any(i => rdr.GetName(i) == "Is_Final");
                 while (await rdr.ReadAsync())
                     info.Statuses.Add(new DocumentStatus
                     {
@@ -504,7 +555,8 @@ namespace GrpcCommonNet.Service.Repository
                         IsBase = true,
                         Name = GetString(rdr, "Status_Name"),
                         Short = GetString(rdr, "Status_Short"),
-                        Order = GetInt(rdr, "DocumentStatus_Order")
+                        Order = GetInt(rdr, "DocumentStatus_Order"),
+                        IsFinal = hasFinal && GetInt(rdr, "Is_Final") != 0
                     });
             }
             return info;

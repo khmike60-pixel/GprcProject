@@ -31,6 +31,8 @@ service WhDocumentServices {
 	rpc GetWhDocumentStatus(Common.DocumentStatusRequest) returns (Common.DocumentStatusInfoResponse);
 	// Перевод в другой статус (один переход); возвращает статус, перечитанный из БД
 	rpc SetWhDocumentStatus(Common.SetStatusRequest) returns (Common.DocumentStatusInfoResponse);
+	// Откат последнего перехода статуса (WhDoc_RevertStatus); связанные документы той же операции откатываются или удаляются
+	rpc RevertWhDocumentStatus(RevertWhDocumentStatusRequest) returns (RevertWhDocumentStatusResponse);
 
 	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
 	// Добавление строк в конец документа (order = 0 — следующий номер)
@@ -94,6 +96,17 @@ message CreateWhDocumentLinesRequest {
 message UpdateWhDocumentLineRequest {
 	Common.WhDocumentLine line = 1;						// Id строки и новые значения
 	google.protobuf.FieldMask field_mask = 2;			// какие поля менять; пусто — все изменяемые
+}
+
+message RevertWhDocumentStatusRequest {
+	int32 document_id = 1;
+	string expected_code = 2;							// статус, который видел пользователь; пусто — без проверки
+}
+
+message RevertWhDocumentStatusResponse {
+	Common.Result result = 1;
+	repeated int32 updated_ids = 2;						// изменённые документы (первый — сам документ)
+	repeated int32 deleted_ids = 3;						// удалённые документы (созданные откатываемым переходом)
 }
 
 message DeleteIdsWhDocumentLineRequest {

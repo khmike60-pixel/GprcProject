@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RequestShipmentForm));
+            GrpcCommonNet.Library.Common.Contragent contragent3 = new GrpcCommonNet.Library.Common.Contragent();
             GrpcCommonNet.Library.Common.Contragent contragent1 = new GrpcCommonNet.Library.Common.Contragent();
-            GrpcCommonNet.Library.Common.Contragent contragent2 = new GrpcCommonNet.Library.Common.Contragent();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             spHead = new C1.Win.SplitContainer.C1SplitterPanel();
             btnOk = new Button();
@@ -40,6 +40,8 @@
             gbComment = new GroupBox();
             tbComment = new TextBox();
             gbBasic = new GroupBox();
+            personViaContragent = new GrpcWinForms.Controls.PersonDropDown.PersonDropDown(components);
+            lViaContragent = new Label();
             lContract = new C1.Win.Input.C1Label();
             sbContract = new SmartLib.Base.SmartBox.SmartBox(components);
             gbSenderRecipient = new GroupBox();
@@ -65,11 +67,14 @@
             tsRequest = new ToolStrip();
             tsRefresh = new ToolStripButton();
             btnStatusesToolStrip = new ToolStripButton();
+            btnRevertStatus = new ToolStripButton();
+            sumContractControl1 = new GrpcWinForms.Objects.Contracts.Forms.Controls.SumContractControl();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
             gbComment.SuspendLayout();
             gbBasic.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)personViaContragent).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lContract).BeginInit();
             ((System.ComponentModel.ISupportInitialize)sbContract).BeginInit();
             gbSenderRecipient.SuspendLayout();
@@ -110,6 +115,7 @@
             // spHead
             // 
             spHead.Collapsible = true;
+            spHead.Controls.Add(sumContractControl1);
             spHead.Controls.Add(btnOk);
             spHead.Controls.Add(btnCancel);
             spHead.Controls.Add(btnApply);
@@ -117,19 +123,20 @@
             spHead.Controls.Add(gbBasic);
             spHead.Controls.Add(gbSenderRecipient);
             spHead.Controls.Add(gbRequest);
-            spHead.Height = 246;
+            spHead.Height = 290;
+            spHead.KeepRelativeSize = false;
             spHead.Location = new Point(0, 21);
-            spHead.MinHeight = 233;
+            spHead.MinHeight = 290;
             spHead.Name = "spHead";
-            spHead.Size = new Size(1062, 218);
-            spHead.SizeRatio = 48.163D;
+            spHead.Size = new Size(1062, 262);
+            spHead.SizeRatio = 56.863D;
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
             // 
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnOk.Location = new Point(802, 169);
+            btnOk.Location = new Point(802, 236);
             btnOk.Name = "btnOk";
             btnOk.Size = new Size(80, 23);
             btnOk.TabIndex = 24;
@@ -140,7 +147,7 @@
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btnCancel.DialogResult = DialogResult.Cancel;
-            btnCancel.Location = new Point(888, 169);
+            btnCancel.Location = new Point(888, 236);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(80, 23);
             btnCancel.TabIndex = 25;
@@ -150,7 +157,7 @@
             // btnApply
             // 
             btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnApply.Location = new Point(974, 169);
+            btnApply.Location = new Point(974, 236);
             btnApply.Name = "btnApply";
             btnApply.Size = new Size(80, 23);
             btnApply.TabIndex = 26;
@@ -161,10 +168,10 @@
             // 
             gbComment.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             gbComment.Controls.Add(tbComment);
-            gbComment.Location = new Point(777, 12);
+            gbComment.Location = new Point(777, 150);
             gbComment.Name = "gbComment";
             gbComment.Padding = new Padding(6, 3, 6, 6);
-            gbComment.Size = new Size(277, 136);
+            gbComment.Size = new Size(277, 80);
             gbComment.TabIndex = 22;
             gbComment.TabStop = false;
             gbComment.Text = "Комментарий";
@@ -177,21 +184,42 @@
             tbComment.Name = "tbComment";
             tbComment.PlaceholderText = "Пожелания к отгрузке";
             tbComment.ScrollBars = ScrollBars.Vertical;
-            tbComment.Size = new Size(265, 111);
+            tbComment.Size = new Size(265, 55);
             tbComment.TabIndex = 23;
             // 
             // gbBasic
             // 
             gbBasic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            gbBasic.Controls.Add(personViaContragent);
+            gbBasic.Controls.Add(lViaContragent);
             gbBasic.Controls.Add(lContract);
             gbBasic.Controls.Add(sbContract);
             gbBasic.Location = new Point(11, 150);
             gbBasic.MinimumSize = new Size(726, 52);
             gbBasic.Name = "gbBasic";
-            gbBasic.Size = new Size(760, 52);
+            gbBasic.Size = new Size(760, 109);
             gbBasic.TabIndex = 21;
             gbBasic.TabStop = false;
             gbBasic.Text = "Основание";
+            // 
+            // personViaContragent
+            // 
+            personViaContragent.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, Properties.Resources.icons8_multiply_16);
+            personViaContragent.ButtonsSettings.CustomButton.Visible = true;
+            personViaContragent.Location = new Point(125, 48);
+            personViaContragent.Name = "personViaContragent";
+            personViaContragent.Size = new Size(308, 23);
+            personViaContragent.TabIndex = 19;
+            personViaContragent.Value = "";
+            // 
+            // lViaContragent
+            // 
+            lViaContragent.AutoSize = true;
+            lViaContragent.Location = new Point(49, 52);
+            lViaContragent.Name = "lViaContragent";
+            lViaContragent.Size = new Size(70, 15);
+            lViaContragent.TabIndex = 18;
+            lViaContragent.Text = "Через кого:";
             // 
             // lContract
             // 
@@ -233,7 +261,7 @@
             // tbStockRecipient
             // 
             tbStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            tbStockRecipient.Location = new Point(520, 44);
+            tbStockRecipient.Location = new Point(520, 45);
             tbStockRecipient.Name = "tbStockRecipient";
             tbStockRecipient.Placeholder = "Склад / место получателя";
             tbStockRecipient.Size = new Size(232, 23);
@@ -243,7 +271,7 @@
             // lStockRecipient
             // 
             lStockRecipient.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lStockRecipient.Location = new Point(444, 45);
+            lStockRecipient.Location = new Point(444, 46);
             lStockRecipient.Name = "lStockRecipient";
             lStockRecipient.Size = new Size(70, 21);
             lStockRecipient.TabIndex = 13;
@@ -270,16 +298,16 @@
             cddSender.Location = new Point(124, 16);
             cddSender.Name = "cddSender";
             cddSender.Placeholder = "Своя организация";
-            contragent1.CountryId = 0;
-            contragent1.CountrySymbol = "";
-            contragent1.Entity = null;
-            contragent1.Id = 0;
-            contragent1.Name = "";
-            contragent1.Person = null;
-            contragent1.Prefix = "";
-            contragent1.Taxno = "";
-            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddSender.SelectedCompany = contragent1;
+            contragent3.CountryId = 0;
+            contragent3.CountrySymbol = "";
+            contragent3.Entity = null;
+            contragent3.Id = 0;
+            contragent3.Name = "";
+            contragent3.Person = null;
+            contragent3.Prefix = "";
+            contragent3.Taxno = "";
+            contragent3.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddSender.SelectedCompany = contragent3;
             cddSender.Size = new Size(309, 23);
             cddSender.TabIndex = 7;
             cddSender.Value = "";
@@ -304,16 +332,16 @@
             cddRecipient.Location = new Point(125, 45);
             cddRecipient.Name = "cddRecipient";
             cddRecipient.Placeholder = "Физ. или юр. лицо";
-            contragent2.CountryId = 0;
-            contragent2.CountrySymbol = "";
-            contragent2.Entity = null;
-            contragent2.Id = 0;
-            contragent2.Name = "";
-            contragent2.Person = null;
-            contragent2.Prefix = "";
-            contragent2.Taxno = "";
-            contragent2.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
-            cddRecipient.SelectedCompany = contragent2;
+            contragent1.CountryId = 0;
+            contragent1.CountrySymbol = "";
+            contragent1.Entity = null;
+            contragent1.Id = 0;
+            contragent1.Name = "";
+            contragent1.Person = null;
+            contragent1.Prefix = "";
+            contragent1.Taxno = "";
+            contragent1.Type = GrpcCommonNet.Library.Common.ContragentType.Entity;
+            cddRecipient.SelectedCompany = contragent1;
             cddRecipient.Size = new Size(308, 23);
             cddRecipient.TabIndex = 12;
             cddRecipient.Value = "";
@@ -321,7 +349,7 @@
             // lStockSender
             // 
             lStockSender.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lStockSender.Location = new Point(444, 16);
+            lStockSender.Location = new Point(444, 17);
             lStockSender.Name = "lStockSender";
             lStockSender.Size = new Size(70, 21);
             lStockSender.TabIndex = 8;
@@ -426,10 +454,10 @@
             // spDetails
             // 
             spDetails.Controls.Add(productsGrid1);
-            spDetails.Height = 264;
-            spDetails.Location = new Point(0, 271);
+            spDetails.Height = 220;
+            spDetails.Location = new Point(0, 315);
             spDetails.Name = "spDetails";
-            spDetails.Size = new Size(1062, 243);
+            spDetails.Size = new Size(1062, 199);
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
@@ -438,7 +466,7 @@
             productsGrid1.Dock = DockStyle.Fill;
             productsGrid1.Location = new Point(0, 0);
             productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1062, 243);
+            productsGrid1.Size = new Size(1062, 199);
             productsGrid1.TabIndex = 0;
             // 
             // c1DockingTab1
@@ -462,7 +490,7 @@
             // tsRequest
             // 
             tsRequest.ImageScalingSize = new Size(24, 24);
-            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnStatusesToolStrip });
+            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnRevertStatus, btnStatusesToolStrip });
             tsRequest.Location = new Point(0, 0);
             tsRequest.Name = "tsRequest";
             tsRequest.Size = new Size(1064, 31);
@@ -478,6 +506,15 @@
             tsRefresh.Size = new Size(89, 28);
             tsRefresh.Text = "Обновить";
             // 
+            // btnRevertStatus
+            // 
+            btnRevertStatus.Alignment = ToolStripItemAlignment.Right;
+            btnRevertStatus.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnRevertStatus.Name = "btnRevertStatus";
+            btnRevertStatus.Size = new Size(104, 28);
+            btnRevertStatus.Text = "Откатить статус";
+            btnRevertStatus.ToolTipText = "Откатить последний переход статуса";
+            // 
             // btnStatusesToolStrip
             // 
             btnStatusesToolStrip.Image = Properties.Resources.icons8_checklist_50_2;
@@ -485,6 +522,16 @@
             btnStatusesToolStrip.Size = new Size(80, 28);
             btnStatusesToolStrip.Text = "Статусы";
             btnStatusesToolStrip.ToolTipText = "Статусы документа";
+            // 
+            // sumContractControl1
+            // 
+            sumContractControl1.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            sumContractControl1.Location = new Point(777, 12);
+            sumContractControl1.MinimumSize = new Size(277, 136);
+            sumContractControl1.Name = "sumContractControl1";
+            sumContractControl1.ReadOnly = false;
+            sumContractControl1.Size = new Size(277, 136);
+            sumContractControl1.TabIndex = 23;
             // 
             // RequestShipmentForm
             // 
@@ -506,6 +553,7 @@
             gbComment.PerformLayout();
             gbBasic.ResumeLayout(false);
             gbBasic.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)personViaContragent).EndInit();
             ((System.ComponentModel.ISupportInitialize)lContract).EndInit();
             ((System.ComponentModel.ISupportInitialize)sbContract).EndInit();
             gbSenderRecipient.ResumeLayout(false);
@@ -571,5 +619,9 @@
         private ToolStrip tsRequest;
         private ToolStripButton tsRefresh;
         private ToolStripButton btnStatusesToolStrip;
+        private ToolStripButton btnRevertStatus;
+        private Label lViaContragent;
+        private GrpcWinForms.Controls.PersonDropDown.PersonDropDown personViaContragent;
+        private Contracts.Forms.Controls.SumContractControl sumContractControl1;
     }
 }

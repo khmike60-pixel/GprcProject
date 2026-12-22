@@ -49,6 +49,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             this.view.CancelClicked += (s, e) => this.view.CloseWithResult(System.Windows.Forms.DialogResult.Cancel);
             this.view.HeaderChanged += (s, e) => UpdateButtons();
             this.view.StatusesClicked += OnStatusesClicked;
+            this.view.RevertStatusClicked += OnRevertStatusClicked;
 
             this.view.LinesGrid.AddRequested += async (s, e) =>
                 await SaveLinesAsync(() => WhDocumentsRepository.AddLinesAsync(this.view.Document.Id, e.Lines), "добавлении строк");
@@ -87,17 +88,22 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             }
 
             // Строки сохраняются сразу; добавлять их можно только у созданного документа в статусе DRAFT
-            view.LinesGrid.SetLines(document.Lines);
+            ShowLines(document.Lines);
             view.LinesGrid.ReadOnly = !CanEditLines(document);
 
-            view.NumberText = document.Number ?? string.Empty;
+            // В форме ордера номер — как в списке ордеров: номер заявки + «_O» (шапку ордера не сохраняют)
+            view.NumberText = (document.Number ?? string.Empty)
+                + (document.View != null && !string.IsNullOrEmpty(document.Number) ? OrderNumberSuffix : string.Empty);
             view.DocumentDate = ToLocal(document.Date) ?? (view.IsNew ? DateTime.Today : null);
             view.OperationDate = ToLocal(document.DateOperation) ?? (view.IsNew ? DateTime.Now : null);
             view.Sender = document.ContragentFrom;
             view.Recipient = document.ContragentTo;
 
             if (view is ICommentView commentView)
+            {
                 commentView.Comment = document.Comment ?? string.Empty;
+                commentView.CommentReadOnly = !view.IsNew && !IsDraft(document);
+            }
 
             // Период брони (формы брони): у новой заявки — с сегодняшнего дня
             if (view is IReserveDatesView reserve)
@@ -106,8 +112,19 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 reserve.ReserveDateTo = ToLocal(document.ReserveDateTo)?.Date;
             }
 
-            view.CddSender.GetDataSourceFuncAsync = WhDocumentRepository.LoadOurCompany;
-            view.CddRecipient.GetDataSourceFuncAsync = WhDocumentRepository.LoadCompany;
+            // Кто «своя организация»: в расходных документах — отправитель, в приходных (поступление) — получатель
+            string code = (document.View ?? document.Type)?.Code ?? string.Empty;
+            bool incoming = code is "Request_Input" or "Order_Input";
+            if (incoming)
+            {
+                view.CddSender.GetDataSourceFuncAsync = WhDocumentRepository.LoadCompany;
+                view.CddRecipient.GetDataSourceFuncAsync = WhDocumentRepository.LoadOurCompany;
+            }
+            else
+            {
+                view.CddSender.GetDataSourceFuncAsync = WhDocumentRepository.LoadOurCompany;
+                view.CddRecipient.GetDataSourceFuncAsync = WhDocumentRepository.LoadCompany;
+            }
 
             bool hasPlaceFrom = false;
             bool hasPlaceTo = false;
@@ -211,6 +228,52 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         }
 
         /// <summary>
+        /// «Откатить статус»: откат последнего перехода (WhDoc_RevertStatus). Связанные документы той же
+        /// операции откатываются или удаляются на сервере; список получает события Updated / Deleted.
+        /// </summary>
+        private async void OnRevertStatusClicked(object? sender, EventArgs e)
+        {
+            WhDocument document = view.Document;
+            if (view.IsNew || document == null || document.Id <= 0) return;
+
+            var owner = view as System.Windows.Forms.IWin32Window;
+            string question = $"Откатить последний переход статуса? Сейчас документ в статусе «{document.Status?.Name}».";
+            if (System.Windows.Forms.MessageBox.Show(owner, question, "Откатить статус",
+                    System.Windows.Forms.MessageBoxButtons.YesNo, System.Windows.Forms.MessageBoxIcon.Question)
+                != System.Windows.Forms.DialogResult.Yes)
+                return;
+
+            Utils.SetBusy(true, view);
+            try
+            {
+                var result = await WhDocumentsRepository.RevertStatusAsync(document.Id, document.Status?.Code ?? string.Empty);
+
+                WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
+                view.Document = loaded;
+                ShowLines(loaded.Lines);
+                view.LinesGrid.ReadOnly = !CanEditLines(loaded);
+                if (view is ICommentView commentView)
+                    commentView.CommentReadOnly = !IsDraft(loaded);
+
+                WhDocumentEventService.Instance.RaiseWhDocumentChanged(loaded, WhDocumentChangeType.Updated);
+                foreach (int id in result.UpdatedIds.Where(id => id != document.Id).Distinct())
+                    WhDocumentEventService.Instance.RaiseWhDocumentChanged(
+                        await WhDocumentsRepository.GetAsync(id), WhDocumentChangeType.Updated);
+                foreach (int id in result.DeletedIds.Distinct())
+                    WhDocumentEventService.Instance.RaiseWhDocumentChanged(new WhDocument { Id = id }, WhDocumentChangeType.Deleted);
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                view.ShowMessage("Откатить статус нельзя: " + ex.Message, "Откатить статус");
+            }
+            finally
+            {
+                Utils.SetBusy(false, view);
+            }
+        }
+
+        /// <summary>
         /// Форма статусов. После записи документ перечитывается: от статуса зависит,
         /// можно ли править строки. Список переизобразит документ по событию из WhDocumentStatusSource.
         /// </summary>
@@ -231,8 +294,10 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 {
                     WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                     view.Document = loaded;
-                    view.LinesGrid.SetLines(loaded.Lines);
+                    ShowLines(loaded.Lines);
                     view.LinesGrid.ReadOnly = !CanEditLines(loaded);
+                    if (view is ICommentView commentView)
+                        commentView.CommentReadOnly = !IsDraft(loaded);
                 }
                 finally
                 {
@@ -248,6 +313,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Строки правятся только в черновике и не в форме ордера.</summary>
         private bool CanEditLines(WhDocument document) =>
             !view.IsNew && document.Id > 0 && document.View == null && IsDraft(document);
+
+        /// <summary>
+        /// Показывает строки документа и сумму по документу (итог «Сумма с НДС») в блоке сумм формы.
+        /// </summary>
+        private void ShowLines(IEnumerable<WhDocumentLine> lines)
+        {
+            List<WhDocumentLine> list = lines?.ToList() ?? new List<WhDocumentLine>();
+            view.LinesGrid.SetLines(list);
+            if (view is IDocumentSumView sumView)
+                sumView.DocumentSum = list.Sum(l => new WhDocumentLineRow(l).Sum);
+        }
+
+        /// <summary>Суффикс номера ордера (как на сервере в списке: WhDocumentRepository.OrderNumberSuffix).</summary>
+        private const string OrderNumberSuffix = "_O";
 
         private static bool IsDraft(WhDocument document) =>
             string.IsNullOrEmpty(document.Status?.Code) || document.Status.Code == "DRAFT";
@@ -383,7 +462,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 if (isNew) view.Text = view.Text.Replace(" (новый)", string.Empty);
                 view.ApplyVisible = true;
                 view.StatusesEnabled = true;
-                view.LinesGrid.SetLines(saved.Lines);
+                ShowLines(saved.Lines);
                 view.LinesGrid.ReadOnly = !CanEditLines(saved);
                 savedHeader = CaptureHeader();
             }
@@ -416,7 +495,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 Utils.SetBusy(false, view);
                 view.ShowMessage($"Ошибка при {action}: " + ex.Message, "Строки документа");
-                view.LinesGrid.SetLines(view.Document.Lines);         // вернуть строки, как они сохранены
+                ShowLines(view.Document.Lines);         // вернуть строки, как они сохранены
             }
             finally
             {
@@ -450,7 +529,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 Utils.SetBusy(false, view);
                 view.ShowMessage("Ошибка при удалении строк: " + ex.Message, "Строки документа");
-                view.LinesGrid.SetLines(view.Document.Lines);
+                ShowLines(view.Document.Lines);
             }
             finally
             {
@@ -466,7 +545,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         {
             view.Document.Lines.Clear();
             view.Document.Lines.AddRange(saved.Lines.Select(l => l.Clone()));
-            view.LinesGrid.SetLines(saved.Lines);
+            ShowLines(saved.Lines);
             WhDocumentEventService.Instance.RaiseWhDocumentChanged(saved, WhDocumentChangeType.Updated);
         }
 

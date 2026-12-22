@@ -76,8 +76,16 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 return;
             }
 
-            // Ордер-представления — не самостоятельные типы: документы в них не создаются
-            List<DocumentType> types = _documentTypes.Where(t => t.BaseTypeId <= 0 && WhDocumentFormFactory.HasForm(t)).ToList();
+            // Ордер-представления — не самостоятельные типы: документы в них не создаются.
+            // Документы, которые создаёт система, пользователь не создаёт.
+            List<DocumentType> types = _documentTypes
+                .Where(t => t.BaseTypeId <= 0 && !SystemCreatedTypeCodes.Contains(t.Code) && WhDocumentFormFactory.HasForm(t))
+                .ToList();
+            if (types.Count == 0 && _documentTypes.Any(t => SystemCreatedTypeCodes.Contains(t.Code)))
+            {
+                _view.ShowMessage("Документы этого вида создаёт система.", "Новый документ");
+                return;
+            }
             if (types.Count == 0)
             {
                 _view.ShowMessage("Для документов этого вида не задана форма (поле «Форма» в справочнике типов документов).", "Новый документ");
@@ -89,6 +97,16 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             else
                 _view.ChooseDocumentType(types, CreateDocument);
         }
+
+        /// <summary>
+        /// Типы, документы которых создаёт только система (в БД: у типа есть переходы, но нет ручного
+        /// перехода из DRAFT — WhDoc_Create откажет). «Приём с другого склада» создаётся при подтверждении
+        /// отгрузки на другой склад.
+        /// </summary>
+        private static readonly HashSet<string> SystemCreatedTypeCodes = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Order_TransferIn"
+        };
 
         private void CreateDocument(DocumentType type)
         {

@@ -14,6 +14,8 @@ begin
 --      (ручных и системных) и в переходах его ордер-представлений (у заявки
 --      видны «Исполнен» и «Отклонен», которые ставит кладовщик в ордере),
 --      и текущий статус документа; по порядку.
+--      Is_Final = 1 — окончательный статус: из него нет переходов ни в одном
+--      представлении документа (тип документа и его ордера), ни ручных, ни системных.
 -- Используется: WhDocumentRepository.GetStatusAsync
 -- ---------------------------------------------------------------------
   DECLARE v_type_id INT;
@@ -56,7 +58,12 @@ begin
 
   SELECT b.DocumentStatus_Code AS Status_Code,
          IFNULL(n.Status_Name, b.DocumentStatus_Name) AS Status_Name,
-         b.DocumentStatus_Short AS Status_Short, b.DocumentStatus_Order
+         b.DocumentStatus_Short AS Status_Short, b.DocumentStatus_Order,
+         NOT EXISTS (SELECT 1 FROM cwatis.documenttype_transitions f
+                      WHERE f.From_Code = b.DocumentStatus_Code
+                        AND (f.DocumentType_Id = v_type_id
+                             OR f.DocumentType_Id IN (SELECT o.DocumentType_Id FROM cwatis.documenttypes o
+                                                       WHERE o.Base_Type_Id = v_type_id))) AS Is_Final
     FROM cwatis.documentstatus_base b
     LEFT JOIN cwatis.documenttype_status_names n ON n.DocumentType_Id = v_view_id AND n.Status_Code = b.DocumentStatus_Code
    WHERE b.DocumentStatus_Code = v_code

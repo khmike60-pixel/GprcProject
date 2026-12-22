@@ -37,6 +37,8 @@
             btnOk = new Button();
             btnCancel = new Button();
             btnApply = new Button();
+            gbComment = new GroupBox();
+            tbComment = new TextBox();
             sumContractControl1 = new GrpcWinForms.Objects.Contracts.Forms.Controls.SumContractControl();
             gbBasic = new GroupBox();
             sbContract = new SmartLib.Base.SmartBox.SmartBox(components);
@@ -66,11 +68,13 @@
             tsRequest = new ToolStrip();
             tsRefresh = new ToolStripButton();
             btnStatusesToolStrip = new ToolStripButton();
+            btnRevertStatus = new ToolStripButton();
             lReserveDateTo = new C1.Win.Input.C1Label();
             dtReserveDateTo = new C1.Win.Calendar.C1DateEdit();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
+            gbComment.SuspendLayout();
             gbBasic.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)sbContract).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lBasic).BeginInit();
@@ -120,22 +124,24 @@
             spHead.Controls.Add(btnCancel);
             spHead.Controls.Add(btnApply);
             spHead.Controls.Add(sumContractControl1);
+            spHead.Controls.Add(gbComment);
             spHead.Controls.Add(gbBasic);
             spHead.Controls.Add(gbSenderRecipient);
             spHead.Controls.Add(gbOrderData);
-            spHead.Height = 262;
+            spHead.Height = 290;
+            spHead.KeepRelativeSize = false;
             spHead.Location = new Point(0, 21);
-            spHead.MinHeight = 233;
+            spHead.MinHeight = 290;
             spHead.Name = "spHead";
-            spHead.Size = new Size(1062, 234);
-            spHead.SizeRatio = 51.435D;
+            spHead.Size = new Size(1062, 262);
+            spHead.SizeRatio = 56.863D;
             spHead.TabIndex = 0;
             spHead.Text = "Заголовок";
             // 
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnOk.Location = new Point(802, 169);
+            btnOk.Location = new Point(802, 236);
             btnOk.Name = "btnOk";
             btnOk.Size = new Size(80, 23);
             btnOk.TabIndex = 24;
@@ -145,7 +151,7 @@
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnCancel.Location = new Point(888, 169);
+            btnCancel.Location = new Point(888, 236);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(80, 23);
             btnCancel.TabIndex = 23;
@@ -155,7 +161,7 @@
             // btnApply
             // 
             btnApply.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btnApply.Location = new Point(974, 169);
+            btnApply.Location = new Point(974, 236);
             btnApply.Name = "btnApply";
             btnApply.Size = new Size(80, 23);
             btnApply.TabIndex = 26;
@@ -172,6 +178,28 @@
             sumContractControl1.Size = new Size(277, 136);
             sumContractControl1.TabIndex = 22;
             // 
+            // gbComment
+            // 
+            gbComment.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            gbComment.Controls.Add(tbComment);
+            gbComment.Location = new Point(777, 150);
+            gbComment.Name = "gbComment";
+            gbComment.Padding = new Padding(6, 3, 6, 6);
+            gbComment.Size = new Size(277, 80);
+            gbComment.TabIndex = 22;
+            gbComment.TabStop = false;
+            gbComment.Text = "Комментарий";
+            // 
+            // tbComment
+            // 
+            tbComment.Dock = DockStyle.Fill;
+            tbComment.Location = new Point(6, 19);
+            tbComment.Multiline = true;
+            tbComment.Name = "tbComment";
+            tbComment.ScrollBars = ScrollBars.Vertical;
+            tbComment.Size = new Size(265, 55);
+            tbComment.TabIndex = 23;
+            // 
             // gbBasic
             // 
             gbBasic.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
@@ -182,7 +210,7 @@
             gbBasic.Location = new Point(11, 150);
             gbBasic.MinimumSize = new Size(726, 52);
             gbBasic.Name = "gbBasic";
-            gbBasic.Size = new Size(760, 52);
+            gbBasic.Size = new Size(760, 109);
             gbBasic.TabIndex = 21;
             gbBasic.TabStop = false;
             gbBasic.Text = "Основание";
@@ -438,10 +466,10 @@
             // spDetails
             // 
             spDetails.Controls.Add(productsGrid1);
-            spDetails.Height = 248;
-            spDetails.Location = new Point(0, 287);
+            spDetails.Height = 220;
+            spDetails.Location = new Point(0, 315);
             spDetails.Name = "spDetails";
-            spDetails.Size = new Size(1062, 227);
+            spDetails.Size = new Size(1062, 199);
             spDetails.TabIndex = 1;
             spDetails.Text = "Товары, работы, услуги";
             // 
@@ -450,7 +478,7 @@
             productsGrid1.Dock = DockStyle.Fill;
             productsGrid1.Location = new Point(0, 0);
             productsGrid1.Name = "productsGrid1";
-            productsGrid1.Size = new Size(1062, 227);
+            productsGrid1.Size = new Size(1062, 199);
             productsGrid1.TabIndex = 0;
             // 
             // c1DockingTab1
@@ -474,7 +502,7 @@
             // tsRequest
             // 
             tsRequest.ImageScalingSize = new Size(24, 24);
-            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnStatusesToolStrip });
+            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnRevertStatus, btnStatusesToolStrip });
             tsRequest.Location = new Point(0, 0);
             tsRequest.Name = "tsRequest";
             tsRequest.Size = new Size(1064, 31);
@@ -489,6 +517,15 @@
             tsRefresh.Name = "tsRefresh";
             tsRefresh.Size = new Size(89, 28);
             tsRefresh.Text = "Обновить";
+            // 
+            // btnRevertStatus
+            // 
+            btnRevertStatus.Alignment = ToolStripItemAlignment.Right;
+            btnRevertStatus.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnRevertStatus.Name = "btnRevertStatus";
+            btnRevertStatus.Size = new Size(104, 28);
+            btnRevertStatus.Text = "Откатить статус";
+            btnRevertStatus.ToolTipText = "Откатить последний переход статуса";
             // 
             // btnStatusesToolStrip
             // 
@@ -537,6 +574,8 @@
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();
             c1SplitContainer1.ResumeLayout(false);
             spHead.ResumeLayout(false);
+            gbComment.ResumeLayout(false);
+            gbComment.PerformLayout();
             gbBasic.ResumeLayout(false);
             gbBasic.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)sbContract).EndInit();
@@ -602,12 +641,15 @@
         private Contracts.Forms.Controls.SumContractControl sumContractControl1;
         private Button btnCancel;
         private Button btnApply;
+        private GroupBox gbComment;
+        private TextBox tbComment;
         private Button btnOk;
         private Controls.ProductsGrid productsGrid1;
         private SmartLib.Base.SmartBox.SmartBox sbContract;
         private ToolStrip tsRequest;
         private ToolStripButton tsRefresh;
         private ToolStripButton btnStatusesToolStrip;
+        private ToolStripButton btnRevertStatus;
         private C1.Win.Input.C1Label lReserveDateTo;
         private C1.Win.Calendar.C1DateEdit dtReserveDateTo;
     }

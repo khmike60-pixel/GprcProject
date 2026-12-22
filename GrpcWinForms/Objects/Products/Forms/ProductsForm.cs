@@ -35,7 +35,8 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
         /// <summary>
         /// Режим выбора товаров (форма открыта модально из строк документа):
-        /// кнопка «Выбрать» и двойной щелчок по товару закрывают форму с DialogResult.OK.
+        /// кнопка «Выбрать» и Enter в списке товаров выбирают помеченные товары (если пометок нет — текущий),
+        /// двойной щелчок — товар под курсором; форма закрывается с DialogResult.OK.
         /// </summary>
         public bool DialogMode { get; set; }
 
@@ -73,6 +74,15 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 if (!DialogMode) return;
                 HitTestInfo hit = gridProducts.HitTest(gridProducts.PointToClient(Control.MousePosition));
                 if (hit.Row >= gridProducts.Rows.Fixed) SelectAndClose(true);
+            };
+
+            // Enter в списке товаров: помеченные товары, если пометок нет — текущий
+            gridProducts.KeyDown += (s, e) =>
+            {
+                if (!DialogMode || e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                SelectAndClose(false);
             };
 
             smartGrid1.AfterRowColChange += async (s, e) =>
@@ -359,6 +369,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             if (DialogMode)
             {
                 btnSelect.Visible = true;
+                gridProducts.KeyActionEnter = KeyActionEnum.None;   // Enter не переходит на следующую строку, а выбирает
                 Text = "Выбор товаров";
             }
             RefreshProducts();

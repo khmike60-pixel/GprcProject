@@ -77,6 +77,11 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
                 return;
             }
 
+            if (model.SelectedIsFinal
+                && !view.Confirm($"Статус «{model.SelectedName}» окончательный, изменить его потом нельзя. Продолжить?",
+                                 "Статусы документа"))
+                return;
+
             busy = true;
             view.OkEnabled = false;
             Utils.SetBusy(true, view);

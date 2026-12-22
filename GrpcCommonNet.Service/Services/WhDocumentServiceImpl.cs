@@ -140,6 +140,24 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<RevertWhDocumentStatusResponse> RevertWhDocumentStatus(RevertWhDocumentStatusRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(RevertWhDocumentStatus), request, context);
+            try
+            {
+                var (updated, deleted) = await _repo.RevertStatusAsync(request.DocumentId, request.ExpectedCode, user);
+                var response = new RevertWhDocumentStatusResponse { Result = new Result { Status = Status.Ok } };
+                response.UpdatedIds.AddRange(updated);
+                response.DeletedIds.AddRange(deleted);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RevertWhDocumentStatusResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
         public override async Task<WhDocumentResponse> CreateWhDocumentLines(CreateWhDocumentLinesRequest request, ServerCallContext context)
         {
             UserData user = LogCall(nameof(CreateWhDocumentLines), request, context);
