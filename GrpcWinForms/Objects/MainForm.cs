@@ -335,6 +335,16 @@ namespace GrpcWinForms.Forms
 
         }
 
+        private void PlacesToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is Objects.Locations.Views.WarehousesForm) { child.Activate(); return; }
+            }
+            var f = new Objects.Locations.Views.WarehousesForm { MdiParent = this };
+            f.Show();
+        }
+
         private void LocalObjectsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)

@@ -531,7 +531,7 @@ namespace GrpcWinForms.Forms
             // 
             // GeographAndPlacesToolStripMenuItem
             // 
-            GeographAndPlacesToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { PlacesToolStripMenuItem, LocationToolStripMenuItem });
+            GeographAndPlacesToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { LocationToolStripMenuItem, PlacesToolStripMenuItem });
             GeographAndPlacesToolStripMenuItem.Name = "GeographAndPlacesToolStripMenuItem";
             GeographAndPlacesToolStripMenuItem.Size = new Size(228, 22);
             GeographAndPlacesToolStripMenuItem.Text = "География и расположения";
@@ -540,13 +540,14 @@ namespace GrpcWinForms.Forms
             // 
             PlacesToolStripMenuItem.Name = "PlacesToolStripMenuItem";
             PlacesToolStripMenuItem.Size = new Size(325, 22);
-            PlacesToolStripMenuItem.Text = "Места расположения";
+            PlacesToolStripMenuItem.Text = "Склады и места хранения";
+            PlacesToolStripMenuItem.Click += PlacesToolStripMenuItem_Click;
             // 
             // LocationToolStripMenuItem
             // 
             LocationToolStripMenuItem.Name = "LocationToolStripMenuItem";
             LocationToolStripMenuItem.Size = new Size(325, 22);
-            LocationToolStripMenuItem.Text = "Страны, регионы, города, места размещения";
+            LocationToolStripMenuItem.Text = "Страны, регионы и города";
             LocationToolStripMenuItem.Click += LocationToolStripMenuItem_Click;
             // 
             // toolStripSeparator5

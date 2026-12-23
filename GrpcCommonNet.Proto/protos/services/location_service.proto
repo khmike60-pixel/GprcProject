@@ -28,9 +28,9 @@ message LocationResponse {
 }
 
 message ListLocationRequest {
-	Common.LocationType type = 1;					// Фильтр по типу: 0 - только страны, 1 - только города, 2 - только места
+	Common.LocationType type = 1;					// Фильтр по типу: 0 - страны, 1 - города, 2 - склады, 3 - места хранения (с предками)
 	string name = 2;								// Фильтр по наименованию
-	Common.Location location = 3;					// узел дерева, от которого надо показывать
+	Common.Location location = 3;					// узел дерева, от которого надо показывать (id > 0 — только он и вложенные)
 	google.protobuf.FieldMask field_mask  = 4;		// Нужные поля
 }
 

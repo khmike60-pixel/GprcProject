@@ -25,6 +25,9 @@ namespace GrpcWinForms.Objects.Locations.Views
         SmartGrid Grid { get; set; }
         #endregion
 
+        /// <summary>Перестроить дерево (с уровнями группировок).</summary>
+        Task RefreshTree();
+
 
     }
 }

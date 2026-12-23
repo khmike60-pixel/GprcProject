@@ -7,9 +7,10 @@ import "google/protobuf/struct.proto";
 package Common;
 
 enum LocationType{
-	LOCATION_COUNTRY = 0;
-	LOCATION_CITY = 1;
-	LOCATION_PLACE = 2;
+	LOCATION_COUNTRY = 0;					// страна
+	LOCATION_CITY = 1;						// регион, город, район
+	LOCATION_WAREHOUSE = 2;					// склад (только в городе или районе)
+	LOCATION_STORAGE = 3;					// место хранения: комната, стеллаж, полка (в складе или в другом месте)
 }
 
 message Location {
@@ -23,4 +24,6 @@ message Location {
 	string names = 8;
 	google.protobuf.Struct data = 9;		// дополнительные данные: Code2, Code3, CodeDigit, SOATO, PhoneCode
 	string code2 = 10;						// Code2 из data (только чтение)
+	string code = 11;						// краткое обозначение склада или места хранения (1–2 символа)
+	string codes = 12;						// полное краткое обозначение от склада: A-C-1 (только чтение)
 }

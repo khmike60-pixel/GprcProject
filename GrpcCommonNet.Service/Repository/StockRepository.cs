@@ -79,7 +79,7 @@ public class StockRepository
             Name = rdr["Place_Name"] == DBNull.Value ? string.Empty : rdr["Place_Name"].ToString(),
             Ids = rdr["Place_Ids"] == DBNull.Value ? string.Empty : rdr["Place_Ids"].ToString(),
             Names = rdr["Place_Names"] == DBNull.Value ? string.Empty : rdr["Place_Names"].ToString(),
-            Type = LocationType.LocationPlace
+            Type = LocationType.LocationWarehouse
         };
         stock.City = new Location()
         {

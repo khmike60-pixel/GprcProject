@@ -30,19 +30,19 @@ namespace GrpcWinForms.Objects.Locations.Views
             }
             set
             { 
-                if(grid.Row < grid.Rows.Fixed) return;
-                grid.Rows[grid.Row].Node.Key = value;
-                grid.Rows[grid.Row].Node.Data  =  value.Name;
+                if (grid.Row < grid.Rows.Fixed || value == null) return;
+                if (grid.Rows[grid.Row].Node.Key is not TreeLocation treeItem) return;
+                treeItem.Location = value;
+                treeItem.Name = value.Name;
                 grid[grid.Row, grid.Tree.Column] = value.Name;
             }
         }
 
         public BindingList<Location> Locations { get; set; }
 
+        // Склады и места хранения — в форме «Склады и места хранения» (WarehousesForm)
         public LocationType Type =>
-            cbType.SelectedIndex == 0 ? LocationType.LocationCountry :
-            cbType.SelectedIndex == 1 ? LocationType.LocationCity :
-            LocationType.LocationPlace;
+            cbType.SelectedIndex == 1 ? LocationType.LocationCity : LocationType.LocationCountry;
 
         public SmartGrid Grid { get => grid; set => grid = value; }
 
@@ -65,17 +65,15 @@ namespace GrpcWinForms.Objects.Locations.Views
         }
 
         // Уровни считаются только после того, как дерево построено
-        private async Task RefreshTree()
+        public async Task RefreshTree()
         {
             await _presenter.Refresh();
             Level();
         }
 
-        private void btnNew_Click(object sender, EventArgs e)
+        private async void btnNew_Click(object sender, EventArgs e)
         {
-            if (grid.Row < grid.Rows.Fixed) return;
-            
-            _presenter.New_Location();
+            await _presenter.New_Location();
         }
 
         private void btnDouble_Click(object sender, EventArgs e)
@@ -83,16 +81,16 @@ namespace GrpcWinForms.Objects.Locations.Views
             _presenter.Double_Location();
         }
 
-        private void btnEdit_Click(object sender, EventArgs e)
+        private async void btnEdit_Click(object sender, EventArgs e)
         {
             if (CurrentLocation == null) return;
 
-            _presenter.Edit_Location();
+            await _presenter.Edit_Location();
         }
 
-        private void btnDelete_Click(object sender, EventArgs e)
+        private async void btnDelete_Click(object sender, EventArgs e)
         {
-            _presenter.Delete_Location();
+            await _presenter.Delete_Location();
         }
 
         private void btnLevels_Click(object sender, EventArgs e)

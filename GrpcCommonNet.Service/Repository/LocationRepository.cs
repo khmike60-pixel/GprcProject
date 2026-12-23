@@ -10,7 +10,8 @@ using System.Data.Common;
 namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
-    /// Места расположения: страны, регионы и города, склады и места глубже (global_db.locations).
+    /// Места расположения: страны, регионы и города, склады и места хранения (global_db.locations).
+    /// Тип: 0 — страна, 1 — регион/город/район, 2 — склад, 3 — место хранения (комната, стеллаж, полка).
     /// Чтение — SQL здесь; запись — процедуры Sql/Locations (Location_Insert, Location_Update, Location_Delete).
     /// </summary>
     public class LocationRepository
@@ -51,7 +52,8 @@ namespace GrpcCommonNet.Service.Repository
         /// <summary>
         /// Список для дерева: места нужного типа, чьё название содержит строку,
         /// и все их предки (чтобы дерево строилось от корня).
-        /// Тип: страна — только страны; город — города; место — склады и места глубже.
+        /// Тип: страна — страны; город — города; склад — склады; место хранения — места хранения.
+        /// Узел location (id > 0) — только он и вложенные в него (предки выше узла не входят).
         /// </summary>
         public async Task<List<Location>> ListLocationAsync(ListLocationRequest request, UserData userData)
         {
@@ -68,6 +70,7 @@ namespace GrpcCommonNet.Service.Repository
                           FROM global_db.locations l
                          WHERE l.location_type = @type
                            AND (IFNULL(@string, '') = '' OR l.location_name LIKE CONCAT('%', @string, '%'))
+                           AND (@node = 0 OR FIND_IN_SET(@node, l.location_ids) > 0)
                     ),
                     ancestors AS (
                         SELECT m.location_id AS id, m.location_ParentId AS pid
@@ -80,16 +83,19 @@ namespace GrpcCommonNet.Service.Repository
                     SELECT l.*
                       FROM global_db.locations l
                       JOIN (SELECT DISTINCT id FROM ancestors) r ON r.id = l.location_id
+                     WHERE @node = 0 OR FIND_IN_SET(@node, l.location_ids) > 0
                      ORDER BY l.location_names";
 
                 int type = request.Type switch
                 {
                     LocationType.LocationCity => 1,
-                    LocationType.LocationPlace => 2,
+                    LocationType.LocationWarehouse => 2,
+                    LocationType.LocationStorage => 3,
                     _ => 0
                 };
                 cmd.Parameters.AddWithValue("@string", request.Name ?? "");
                 cmd.Parameters.AddWithValue("@type", type);
+                cmd.Parameters.AddWithValue("@node", request.Location?.Id ?? 0);
 
                 using var rdr = await cmd.ExecuteReaderAsync();
                 while (await rdr.ReadAsync())
@@ -103,7 +109,8 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Изменение через global_db.Location_Update: родитель (0 — не менять), название, данные.</summary>
+        /// <summary>Изменение через global_db.Location_Update: родитель (0 — не менять), название, данные,
+        /// краткое обозначение склада или места хранения (пусто — не менять).</summary>
         public async Task<Location> UpdateLocationAsync(UpdateLocationRequest request, UserData userData)
         {
             try
@@ -117,6 +124,7 @@ namespace GrpcCommonNet.Service.Repository
                 command.Parameters.AddWithValue("p_target_parentId", request.Location.ParentId);
                 command.Parameters.AddWithValue("p_new_name", request.Location.Name ?? "");
                 command.Parameters.AddWithValue("p_data", DataToJson(request.Location.Data));
+                command.Parameters.AddWithValue("p_new_code", request.Location.Code ?? "");
 
                 using var rdr = await command.ExecuteReaderAsync();
                 if (!await rdr.ReadAsync())
@@ -150,7 +158,8 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Создание через global_db.Location_Insert. Тип проверяется по родителю.</summary>
+        /// <summary>Создание через global_db.Location_Insert. Тип проверяется по родителю;
+        /// у склада и места хранения обязательно краткое обозначение.</summary>
         public async Task<Location> CreateLocationAsync(CreateLocationRequest request, UserData userData)
         {
             try
@@ -164,6 +173,7 @@ namespace GrpcCommonNet.Service.Repository
                 command.Parameters.AddWithValue("p_name", request.Location.Name ?? "");
                 command.Parameters.AddWithValue("p_type", (int)request.Location.Type);
                 command.Parameters.AddWithValue("p_data", DataToJson(request.Location.Data));
+                command.Parameters.AddWithValue("p_code", request.Location.Code ?? "");
 
                 using var rdr = await command.ExecuteReaderAsync();
                 if (!await rdr.ReadAsync())
@@ -189,7 +199,9 @@ namespace GrpcCommonNet.Service.Repository
                 ParentId = rdr["location_ParentId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["location_ParentId"]),
                 Ids = rdr["location_ids"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_ids"]) ?? "",
                 Names = rdr["location_names"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_names"]) ?? "",
-                Name = rdr["location_name"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_name"]) ?? ""
+                Name = rdr["location_name"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_name"]) ?? "",
+                Code = rdr["location_code"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_code"]) ?? "",
+                Codes = rdr["location_codes"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["location_codes"]) ?? ""
             };
             location.Parent = new Location { Id = location.ParentId };
 
@@ -197,7 +209,8 @@ namespace GrpcCommonNet.Service.Repository
             location.Type = type switch
             {
                 1 => LocationType.LocationCity,
-                2 => LocationType.LocationPlace,
+                2 => LocationType.LocationWarehouse,
+                3 => LocationType.LocationStorage,
                 _ => LocationType.LocationCountry
             };
 

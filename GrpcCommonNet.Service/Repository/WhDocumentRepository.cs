@@ -1104,7 +1104,8 @@ namespace GrpcCommonNet.Service.Repository
                 {
                     0 => LocationType.LocationCountry,
                     1 => LocationType.LocationCity,
-                    _ => LocationType.LocationPlace
+                    3 => LocationType.LocationStorage,
+                    _ => LocationType.LocationWarehouse
                 }
             };
         }

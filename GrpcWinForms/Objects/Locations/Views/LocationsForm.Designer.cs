@@ -34,7 +34,6 @@
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             C1.Win.Input.ComboBoxItem comboBoxItem1 = new C1.Win.Input.ComboBoxItem();
             C1.Win.Input.ComboBoxItem comboBoxItem2 = new C1.Win.Input.ComboBoxItem();
-            C1.Win.Input.ComboBoxItem comboBoxItem3 = new C1.Win.Input.ComboBoxItem();
             panel2 = new Panel();
             grid = new SmartLib.SmartGrid(components);
             toolStrip1 = new ToolStrip();
@@ -210,11 +209,8 @@
             comboBoxItem1.Value = "0";
             comboBoxItem2.DisplayText = "Регионы и города";
             comboBoxItem2.Value = "1";
-            comboBoxItem3.DisplayText = "Места размещения";
-            comboBoxItem3.Value = "2";
             cbType.Items.Add(comboBoxItem1);
             cbType.Items.Add(comboBoxItem2);
-            cbType.Items.Add(comboBoxItem3);
             cbType.Location = new Point(292, 5);
             cbType.Name = "cbType";
             cbType.Size = new Size(166, 23);
@@ -245,7 +241,7 @@
             Controls.Add(panel2);
             Controls.Add(panel1);
             Name = "LocationsForm";
-            Text = "Страны, регионы,  города  и места  размещения";
+            Text = "Страны, регионы и города";
             Load += LocationsForm_Load;
             panel2.ResumeLayout(false);
             panel2.PerformLayout();

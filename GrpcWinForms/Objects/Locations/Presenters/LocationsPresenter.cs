@@ -63,27 +63,145 @@ namespace GrpcWinForms.Objects.Locations.Presenters
 
         }
 
-        public void New_Location()
+        /// <summary>
+        /// Новая запись: при типе «Страны» — страна (корень), при типе «Регионы и города» —
+        /// регион или город в текущую страну или город.
+        /// </summary>
+        public async Task New_Location()
         {
+            Location? current = _view.CurrentLocation;           // null — корень «...»
+            Location? parent = null;
+            LocationType type = LocationType.LocationCountry;
 
+            if (_view.Type == LocationType.LocationCity)
+            {
+                if (current == null || (current.Type != LocationType.LocationCountry && current.Type != LocationType.LocationCity))
+                {
+                    MessageBox.Show(Owner, "Встаньте на страну или город, в который нужно добавить регион или город.",
+                        "Новый регион или город", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                parent = current;
+                type = LocationType.LocationCity;
+            }
+
+            var location = new Location
+            {
+                Type = type,
+                ParentId = parent?.Id ?? 0,
+                Parent = parent ?? new Location(),
+                Names = parent?.Names ?? string.Empty,
+                Data = new Google.Protobuf.WellKnownTypes.Struct()
+            };
+            using LocationForm form = new() { CurrentLocation = location };
+            if (form.ShowDialog(Owner) != DialogResult.OK) return;
+
+            Location created;
+            Utils.SetBusy(true, _view.Grid);
+            try
+            {
+                created = await LocationsRepository.CreateAsync(form.CurrentLocation);
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, _view.Grid);
+                MessageBox.Show(Owner, ex.Message, "Не удалось создать", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                Utils.SetBusy(false, _view.Grid);
+            }
+
+            await _view.RefreshTree();
+            SelectRow(created.Id);
         }
 
-        public async void Edit_Location()
+        /// <summary>Изменение текущей записи: наименование и данные (родитель не меняется).</summary>
+        public async Task Edit_Location()
         {
-            if(_view.Grid.Row < _view.Grid.Rows.Fixed) return;
-            // Меняем изображение
-            LocationForm form = new() { CurrentLocation = _view.CurrentLocation };
-            if (form.ShowDialog() == DialogResult.OK)
-            {
-                _view.CurrentLocation = await LocationsRepository.UpdateLocation(form.CurrentLocation);
+            if (_view.Grid.Row < _view.Grid.Rows.Fixed) return;
+            Location? original = _view.CurrentLocation;
+            if (original == null) return;
 
-                // Меняем коллекцию
-                _view.Locations[_view.Grid.Row - _view.Grid.Rows.Fixed] = form.CurrentLocation;
+            using LocationForm form = new() { CurrentLocation = original };
+            if (form.ShowDialog(Owner) != DialogResult.OK) return;
+
+            Location changed = form.CurrentLocation;
+            changed.Id = original.Id;
+            changed.ParentId = 0;                                 // 0 — родитель не меняется
+
+            Utils.SetBusy(true, _view.Grid);
+            try
+            {
+                _view.CurrentLocation = await LocationsRepository.SaveAsync(changed);
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, _view.Grid);
+                MessageBox.Show(Owner, ex.Message, "Не удалось сохранить", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                Utils.SetBusy(false, _view.Grid);
             }
         }
 
-        public void Delete_Location()
+        /// <summary>
+        /// Удаление текущей записи. Не удаляется запись с вложенными (городами, складами) и запись,
+        /// на которую ссылаются контрагенты, банки, документы и т.д.
+        /// </summary>
+        public async Task Delete_Location()
         {
+            Location? current = _view.CurrentLocation;
+            if (current == null) return;
+            if (MessageBox.Show(Owner, $"Удалить «{current.Name}»?", "Удаление",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            List<int> undeleted;
+            Utils.SetBusy(true, _view.Grid);
+            try
+            {
+                undeleted = await LocationsRepository.DeleteAsync(new[] { current.Id });
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, _view.Grid);
+                MessageBox.Show(Owner, ex.Message, "Не удалось удалить", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                Utils.SetBusy(false, _view.Grid);
+            }
+
+            if (undeleted.Count > 0)
+            {
+                MessageBox.Show(Owner, $"«{current.Name}» не удалено: в него входят другие места или на него есть ссылки (контрагенты, банки, документы и т.д.).",
+                    "Удаление", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            await _view.RefreshTree();
+            SelectRow(current.ParentId);
+        }
+
+        /// <summary>Окно-владелец для диалогов.</summary>
+        private IWin32Window? Owner => _view as IWin32Window;
+
+        /// <summary>Делает текущей строку записи с Id (если она есть в дереве).</summary>
+        private void SelectRow(int id)
+        {
+            if (id <= 0) return;
+            SmartGrid grid = _view.Grid;
+            for (int r = grid.Rows.Fixed; r < grid.Rows.Count; r++)
+            {
+                if (grid.Rows[r].Node?.Key is not TreeLocation item || item.Id != id) continue;
+                grid.Rows[r].Node.EnsureVisible();
+                grid.Row = r;
+                grid.ShowCell(r, Math.Max(grid.Col, grid.Cols.Fixed));
+                return;
+            }
         }
 
         public void Levels_Location()

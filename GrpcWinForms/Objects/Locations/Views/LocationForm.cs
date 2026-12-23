@@ -48,7 +48,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                     case GrpcCommonNet.Library.Common.LocationType.LocationCity:
                         txtType.Text = _city;
                         break;
-                    case GrpcCommonNet.Library.Common.LocationType.LocationPlace:
+                    case GrpcCommonNet.Library.Common.LocationType.LocationWarehouse:
                         txtType.Text = _place;
                         break;
                     default:
@@ -67,7 +67,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                     case GrpcCommonNet.Library.Common.LocationType.LocationCity:
                         txtType.Text = _city;
                         break;
-                    case GrpcCommonNet.Library.Common.LocationType.LocationPlace:
+                    case GrpcCommonNet.Library.Common.LocationType.LocationWarehouse:
                         txtType.Text = _place;
                         break;
                     default:
@@ -92,7 +92,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                     case GrpcCommonNet.Library.Common.LocationType.LocationCity:
                         txtParent.Text = _city;
                         break;
-                    case GrpcCommonNet.Library.Common.LocationType.LocationPlace:
+                    case GrpcCommonNet.Library.Common.LocationType.LocationWarehouse:
                         txtParent.Text = _place;
                         break;
                     default:
@@ -156,7 +156,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                         txtPhone.Text = city.PhoneCode?.ToString();
 
                         break;
-                    case LocationType.LocationPlace:
+                    case LocationType.LocationWarehouse:
                         lblCode2.Text = ""; lblCode2.Visible = false; txtCode2.Enabled = false; txtCode2.Visible = false;
                         lblCode3.Text = ""; lblCode3.Visible = false; txtCode3.Enabled = false; txtCode3.Visible = false;
                         lblCodeDigit.Text = ""; lblCodeDigit.Visible = false; txtCodeDig.Enabled = false; txtCodeDig.Visible = false;
@@ -217,7 +217,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                     };
                     jsonString = JsonSerializer.Serialize(city, options);
                     break;
-                case LocationType.LocationPlace:
+                case LocationType.LocationWarehouse:
                     PlaceLocation place = new PlaceLocation()
                     {
                         PhoneCode = txtPhone.Text

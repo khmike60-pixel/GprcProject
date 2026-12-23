@@ -30,7 +30,7 @@ namespace GrpcWinForms.Objects.Stocks.Repositories
         }
 
         /// <summary>
-        /// Места хранения (global_db.locations, тип 2) для дерева.
+        /// Склады (global_db.locations, тип 2) для дерева.
         /// rootId > 0 — только это место и вложенные в него; 0 — все места.
         /// Если родитель места не входит в список (город или место вне ветки), ParentId = 0.
         /// </summary>
@@ -38,14 +38,14 @@ namespace GrpcWinForms.Objects.Stocks.Repositories
         {
             try
             {
-                ListLocationRequest request = new ListLocationRequest() { Type = LocationType.LocationPlace };
+                ListLocationRequest request = new ListLocationRequest() { Type = LocationType.LocationWarehouse };
                 ListLocationResponse response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.Location.GetListLocationAsync(request).ResponseAsync);
                 if (response.Result.Status != Status.Ok)
                     throw new Exception(response.Result.Message);
 
                 List<Location> places = response.Locations
-                    .Where(l => l.Type == LocationType.LocationPlace)
+                    .Where(l => l.Type == LocationType.LocationWarehouse)
                     .Where(l => rootId == 0 || ("," + l.Ids + ",").Contains("," + rootId + ","))
                     .ToList();
 
