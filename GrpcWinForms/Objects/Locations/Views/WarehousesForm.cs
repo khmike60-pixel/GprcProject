@@ -221,7 +221,7 @@ namespace GrpcWinForms.Objects.Locations.Views
 
             if (currentWarehouse == null)
             {
-                gridPlaces.Rows.Count = gridPlaces.Rows.Fixed;
+                gridPlaces.Rows.Count = gridPlaces.Rows.Fixed + gridPlaces.Footers.Descriptions.Count;
                 btnPlLevels.DropDownItems.Clear();
                 return;
             }
@@ -238,7 +238,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                 // Склад придёт в списке как предок мест; его строку заменяет корень дерева
                 places.RemoveAll(p => p.Id == warehouse.Id);
 
-                gridPlaces.BeginUpdate();
+                // gridPlaces.BeginUpdate();
                 try
                 {
                     gridPlaces.BuildTree(WarehouseTreeItem.FromLocations(places));
@@ -255,7 +255,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                 }
                 finally
                 {
-                    gridPlaces.EndUpdate();
+                    // gridPlaces.EndUpdate();
                 }
 
                 if (!SelectRow(gridPlaces, selectPlaceId) && gridPlaces.Rows.Count > gridPlaces.Rows.Fixed)
