@@ -140,7 +140,6 @@ try
     builder.Services.AddSingleton<DocumentStatusRepository>();
     builder.Services.AddSingleton<EmployeeRepository>();
     builder.Services.AddSingleton<SalePurchaseTypeRepository>();
-    builder.Services.AddSingleton<StockRepository>();
     builder.Services.AddSingleton<LocationRepository>();
     builder.Services.AddSingleton<PermissionRepository>();
     builder.Services.AddSingleton<WhDocumentRepository>();
@@ -184,7 +183,6 @@ try
     app.MapGrpcService<DocumentStatusServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<EmployeeServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<SalePurchaseTypeServiceImpl>().RequireAuthorization("DefaultPolicy");
-    app.MapGrpcService<StockServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<LocationServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<PermissionServiceImpl>().RequireAuthorization("DefaultPolicy");
     app.MapGrpcService<WhDocumentServiceImpl>().RequireAuthorization("DefaultPolicy");

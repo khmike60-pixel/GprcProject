@@ -36,6 +36,9 @@ namespace GrpcWinForms.Objects.Locations.Views
             btnPlEdit.Click += async (s, e) => await EditPlaceAsync();
             btnPlDelete.Click += async (s, e) => await DeletePlaceAsync();
             btnPlRefresh.Click += async (s, e) => await LoadPlacesAsync();
+            btnWhMerge.Click += async (s, e) => await MergeWarehousesAsync();
+            btnPlMove.Click += async (s, e) => await MovePlacesAsync();
+            btnPlMerge.Click += async (s, e) => await MergePlacesAsync();
 
             gridWarehouses.AfterRowColChange += async (s, e) =>
             {
@@ -238,7 +241,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                 // Склад придёт в списке как предок мест; его строку заменяет корень дерева
                 places.RemoveAll(p => p.Id == warehouse.Id);
 
-                // gridPlaces.BeginUpdate();
+                gridPlaces.BeginUpdate();
                 try
                 {
                     gridPlaces.BuildTree(WarehouseTreeItem.FromLocations(places));
@@ -247,6 +250,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                     if (root < gridPlaces.Rows.Count)
                     {
                         gridPlaces[root, "Name"] = warehouse.Name;
+                        gridPlaces[root, "TypeName"] = WarehouseTreeItem.TypeText(LocationType.LocationWarehouse);
                         gridPlaces[root, "Code"] = warehouse.Code;
                         gridPlaces[root, "Codes"] = warehouse.Code;
                     }
@@ -255,7 +259,7 @@ namespace GrpcWinForms.Objects.Locations.Views
                 }
                 finally
                 {
-                    // gridPlaces.EndUpdate();
+                    gridPlaces.EndUpdate();
                 }
 
                 if (!SelectRow(gridPlaces, selectPlaceId) && gridPlaces.Rows.Count > gridPlaces.Rows.Fixed)
@@ -385,6 +389,198 @@ namespace GrpcWinForms.Objects.Locations.Views
                 foreach (Node child in current.Nodes) stack.Push(child);
             }
             return ids;
+        }
+
+        #endregion
+
+        #region Объединение и перенос
+
+        /// <summary>
+        /// Объединение помеченных складов: основной выбирается в списке, места хранения,
+        /// документы и остатки остальных переходят к нему, остальные удаляются. Необратимо.
+        /// </summary>
+        private async Task MergeWarehousesAsync()
+        {
+            List<WarehouseTreeItem> marked = MarkedItems(gridWarehouses, false);
+            if (marked.Any(i => i.Type != LocationType.LocationWarehouse))
+            {
+                MessageBox.Show(this, "Объединять можно только склады — снимите пометки со стран и городов.", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (marked.Count < 2)
+            {
+                MessageBox.Show(this, "Пометьте два склада или больше.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            int mainId = ChooseMain(marked, "Объединение складов",
+                "Выберите основной склад. Остальные склады будут объединены с ним и удалены.",
+                CurrentWarehouseRow()?.Id ?? 0);
+            if (mainId == 0) return;
+            WarehouseTreeItem main = marked.First(i => i.Id == mainId);
+            List<WarehouseTreeItem> others = marked.Where(i => i.Id != mainId).ToList();
+
+            if (MessageBox.Show(this,
+                    $"Объединить {Names(others)} со складом «{main.Name}»?" + Environment.NewLine + Environment.NewLine +
+                    $"Места хранения, документы и остатки перейдут в «{main.Name}», объединяемые склады будут удалены. " +
+                    "Отменить объединение нельзя.",
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+            bool done = await SaveAsync(gridWarehouses, async () =>
+                await LocationsRepository.MergeAsync(main.Id, others.Select(i => i.Id)));
+            if (!done) return;
+
+            gridWarehouses.SelectedRows?.Clear();               // индексы строк после перестроения дерева другие
+            selectWarehouseId = main.Id;
+            await LoadWarehousesAsync();
+        }
+
+        /// <summary>Объединение помеченных мест текущего склада (как складов). Необратимо.</summary>
+        private async Task MergePlacesAsync()
+        {
+            if (currentWarehouse == null) return;
+            List<WarehouseTreeItem> marked = MarkedItems(gridPlaces, false);
+            if (marked.Count < 2)
+            {
+                MessageBox.Show(this, "Пометьте два места хранения или больше.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            int mainId = ChooseMain(marked, "Объединение мест хранения",
+                "Выберите основное место. Остальные места будут объединены с ним и удалены.",
+                CurrentPlaceRow()?.Id ?? 0);
+            if (mainId == 0) return;
+            WarehouseTreeItem main = marked.First(i => i.Id == mainId);
+            List<WarehouseTreeItem> others = marked.Where(i => i.Id != mainId).ToList();
+
+            if (MessageBox.Show(this,
+                    $"Объединить {Names(others)} с местом «{main.Name}»?" + Environment.NewLine + Environment.NewLine +
+                    $"Вложенные места, строки документов и остатки перейдут в «{main.Name}», объединяемые места будут удалены. " +
+                    "Отменить объединение нельзя.",
+                    Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+
+            bool done = await SaveAsync(gridPlaces, async () =>
+                await LocationsRepository.MergeAsync(main.Id, others.Select(i => i.Id)));
+            if (!done) return;
+
+            gridPlaces.SelectedRows?.Clear();
+            selectPlaceId = main.Id;
+            await LoadPlacesAsync();
+        }
+
+        /// <summary>
+        /// Перенос помеченных мест (если пометок нет — текущего) в другое место этого же склада
+        /// или в сам склад. Помеченное место внутри другого помеченного переезжает вместе с ним.
+        /// </summary>
+        private async Task MovePlacesAsync()
+        {
+            if (currentWarehouse == null) return;
+            Location warehouse = currentWarehouse;
+            List<WarehouseTreeItem> marked = MarkedItems(gridPlaces, true);
+            if (marked.Count == 0)
+            {
+                MessageBox.Show(this, "Выберите место хранения, которое нужно перенести.", Text,
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var markedIds = marked.Select(i => i.Id).ToHashSet();
+            List<WarehouseTreeItem> moving = marked
+                .Where(i => !PathIds(i.Location!).Any(id => id != i.Id && markedIds.Contains(id)))
+                .ToList();
+            var movingIds = moving.Select(i => i.Id).ToHashSet();
+
+            // Куда: склад и места, кроме переносимых и вложенных в них
+            var targets = new List<(int Id, string Text)> { (warehouse.Id, $"{warehouse.Code}  {warehouse.Name} (склад)") };
+            for (int r = gridPlaces.Rows.Fixed; r < gridPlaces.Rows.Count; r++)
+            {
+                Location? place = gridPlaces.GetModelRow<WarehouseTreeItem>(r)?.Location;
+                if (place == null || PathIds(place).Any(movingIds.Contains)) continue;
+                targets.Add((place.Id, $"{place.Codes}  {place.Name}"));
+            }
+
+            int targetId;
+            using (var form = new ChoiceForm
+            {
+                Text = "Перенос мест хранения",
+                Prompt = moving.Count == 1 ? $"Куда перенести «{moving[0].Name}»?" : $"Куда перенести {Names(moving)}?"
+            })
+            {
+                form.SetItems(targets);
+                if (form.ShowDialog(this) != DialogResult.OK) return;
+                targetId = form.SelectedId;
+            }
+            moving.RemoveAll(i => i.Location!.ParentId == targetId);   // уже там
+            if (moving.Count == 0) return;
+
+            // Каждое место переносится отдельно: ошибка одного не мешает остальным
+            var errors = new List<string>();
+            Utils.SetBusy(true, this);
+            try
+            {
+                foreach (WarehouseTreeItem item in moving)
+                {
+                    try
+                    {
+                        await LocationsRepository.SaveAsync(new Location { Id = item.Id, ParentId = targetId });
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"«{item.Name}»: {ex.Message}");
+                    }
+                }
+            }
+            finally
+            {
+                Utils.SetBusy(false, this);
+            }
+
+            gridPlaces.SelectedRows?.Clear();
+            selectPlaceId = moving[0].Id;
+            await LoadPlacesAsync();
+
+            if (errors.Count > 0)
+                MessageBox.Show(this, (errors.Count == moving.Count ? "Не перенесено:" : "Перенесены не все:")
+                    + Environment.NewLine + string.Join(Environment.NewLine, errors),
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>Выбор основной записи из помеченных; 0 — отказ.</summary>
+        private int ChooseMain(List<WarehouseTreeItem> items, string title, string prompt, int defaultId)
+        {
+            using var form = new ChoiceForm { Text = title, Prompt = prompt };
+            form.SetItems(items.Select(i => (i.Id, $"{(string.IsNullOrEmpty(i.Codes) ? i.Code : i.Codes)}  {i.Name}")), defaultId);
+            return form.ShowDialog(this) == DialogResult.OK ? form.SelectedId : 0;
+        }
+
+        /// <summary>Помеченные строки (без корня); если пометок нет и allowCurrent — текущая строка.</summary>
+        private static List<WarehouseTreeItem> MarkedItems(SmartGrid grid, bool allowCurrent)
+        {
+            var rows = new SortedSet<int>();
+            if (grid.SelectedRows != null)
+                foreach (int r in grid.SelectedRows) rows.Add(r);
+            if (rows.Count == 0 && allowCurrent && grid.Row >= grid.Rows.Fixed) rows.Add(grid.Row);
+
+            return rows
+                .Where(r => r >= grid.Rows.Fixed && r < grid.Rows.Count)
+                .Select(r => grid.GetModelRow<WarehouseTreeItem>(r))
+                .Where(i => i?.Location != null)
+                .Select(i => i!)
+                .ToList();
+        }
+
+        /// <summary>Id на пути записи от корня (location_ids), включая её саму.</summary>
+        private static IEnumerable<int> PathIds(Location location) =>
+            (location.Ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => int.TryParse(part.Trim(), out int id) ? id : 0)
+                .Where(id => id > 0);
+
+        /// <summary>«Склад 2», «Склад 3» и ещё N — для вопросов.</summary>
+        private static string Names(List<WarehouseTreeItem> items)
+        {
+            string names = string.Join(", ", items.Take(5).Select(i => $"«{i.Name}»"));
+            return items.Count > 5 ? $"{names} и ещё {items.Count - 5}" : names;
         }
 
         #endregion

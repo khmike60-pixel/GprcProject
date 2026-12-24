@@ -17,6 +17,13 @@ enum TypeProduct {
 	All = 3;									// Не может устанавливать у "товарной" строки
 } 
 
+// Торговая марка (global_db.good_trademarks)
+message Trademark {
+	int32 id = 1;
+	string name = 2;
+	int32 producer_id = 3;						// владелец марки — производитель (m_subject); 0 — не указан
+}
+
 // Строка иерархии товаров (каталога)
 message CatalogLine {
 	int32 id = 1;								// MGoodGroupId Идентификатор группы товара

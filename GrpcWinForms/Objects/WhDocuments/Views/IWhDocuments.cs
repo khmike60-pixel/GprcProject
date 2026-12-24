@@ -86,6 +86,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         void ShowMessage(string text, string caption = "");
 
+        /// <summary>Видимость колонок «Приход» и «Расход» (в расходных документах «Приход» скрыт, в приходных — «Расход»).</summary>
+        void SetDirectionColumns(bool showIncome, bool showOutcome);
+
         bool Confirm(string text, string caption = "");
 
         #endregion

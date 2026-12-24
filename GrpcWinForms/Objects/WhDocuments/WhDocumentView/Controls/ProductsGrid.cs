@@ -19,6 +19,45 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         private BindingList<WhDocumentLineRow> rows = new();
         private bool readOnly;
         private object? valueBeforeEdit;
+        private LinePlaceMode placeMode;
+        private bool placesEditable;
+        private List<Location> places = new();             // места хранения склада для выбора в колонке места
+
+        /// <summary>Колонки мест хранения (привязаны к WhDocumentLineRow.PlaceFromId / PlaceToId).</summary>
+        private const string PlaceFromColumn = "PlaceFromId";
+        private const string PlaceToColumn = "PlaceToId";
+
+        /// <summary>
+        /// Какое место хранения показывать в строках: место отбора (ордера отгрузки, списания,
+        /// отгрузки на другой склад), место приёмки (ордера приёма, оприходования, приёма с другого склада) или никакое.
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public LinePlaceMode PlaceMode
+        {
+            get => placeMode;
+            set
+            {
+                placeMode = value;
+                if (grid.Cols.Contains(PlaceFromColumn)) grid.Cols[PlaceFromColumn].Visible = value == LinePlaceMode.From;
+                if (grid.Cols.Contains(PlaceToColumn)) grid.Cols[PlaceToColumn].Visible = value == LinePlaceMode.To;
+                ApplyReadOnly();
+            }
+        }
+
+        /// <summary>
+        /// Место хранения в строках можно менять, даже когда остальные ячейки только для чтения
+        /// (ордер до исполнения: места указывает кладовщик).
+        /// </summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool PlacesEditable
+        {
+            get => placesEditable;
+            set
+            {
+                placesEditable = value;
+                ApplyReadOnly();
+            }
+        }
 
         /// <summary>Добавить строки (выбранные товары или копия строки); номер строки 0 — в конец документа.</summary>
         public event EventHandler<LinesEventArgs>? AddRequested;
@@ -62,6 +101,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             for (int c = 1; c < grid.Cols.Count; c++)
                 grid.Cols[c].AllowEditing = editable.Contains(grid.Cols[c].Name);
 
+            AddPlaceColumn(PlaceFromColumn, "Место отбора");
+            AddPlaceColumn(PlaceToColumn, "Место приёмки");
+
             grid.DataSource = rows;
             grid.StartEdit += (s, e) => valueBeforeEdit = grid[e.Row, e.Col];
             grid.ValidateEdit += Grid_ValidateEdit;
@@ -87,11 +129,19 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
                     .ToList());
             grid.DataSource = rows;
             grid.SelectedRows?.Clear();
+            UpdatePlaceMaps();                                  // места строк могут быть вне загруженного списка
 
             if (rows.Count == 0) return;
             row = Math.Clamp(row, grid.Rows.Fixed, grid.Rows.Fixed + rows.Count - 1);
             col = Math.Clamp(col, grid.Cols.Fixed, grid.Cols.Count - 1);
             grid.Select(row, col);
+        }
+
+        /// <summary>Места хранения склада для выбора в колонке места (тип 3; показываются как «A-C-1  Полка»).</summary>
+        public void SetPlaces(IEnumerable<Location>? list)
+        {
+            places = (list ?? Enumerable.Empty<Location>()).Where(p => p.Type == LocationType.LocationStorage).ToList();
+            UpdatePlaceMaps();
         }
 
         #endregion
@@ -176,6 +226,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
             string[]? fields = grid.Cols[e.Col].Name switch
             {
+                PlaceFromColumn => new[] { "place_from" },
+                PlaceToColumn => new[] { "place_to" },
                 "Name" => new[] { "name" },
                 "Quantity" or "Price" or "VatPrc" => GrpcWinForms.Objects.WhDocuments.Repositories.WhDocumentsRepository.LineAmountFields,
                 _ => null
@@ -228,17 +280,84 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             return decimal.TryParse(normalized, System.Globalization.NumberStyles.Number, culture, out value);
         }
 
+        private static readonly string[] EditableColumns = { "Name", "Quantity", "Price", "VatPrc" };
+
+        /// <summary>
+        /// Только чтение — все ячейки, кроме колонки места, если её можно менять (PlacesEditable).
+        /// </summary>
         private void ApplyReadOnly()
         {
-            grid.AllowEditing = !readOnly;
+            string? placeColumn = placeMode switch
+            {
+                LinePlaceMode.From => PlaceFromColumn,
+                LinePlaceMode.To => PlaceToColumn,
+                _ => null
+            };
+            bool placeEditable = placeColumn != null && (placesEditable || !readOnly);
+
+            grid.AllowEditing = !readOnly || placeEditable;
+            for (int c = grid.Cols.Fixed; c < grid.Cols.Count; c++)
+            {
+                string name = grid.Cols[c].Name;
+                grid.Cols[c].AllowEditing = name == placeColumn
+                    ? placeEditable
+                    : !readOnly && EditableColumns.Contains(name);
+            }
             btnNew.Enabled = btnDuplicate.Enabled = btnEdit.Enabled = btnDelete.Enabled = !readOnly;
         }
+
+        /// <summary>Колонка места хранения: выбор из списка мест (DataMap), по умолчанию скрыта.</summary>
+        private void AddPlaceColumn(string name, string caption)
+        {
+            if (grid.Cols.Contains(name)) return;
+            Column column = grid.Cols.Add();
+            column.Name = name;
+            column.Caption = caption;
+            column.DataType = typeof(int);
+            column.Width = 200;
+            column.TextAlign = TextAlignEnum.LeftCenter;
+            column.Visible = false;
+        }
+
+        /// <summary>
+        /// Списки выбора колонок мест: «без места», места склада и места, уже указанные в строках
+        /// (например, у строки, скопированной из другого документа).
+        /// </summary>
+        private void UpdatePlaceMaps()
+        {
+            SetPlaceMap(PlaceFromColumn, rows.Select(r => r.Line.PlaceFrom));
+            SetPlaceMap(PlaceToColumn, rows.Select(r => r.Line.PlaceTo));
+        }
+
+        private void SetPlaceMap(string columnName, IEnumerable<Location?> linePlaces)
+        {
+            if (!grid.Cols.Contains(columnName)) return;
+            var map = new System.Collections.Specialized.ListDictionary { { 0, string.Empty } };
+            foreach (Location place in places.Concat(linePlaces.Where(p => p != null && p.Id > 0).Select(p => p!)))
+                if (!map.Contains(place.Id)) map.Add(place.Id, PlaceText(place));
+            grid.Cols[columnName].DataMap = map;
+        }
+
+        /// <summary>«A-C-1  Верхняя полка»; без обозначения — только наименование.</summary>
+        private static string PlaceText(Location place) =>
+            string.IsNullOrEmpty(place.Codes) ? place.Name : $"{place.Codes}  {place.Name}";
 
         private void ShowError(string text) => MessageBox.Show(FindForm(), text, "Строки документа");
 
         #endregion
     }
 
+
+    /// <summary>Какое место хранения показывать и выбирать в строках документа.</summary>
+    public enum LinePlaceMode
+    {
+        /// <summary>Не показывать.</summary>
+        None,
+        /// <summary>Место отбора (склад-отправитель).</summary>
+        From,
+        /// <summary>Место приёмки (склад-получатель).</summary>
+        To
+    }
 
     /// <summary>Строки документа для события грида (новые строки или строки к удалению).</summary>
     public class LinesEventArgs : EventArgs

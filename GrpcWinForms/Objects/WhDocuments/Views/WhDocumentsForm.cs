@@ -6,7 +6,6 @@ using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Presenters;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
-using GrpcWinForms.Objects.Stocks.Repositories;
 using GrpcWinForms.Objects.Statuses.Sources;
 using GrpcWinForms.Objects.Statuses.Views;
 
@@ -143,6 +142,16 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             gridStockOperation.AfterRowColChange += (s, e) =>
             {
                 if (e.OldRange.r1 != e.NewRange.r1) CurrentDocumentChanged?.Invoke(this, EventArgs.Empty);
+            };
+
+            // Подсказка к колонке «Статус» — полное наименование статуса (в ячейке только краткое).
+            // SmartGrid ставит подсказку с содержимым ячейки раньше (его обработчик подписан первым) — здесь она заменяется.
+            gridStockOperation.MouseEnterCell += (s, e) =>
+            {
+                if (e.Row < gridStockOperation.Rows.Fixed || e.Row >= gridStockOperation.Rows.Count) return;
+                if (e.Col < 0 || gridStockOperation.Cols[e.Col].Name != "Status") return;
+                if (gridStockOperation.Rows[e.Row].DataSource is not WhDocumentRow row) return;
+                gridStockOperation.ToolTip.SetToolTip(gridStockOperation, string.IsNullOrEmpty(row.StatusName) ? null : row.StatusName);
             };
         }
 
@@ -319,6 +328,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
+
+        public void SetDirectionColumns(bool showIncome, bool showOutcome)
+        {
+            int income = gridStockOperation.Cols.IndexOf("Income");
+            int outcome = gridStockOperation.Cols.IndexOf("Outcome");
+            if (income >= 0) gridStockOperation.Cols[income].Visible = showIncome;
+            if (outcome >= 0) gridStockOperation.Cols[outcome].Visible = showOutcome;
+        }
 
         public bool Confirm(string text, string caption = "") =>
             MessageBox.Show(this, text, caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;

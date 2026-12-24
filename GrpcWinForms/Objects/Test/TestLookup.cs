@@ -21,7 +21,7 @@ using GrpcWinForms.Objects.Contragents.Forms;
 using GrpcWinForms.Objects.Currencies.Views;
 using GrpcWinForms.Objects.Departaments;
 using GrpcWinForms.Objects.Departaments.Forms;
-using GrpcWinForms.Objects.Stocks.Repositories;
+using GrpcWinForms.Objects.Locations.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -40,7 +40,6 @@ namespace GrpcWinForms.Objects.Test
     public partial class TestLookup : Form
     {
         private C1TreeView tree = new C1TreeView();
-        private StocksReposirory _reposirory;
         private List<Location> places_ = new();
 
 
@@ -48,7 +47,6 @@ namespace GrpcWinForms.Objects.Test
         public TestLookup()
         {
             InitializeComponent();
-            _reposirory = new StocksReposirory();
         }
 
         private void buttonCancel_Click(object sender, EventArgs e) // Cancel
@@ -62,20 +60,8 @@ namespace GrpcWinForms.Objects.Test
         {
             try
             {
-                // Склады 
-                Stock stock = new Stock()
-                {
-                    Id = 2,
-                    Name = "Центральный офис",
-                    Place = new Location
-                    {
-                        Id = 77,
-                        Name = "Кичик Бешагач 86 (Центральный офис)"
-                    }
-                };
-
-                StocksReposirory reposirory = new StocksReposirory();
-                places_ = await StocksReposirory.GetPlacesAsync();
+                // Склады
+                places_ = await LocationsRepository.GetWarehousesAsync();
 
 
                 List<TreeItem> items = new List<TreeItem>();

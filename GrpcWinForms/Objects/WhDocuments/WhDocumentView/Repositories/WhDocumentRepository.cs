@@ -2,7 +2,7 @@
 using GrpcCommonNet.Library.Contragent;
 using GrpcWinForms.Controls.CompanyDropDown;
 using GrpcWinForms.GrpcUtils;
-using GrpcWinForms.Objects.Stocks.Repositories;
+using GrpcWinForms.Objects.Locations.Repositories;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using System;
 using System.Collections.Generic;
@@ -81,7 +81,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories
         {
             try
             {
-                List<Location> places = await StocksReposirory.GetPlacesAsync(place?.Id ?? 0);
+                List<Location> places = await LocationsRepository.GetWarehousesAsync(place?.Id ?? 0);
 
                 List<TreePlace> items = new List<TreePlace>();
                 foreach (Location p in places)

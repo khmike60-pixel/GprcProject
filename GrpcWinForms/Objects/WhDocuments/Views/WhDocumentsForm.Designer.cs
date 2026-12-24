@@ -222,7 +222,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             gridStockOperation.Footers.Descriptions.Add(footerDescription2);
             gridStockOperation.Footers.Fixed = true;
             stringItem3.Name = "Head2";
-            stringItem3.Value = "...;Id;Статус;Номер;Дата;Тип;Грузоотправитель;Грузоотправитель;Грузополучатель;Грузополучатель;Сумма по документу;Сумма по документу;";
+            stringItem3.Value = "...;Id;Статус;Номер;Дата;Тип;Грузоотправитель;Грузоотправитель;Грузополучатель;Грузополучатель;Сумма;Сумма;";
             stringItem4.Name = "Head1";
             stringItem4.Value = "...;Id;Статус;Номер;Дата;Тип;Контрагент;Склад;Контрагент;Склад;Приход;Расход;";
             gridStockOperation.Headers.Add(stringItem3);

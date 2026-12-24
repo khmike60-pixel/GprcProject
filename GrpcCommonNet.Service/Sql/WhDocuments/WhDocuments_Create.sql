@@ -74,6 +74,8 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
   WhDocLine_SumVat   DECIMAL(20,2) NULL     COMMENT 'Сумма НДС',
   WhDocLine_Sum      DECIMAL(20,2) NULL     COMMENT 'Сумма с НДС',
   WhDocLine_Comment  TEXT          NULL     COMMENT 'Комментарий к строке',
+  PlaceFrom_Id       INT           NULL     COMMENT 'Место отбора: место хранения склада-отправителя (global_db.locations, тип 3)',
+  PlaceTo_Id         INT           NULL     COMMENT 'Место приёмки: место хранения склада-получателя (global_db.locations, тип 3)',
   create_at          DATETIME      NOT NULL COMMENT 'Дата создания строки',
   create_by          VARCHAR(50)   NULL     COMMENT 'Аббревиатура пользователя, создавшего строку',
   create_userid      INT           NULL     COMMENT 'Id пользователя, создавшего строку',
@@ -86,7 +88,9 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
   KEY ix_whdocline_unit (UnitId),
   CONSTRAINT fk_whdocline_doc  FOREIGN KEY (WhDocument_Id) REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
   CONSTRAINT fk_whdocline_good FOREIGN KEY (MGoodGroupId)  REFERENCES global_db.rfr_goods_tree (MGoodGroupId),
-  CONSTRAINT fk_whdocline_unit FOREIGN KEY (UnitId)        REFERENCES global_db.rfr_units (UnitId)
+  CONSTRAINT fk_whdocline_unit FOREIGN KEY (UnitId)        REFERENCES global_db.rfr_units (UnitId),
+  CONSTRAINT fk_whdocline_place_from FOREIGN KEY (PlaceFrom_Id) REFERENCES global_db.locations (location_id),
+  CONSTRAINT fk_whdocline_place_to   FOREIGN KEY (PlaceTo_Id)   REFERENCES global_db.locations (location_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Строки складских документов';
 

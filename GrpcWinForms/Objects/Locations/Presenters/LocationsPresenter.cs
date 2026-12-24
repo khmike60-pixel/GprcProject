@@ -186,6 +186,101 @@ namespace GrpcWinForms.Objects.Locations.Presenters
             SelectRow(current.ParentId);
         }
 
+        /// <summary>
+        /// Перенос помеченных регионов и городов (если пометок нет — текущего) в другую страну,
+        /// регион или город (выбирается в форме выбора). Если помечены и город, и вложенный в него,
+        /// переносится только верхний — вложенный переедет вместе с ним. В регион или город,
+        /// в котором есть склады, переносить нельзя — это проверяет сервер (Location__CheckParent).
+        /// </summary>
+        public async Task Move_Location()
+        {
+            List<Location> marked = MarkedLocations();
+            if (marked.Count == 0)
+            {
+                MessageBox.Show(Owner, "Выберите регион или город, который нужно перенести.", "Перенос",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (marked.Any(l => l.Type != LocationType.LocationCity))
+            {
+                MessageBox.Show(Owner, "Переносить можно только регионы и города (страны не переносятся). Снимите пометку со стран.",
+                    "Перенос", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // Вложенный в другой помеченный — переедет вместе с ним
+            var markedIds = marked.Select(l => l.Id).ToHashSet();
+            List<Location> moving = marked
+                .Where(l => !(l.Ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries)
+                    .Any(part => int.TryParse(part.Trim(), out int id) && id != l.Id && markedIds.Contains(id)))
+                .ToList();
+
+            Location? target;
+            using (var picker = new LocationsForm { DialogMode = true, StartPosition = FormStartPosition.CenterParent })
+            {
+                picker.Text = moving.Count == 1 ? $"Куда перенести «{moving[0].Name}»" : $"Куда перенести {moving.Count} регионов и городов";
+                if (picker.ShowDialog(Owner) != DialogResult.OK) return;
+                target = picker.SelectedLocation;
+            }
+            if (target == null) return;
+            moving.RemoveAll(l => l.ParentId == target.Id);        // уже там
+            if (moving.Count == 0) return;
+
+            string what = moving.Count == 1
+                ? $"«{moving[0].Name}»"
+                : $"{moving.Count} регионов и городов ({string.Join(", ", moving.Take(5).Select(l => l.Name))}{(moving.Count > 5 ? ", …" : "")})";
+            if (MessageBox.Show(Owner, $"Перенести {what} в «{target.Names}»?", "Перенос",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+
+            // Каждый переносится отдельно: ошибка одного не мешает остальным
+            var errors = new List<string>();
+            Utils.SetBusy(true, _view.Grid);
+            try
+            {
+                foreach (Location location in moving)
+                {
+                    try
+                    {
+                        await LocationsRepository.SaveAsync(new Location { Id = location.Id, ParentId = target.Id });
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"«{location.Name}»: {ex.Message}");
+                    }
+                }
+            }
+            finally
+            {
+                Utils.SetBusy(false, _view.Grid);
+            }
+
+            _view.Grid.SelectedRows?.Clear();                     // индексы строк после перестроения дерева другие
+            await _view.RefreshTree();
+            SelectRow(moving[0].Id);
+
+            if (errors.Count > 0)
+                MessageBox.Show(Owner, (errors.Count == moving.Count ? "Не перенесено:" : "Перенесены не все:")
+                    + Environment.NewLine + string.Join(Environment.NewLine, errors),
+                    "Перенос", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>Помеченные строки дерева, если пометок нет — текущая строка (корень «...» не входит).</summary>
+        private List<Location> MarkedLocations()
+        {
+            SmartGrid grid = _view.Grid;
+            var rows = new SortedSet<int>();
+            if (grid.SelectedRows != null)
+                foreach (int r in grid.SelectedRows) rows.Add(r);
+            if (rows.Count == 0 && grid.Row >= grid.Rows.Fixed) rows.Add(grid.Row);
+
+            return rows
+                .Where(r => r >= grid.Rows.Fixed && r < grid.Rows.Count)
+                .Select(r => (grid.Rows[r].Node?.Key as TreeLocation)?.Location)
+                .Where(l => l != null)
+                .Select(l => l!)
+                .ToList();
+        }
+
         /// <summary>Окно-владелец для диалогов.</summary>
         private IWin32Window? Owner => _view as IWin32Window;
 

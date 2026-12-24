@@ -15,7 +15,6 @@ using GrpcCommonNet.Library.Department;
 using GrpcCommonNet.Library.Bank;
 using GrpcCommonNet.Library.Employee;
 using GrpcCommonNet.Library.SalePurchaseType;
-using GrpcCommonNet.Library.Stock;
 using GrpcCommonNet.Library.Location;
 using GrpcCommonNet.Library.Permission;
 using GrpcCommonNet.Library.WhDocument;
@@ -40,7 +39,6 @@ namespace GrpcWinForms.GrpcClients
         private static BankServices.BankServicesClient _bank;
         private static EmployeeServices.EmployeeServicesClient _employee;
         private static SalePurchaseTypeServices.SalePurchaseTypeServicesClient _salePurchaseType;
-        private static StockServices.StockServicesClient _stock;
         private static LocationServices.LocationServicesClient _location;
         private static PermissionServices.PermissionServicesClient _permission;
         private static WhDocumentServices.WhDocumentServicesClient _whDocument;
@@ -73,8 +71,6 @@ namespace GrpcWinForms.GrpcClients
             _employee ??= new EmployeeServices.EmployeeServicesClient(MainClass.Invoker);
         public static SalePurchaseTypeServices.SalePurchaseTypeServicesClient SalePurchaseType =>
             _salePurchaseType ??= new SalePurchaseTypeServices.SalePurchaseTypeServicesClient(MainClass.Invoker);
-        public static StockServices.StockServicesClient Stock =>
-            _stock ??= new StockServices.StockServicesClient(MainClass.Invoker);
         public static LocationServices.LocationServicesClient Location =>
             _location ??= new LocationServices.LocationServicesClient(MainClass.Invoker);
         public static PermissionServices.PermissionServicesClient Permission =>

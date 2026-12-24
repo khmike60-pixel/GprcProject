@@ -5,6 +5,7 @@ option csharp_namespace = "GrpcCommonNet.Library.Product";
 import "google/protobuf/field_mask.proto";
 import "protos/common/general.proto";
 import "protos/common/product.proto";
+import "protos/common/contragent.proto";
 
 package product;
 
@@ -22,6 +23,9 @@ service ProductServices {
 	rpc UpdateProduct(UpdateProductRequest) returns(UpdateProductResponse);
 	rpc DeleteProduct(DeleteProductRequest) returns(DeleteProductResponse);
 	rpc DeleteIdsProduct(DeleteIdsProductRequest) returns(DeleteIdsProductResponse);
+
+	rpc ListTrademarks(TrademarkFilterRequest) returns(ListTrademarksResponse);		// торговые марки (для формы товара)
+	rpc ListProducers(ProducerFilterRequest) returns(ListProducersResponse);			// производители (для формы товара)
 }
 
 
@@ -122,6 +126,7 @@ message CreateProductResponse {
 
 message UpdateProductRequest {
 	Common.Product product = 1;
+	google.protobuf.FieldMask field_mask = 2;	// изменяемые поля: name, name_our, type, unit_id, vendor, trademark_id, producer_code, our_code; пусто — все
 }
 
 message UpdateProductResponse {
@@ -139,6 +144,25 @@ message DeleteProductResponse {
 
 message DeleteIdsProductRequest {
 	repeated int32 ids = 1;
+}
+
+// Торговые марки
+message TrademarkFilterRequest {
+	int32 producer_id = 1;						// только марки этого производителя; 0 — все
+}
+
+message ListTrademarksResponse {
+	Common.Result result = 1;
+	repeated Common.Trademark trademarks = 2;
+}
+
+// Производители: контрагенты, уже указанные производителем в каталоге, и владельцы торговых марок
+message ProducerFilterRequest {
+}
+
+message ListProducersResponse {
+	Common.Result result = 1;
+	repeated Common.Contragent producers = 2;	// id, name (MCODE_SUBJ), prefix (m_subject.Prefix)
 }
 
 message DeleteIdsProductResponse {

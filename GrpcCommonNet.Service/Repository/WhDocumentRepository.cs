@@ -35,7 +35,8 @@ namespace GrpcCommonNet.Service.Repository
         // Поля строки, которые меняет WhDocLine_Update (имена как в proto WhDocumentLine)
         private static readonly HashSet<string> LineFields = new()
         {
-            "order", "name", "quantity", "price", "amount", "vat_prc", "sum_vat", "sum", "comment"
+            "order", "name", "quantity", "price", "amount", "vat_prc", "sum_vat", "sum", "comment",
+            "place_from", "place_to"        // места хранения: одни их можно менять и после DRAFT (до исполнения)
         };
 
         private readonly string _connectionString;
@@ -680,6 +681,8 @@ namespace GrpcCommonNet.Service.Repository
                     p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
                     p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
                     p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
+                    p.AddWithValue("p_place_from_id", DbNullIfZero(line.PlaceFrom?.Id ?? 0));
+                    p.AddWithValue("p_place_to_id", DbNullIfZero(line.PlaceTo?.Id ?? 0));
                     AddUser(cmd, user);
                     await cmd.ExecuteNonQueryAsync();
 
@@ -837,6 +840,8 @@ namespace GrpcCommonNet.Service.Repository
                 p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
                 p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
                 p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
+                p.AddWithValue("p_place_from_id", DbNullIfZero(line.PlaceFrom?.Id ?? 0));
+                p.AddWithValue("p_place_to_id", DbNullIfZero(line.PlaceTo?.Id ?? 0));
                 AddUser(cmd, user);
                 p.Add(new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output });
                 await cmd.ExecuteNonQueryAsync();
@@ -945,6 +950,8 @@ namespace GrpcCommonNet.Service.Repository
             SELECT l.WhDocLine_Id, l.WhDocument_Id, l.WhDocLine_Order, l.MGoodGroupId, l.WhDocLine_Name, l.UnitId,
                    l.WhDocLine_Qty, l.WhDocLine_Price, l.WhDocLine_Amount, l.WhDocLine_VatPrc,
                    l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment,
+                   l.PlaceFrom_Id, pf.location_name AS PlaceFrom_Name, pf.location_codes AS PlaceFrom_Codes, pf.location_ParentId AS PlaceFrom_ParentId,
+                   l.PlaceTo_Id, pt.location_name AS PlaceTo_Name, pt.location_codes AS PlaceTo_Codes, pt.location_ParentId AS PlaceTo_ParentId,
                    l.create_at, l.create_by, l.create_userid, l.update_at, l.update_by, l.update_userid,
                    g.MCode AS Good_MCode, g.Name AS Good_Name, g.OurGoodCode AS Good_OurCode,
                    g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId, g.IKPU AS Good_Ikpu,
@@ -952,6 +959,8 @@ namespace GrpcCommonNet.Service.Repository
               FROM cwatis.wh_document_lines l
               LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.MGoodGroupId
               LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
+              LEFT JOIN global_db.locations pf ON pf.location_id = l.PlaceFrom_Id
+              LEFT JOIN global_db.locations pt ON pt.location_id = l.PlaceTo_Id
              WHERE l.WhDocument_Id = @Id
              ORDER BY l.WhDocLine_Order";
 
@@ -1088,7 +1097,23 @@ namespace GrpcCommonNet.Service.Repository
                 line.Unit = new Unit { Id = GetInt(rdr, "UnitId"), Short = GetString(rdr, "Unit_Short"), Rem = GetString(rdr, "Unit_Rem") };
                 if (!IsNull(rdr, "Unit_Code")) line.Unit.Code = GetString(rdr, "Unit_Code");
             }
+            line.PlaceFrom = GetPlace(rdr, "PlaceFrom_");
+            line.PlaceTo = GetPlace(rdr, "PlaceTo_");
             return line;
+        }
+
+        /// <summary>Место хранения строки (Id, наименование, полное краткое обозначение); null — без места.</summary>
+        private static Location? GetPlace(DbDataReader rdr, string prefix)
+        {
+            if (IsNull(rdr, prefix + "Id")) return null;
+            return new Location
+            {
+                Id = GetInt(rdr, prefix + "Id"),
+                ParentId = GetInt(rdr, prefix + "ParentId"),
+                Name = GetString(rdr, prefix + "Name"),
+                Codes = GetString(rdr, prefix + "Codes"),
+                Type = LocationType.LocationStorage
+            };
         }
 
         private static Location? GetLocation(DbDataReader rdr, string idField, string prefix)

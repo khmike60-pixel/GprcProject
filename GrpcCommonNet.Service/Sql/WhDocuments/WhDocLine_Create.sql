@@ -11,6 +11,8 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
   IN  p_sum_vat     DECIMAL(20,2),
   IN  p_sum         DECIMAL(20,2),
   IN  p_comment     TEXT,
+  IN  p_place_from_id INT,      -- место отбора (место хранения склада-отправителя); NULL/0 — без места
+  IN  p_place_to_id   INT,      -- место приёмки (место хранения склада-получателя); NULL/0 — без места
   IN  p_user_id     INT,
   IN  p_user_by     VARCHAR(50),
   OUT p_id          INT)
@@ -23,6 +25,8 @@ begin
 --   * Единица измерения берётся ТОЛЬКО из товара (rfr_goods_tree.UnitId);
 --     p_unit_id оставлен для совместимости и не используется.
 --   * Суммы приходят готовыми из клиента и не пересчитываются.
+--   * Места хранения (необязательны): место отбора — склада-отправителя,
+--     место приёмки — склада-получателя (WhDoc__CheckLinePlaces).
 --   * Своей транзакции нет: вызывается в транзакции репозитория.
 -- Результат: p_id — Id новой строки.
 -- Используется: WhDocumentRepository.CreateAsync, AddLinesAsync
@@ -58,6 +62,8 @@ begin
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У товара не указана единица измерения';
   END IF;
 
+  CALL cwatis.WhDoc__CheckLinePlaces(p_document_id, NULLIF(p_place_from_id, 0), NULLIF(p_place_to_id, 0));
+
   IF v_order IS NULL THEN
     SELECT IFNULL(MAX(l.WhDocLine_Order), 0) + 1 INTO v_order
       FROM cwatis.wh_document_lines l
@@ -70,11 +76,11 @@ begin
   INSERT INTO cwatis.wh_document_lines
          (WhDocument_Id, WhDocLine_Order, MGoodGroupId, WhDocLine_Name, UnitId,
           WhDocLine_Qty, WhDocLine_Price, WhDocLine_Amount, WhDocLine_VatPrc,
-          WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment,
+          WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment, PlaceFrom_Id, PlaceTo_Id,
           create_at, create_by, create_userid)
   VALUES (p_document_id, v_order, p_good_id, NULLIF(p_name, ''), v_unit,
           IFNULL(p_qty, 0), p_price, p_amount, p_vat_prc,
-          p_sum_vat, p_sum, NULLIF(p_comment, ''),
+          p_sum_vat, p_sum, NULLIF(p_comment, ''), NULLIF(p_place_from_id, 0), NULLIF(p_place_to_id, 0),
           NOW(), p_user_by, NULLIF(p_user_id, 0));
 
   SET p_id = LAST_INSERT_ID();

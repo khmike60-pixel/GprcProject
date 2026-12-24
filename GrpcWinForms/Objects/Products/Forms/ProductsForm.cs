@@ -69,11 +69,13 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             btnSelect.Click += (s, e) => SelectAndClose(false);
             toolStrip1.Items.Add(btnSelect);
 
-            gridProducts.DoubleClick += (s, e) =>
+            // Двойной щелчок по товару: в режиме выбора — выбрать, иначе — изменить товар
+            gridProducts.DoubleClick += async (s, e) =>
             {
-                if (!DialogMode) return;
                 HitTestInfo hit = gridProducts.HitTest(gridProducts.PointToClient(Control.MousePosition));
-                if (hit.Row >= gridProducts.Rows.Fixed) SelectAndClose(true);
+                if (hit.Row < gridProducts.Rows.Fixed) return;
+                if (DialogMode) SelectAndClose(true);
+                else await EditProductAsync();
             };
 
             // Enter в списке товаров: помеченные товары, если пометок нет — текущий
@@ -303,6 +305,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                 request.FieldMask.Paths.Add("parent_names");
                 request.FieldMask.Paths.Add("is_product_kind");
                 request.FieldMask.Paths.Add("is_list");
+                request.FieldMask.Paths.Add("type_line");          // 1 — вид товара (в него добавляются товары)
 
                 TreeCatalogResponse response = await GrpcRetry.CallAsync(() =>
                     GrpcClients.GrpcClients.Product.TreeCatalogAsync(request).ResponseAsync);
@@ -316,7 +319,8 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                         Name = item.Name,
                         ParentId = item.ParentId,
                         ParentIds = item.ParentIds,
-                        ParentNames = item.ParentNames
+                        ParentNames = item.ParentNames,
+                        IsProductKind = item.TypeLine == 1
                     });
 
                 smartGrid1.BuildTree(treeCatalogs);
@@ -448,9 +452,9 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
         }
 
-        private void btnProductNew_Click(object sender, EventArgs e)
+        private async void btnProductNew_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Метод не реализован");
+            await NewProductAsync();
         }
 
         private void btnProductDuplicate_Click(object sender, EventArgs e)
@@ -458,10 +462,51 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             MessageBox.Show("Метод не реализован");
         }
 
-        private void btnProductEdit_Click(object sender, EventArgs e)
+        private async void btnProductEdit_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Метод не реализован");
+            await EditProductAsync();
         }
+
+        #region Добавление и изменение товара
+
+        /// <summary>Новый товар в текущем виде товара каталога (форма ProductForm); затем список перечитывается.</summary>
+        private async Task NewProductAsync()
+        {
+            TreeCatalog? node = smartGrid1.GetModelRow<TreeCatalog>(smartGrid1.Row);
+            if (node == null || !node.IsProductKind)
+            {
+                MessageBox.Show(this, "Встаньте в каталоге на вид товара, в который нужно добавить товар.", "Новый товар",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var form = GrpcWinForms.Objects.Products.Forms.ProductForm.ForNew(node.Id, node.ParentNames);
+            form.StartPosition = FormStartPosition.CenterParent;
+            if (form.ShowDialog(this) != DialogResult.OK || form.SavedProduct == null) return;
+
+            pendingProductId = form.SavedProduct.Id;            // после перечитывания встать на новый товар
+            await LoadProductsAsync();
+        }
+
+        /// <summary>Изменение текущего товара (форма ProductForm); затем список перечитывается.</summary>
+        private async Task EditProductAsync()
+        {
+            Product? product = gridProducts.GetModelRow<Product>(gridProducts.Row);
+            if (product == null)
+            {
+                MessageBox.Show(this, "Выберите товар в списке справа.", "Товар", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var form = GrpcWinForms.Objects.Products.Forms.ProductForm.ForEdit(product.Id);
+            form.StartPosition = FormStartPosition.CenterParent;
+            if (form.ShowDialog(this) != DialogResult.OK) return;
+
+            pendingProductId = product.Id;
+            await LoadProductsAsync();
+        }
+
+        #endregion
 
         private void btnProductDelete_Click(object sender, EventArgs e)
         {

@@ -45,6 +45,8 @@
             toolStripSeparator1 = new ToolStripSeparator();
             btnLevels = new ToolStripSplitButton();
             btnPath = new ToolStripButton();
+            btnMove = new ToolStripButton();
+            btnSelect = new ToolStripButton();
             panel1 = new Panel();
             lType = new C1.Win.Input.C1Label();
             cbType = new C1.Win.Input.C1ComboBox();
@@ -99,7 +101,7 @@
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDouble, btnEdit, btnDelete, btnRefresh, toolStripSeparator1, btnLevels, btnPath });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDouble, btnEdit, btnDelete, btnMove, btnRefresh, btnSelect, toolStripSeparator1, btnLevels, btnPath });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(800, 31);
@@ -146,6 +148,25 @@
             btnDelete.Size = new Size(28, 28);
             btnDelete.Text = "Удалить";
             btnDelete.Click += btnDelete_Click;
+            // 
+            // btnMove
+            // 
+            btnMove.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnMove.Name = "btnMove";
+            btnMove.Size = new Size(70, 28);
+            btnMove.Text = "Перенести";
+            btnMove.ToolTipText = "Перенести регион или город в другую страну, регион или город";
+            btnMove.Click += btnMove_Click;
+            // 
+            // btnSelect
+            // 
+            btnSelect.Alignment = ToolStripItemAlignment.Right;
+            btnSelect.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnSelect.Name = "btnSelect";
+            btnSelect.Size = new Size(57, 28);
+            btnSelect.Text = "Выбрать";
+            btnSelect.Visible = false;
+            btnSelect.Click += btnSelect_Click;
             // 
             // btnRefresh
             // 
@@ -268,6 +289,8 @@
         private ToolStripSeparator toolStripSeparator1;
         private ToolStripSplitButton btnLevels;
         private ToolStripButton btnPath;
+        private ToolStripButton btnMove;
+        private ToolStripButton btnSelect;
         private Panel panel1;
         private C1.Win.Input.C1Label lType;
         private C1.Win.Input.C1ComboBox cbType;

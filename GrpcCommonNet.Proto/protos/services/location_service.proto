@@ -15,6 +15,7 @@ service LocationServices {
 	rpc CreateLocation(CreateLocationRequest) returns(LocationResponse);
 	rpc UpdateLocation(UpdateLocationRequest) returns(LocationResponse);
 	rpc DeleteLocation(DeleteLocationRequest) returns(UndeletedLocationResponse);
+	rpc MergeLocations(MergeLocationsRequest) returns(LocationResponse);	// объединение складов или мест хранения (необратимо)
 }
 
 message LocationRequest {
@@ -50,6 +51,11 @@ message UpdateLocationRequest {
 
 message DeleteLocationRequest {
 	repeated int32 ids = 1;
+}
+
+message MergeLocationsRequest {
+	int32 main_id = 1;								// основной склад или место: остаётся
+	repeated int32 ids = 2;							// объединяемые с ним: удаляются, ссылки переводятся на основной
 }
 
 message UndeletedLocationResponse {

@@ -23,6 +23,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         public int Id => Document.Id;
         /// <summary>Краткое наименование статуса; пустое — колонка пуста (полное наименование не подставляется).</summary>
         public string Status => Document.Status?.Short?.Trim() ?? string.Empty;
+        /// <summary>Полное наименование статуса — подсказка к колонке «Статус».</summary>
+        public string StatusName => Document.Status?.Name?.Trim() ?? string.Empty;
         public string Number => Document.Number;
         public DateTime? Date => Document.Date?.ToDateTime().ToLocalTime();
         /// <summary>Тип строки: у строки ордера — ордер-представление, иначе тип документа.</summary>

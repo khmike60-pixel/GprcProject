@@ -158,6 +158,35 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        /// <summary>
+        /// Объединение складов или мест хранения через global_db.Location_Merge (необратимо):
+        /// вложенные места и все ссылки переходят к основной записи, объединяемые удаляются.
+        /// </summary>
+        /// <returns>Основная запись после объединения.</returns>
+        public async Task<Location> MergeLocationsAsync(MergeLocationsRequest request, UserData userData)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                using var command = new MySqlCommand("global_db.Location_Merge", conn);
+                command.CommandType = CommandType.StoredProcedure;
+                command.Parameters.AddWithValue("p_main_id", request.MainId);
+                command.Parameters.AddWithValue("p_ids", string.Join(",", request.Ids));
+
+                using var rdr = await command.ExecuteReaderAsync();
+                if (!await rdr.ReadAsync())
+                    throw new InvalidOperationException("Основная запись не найдена");
+
+                return FillLocation(rdr);
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Ошибка в MergeLocationsAsync: " + ex.Message);
+            }
+        }
+
         /// <summary>Создание через global_db.Location_Insert. Тип проверяется по родителю;
         /// у склада и места хранения обязательно краткое обозначение.</summary>
         public async Task<Location> CreateLocationAsync(CreateLocationRequest request, UserData userData)

@@ -184,6 +184,26 @@ namespace GrpcCommonNet.Service.Services
         }
 
 
+        /// <summary>
+        /// Объединение складов (со складом) или мест хранения (с местом того же склада). Необратимо.
+        /// </summary>
+        public override async Task<LocationResponse> MergeLocations(MergeLocationsRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"MergeLocations called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                Location location = await _repo.MergeLocationsAsync(request, userData);
+                return new LocationResponse { Location = location, Result = new Result { Status = Status.Ok } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new LocationResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
         #endregion
     }
 }

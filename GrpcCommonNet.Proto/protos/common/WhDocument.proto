@@ -31,6 +31,8 @@ message WhDocumentLine {
 	string comment = 13;
 	Common.AuditInfo audit = 14;						// кто и когда создал и изменил строку
 	reserved 15;
+	Common.Location place_from = 16;					// место отбора: место хранения склада-отправителя (id, name, codes); нет — без места
+	Common.Location place_to = 17;						// место приёмки: место хранения склада-получателя; нет — без места
 }
 
 // Складской документ (wh_documents)

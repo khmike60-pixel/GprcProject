@@ -29,9 +29,12 @@ begin
 --     request, basis, currency, comment.
 --   Пустая маска: поля не меняются, только проверка статуса и отметка
 --   об изменении (так вызывается при замене строк).
---   * Изменять можно только документ в статусе DRAFT. Исключение —
---     via_contragent («через кого»): его можно менять и в CONFIRMED
---     (кладовщик указывает при исполнении ордера).
+--   * Изменять можно только документ в статусе DRAFT. Исключения:
+--     via_contragent («через кого») можно менять и в CONFIRMED (кладовщик
+--     указывает при исполнении ордера); пустая маска (отметка об изменении
+--     при изменении мест хранения в строках) — и в CONFIRMED / INPROCESS.
+--   * При смене склада места хранения строк, которые ему не принадлежат,
+--     очищаются.
 --   * Даты брони: начало не позже окончания (с учётом неизменяемой даты).
 --   * Тип и статус здесь не меняются (статус — WhDoc_SetStatus).
 --   * Заявка должна быть документом типа 'Request_%'. Если после
@@ -46,6 +49,8 @@ begin
   DECLARE v_only_via  TINYINT;
   DECLARE v_res_from  DATE;
   DECLARE v_res_to    DATE;
+  DECLARE v_loc_from  INT;
+  DECLARE v_loc_to    INT;
 
   SELECT 1, d.Status_Code, d.Reserve_Date_From, d.Reserve_Date_To
     INTO v_found, v_code, v_res_from, v_res_to
@@ -58,7 +63,8 @@ begin
   END IF;
 
   SET v_only_via = (v_mask = 'via_contragent');
-  IF NOT (v_code = 'DRAFT' OR (v_only_via AND v_code = 'CONFIRMED')) THEN
+  IF NOT (v_code = 'DRAFT' OR (v_only_via AND v_code = 'CONFIRMED')
+          OR (v_mask = '' AND v_code IN ('CONFIRMED', 'INPROCESS'))) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Изменять можно только документ в статусе DRAFT';
   END IF;
   IF FIND_IN_SET('date', v_mask) AND p_date IS NULL THEN
@@ -94,6 +100,23 @@ begin
          d.update_by     = p_user_by,
          d.update_userid = NULLIF(p_user_id, 0)
    WHERE d.WhDocument_Id = p_id;
+
+  -- места хранения строк, не принадлежащие новому складу, очищаются
+  IF FIND_IN_SET('location_from', v_mask) OR FIND_IN_SET('location_to', v_mask) THEN
+    SELECT d.LocationFrom_Id, d.LocationTo_Id INTO v_loc_from, v_loc_to
+      FROM cwatis.wh_documents d
+     WHERE d.WhDocument_Id = p_id;
+
+    UPDATE cwatis.wh_document_lines l
+      LEFT JOIN global_db.locations pf ON pf.location_id = l.PlaceFrom_Id
+      LEFT JOIN global_db.locations pt ON pt.location_id = l.PlaceTo_Id
+       SET l.PlaceFrom_Id = IF(l.PlaceFrom_Id IS NOT NULL
+                               AND NOT (global_db.Location__WarehouseId(pf.location_ids) <=> v_loc_from), NULL, l.PlaceFrom_Id),
+           l.PlaceTo_Id   = IF(l.PlaceTo_Id IS NOT NULL
+                               AND NOT (global_db.Location__WarehouseId(pt.location_ids) <=> v_loc_to), NULL, l.PlaceTo_Id)
+     WHERE l.WhDocument_Id = p_id
+       AND (l.PlaceFrom_Id IS NOT NULL OR l.PlaceTo_Id IS NOT NULL);
+  END IF;
 
   -- контракт из заявки, если своего нет
   UPDATE cwatis.wh_documents d

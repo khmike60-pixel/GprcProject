@@ -8,7 +8,7 @@ begin
 -- ---------------------------------------------------------------------
 -- Служебная: «Прием с другого склада» по подтверждённой «Отгрузке на
 -- другой склад» p_out_id.
---   * Копия шапки и строк, Basis_Id = отгрузка, сразу в CONFIRMED с датой
+--   * Копия шапки и строк (с местами хранения), Basis_Id = отгрузка, сразу в CONFIRMED с датой
 --     подтверждения отгрузки (история: создание системой).
 --   * У отгрузки может быть одна активная (CONFIRMED) приемка; есть — ошибка.
 --   * Своей транзакции нет.
@@ -49,11 +49,11 @@ begin
   INSERT INTO cwatis.wh_document_lines
          (WhDocument_Id, WhDocLine_Order, MGoodGroupId, WhDocLine_Name, UnitId,
           WhDocLine_Qty, WhDocLine_Price, WhDocLine_Amount, WhDocLine_VatPrc,
-          WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment,
+          WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment, PlaceFrom_Id, PlaceTo_Id,
           create_at, create_by, create_userid)
   SELECT p_id, l.WhDocLine_Order, l.MGoodGroupId, l.WhDocLine_Name, l.UnitId,
          l.WhDocLine_Qty, l.WhDocLine_Price, l.WhDocLine_Amount, l.WhDocLine_VatPrc,
-         l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment,
+         l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment, l.PlaceFrom_Id, l.PlaceTo_Id,
          NOW(), p_user_by, NULLIF(p_user_id, 0)
     FROM cwatis.wh_document_lines l
    WHERE l.WhDocument_Id = p_out_id

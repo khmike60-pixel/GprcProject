@@ -7,7 +7,8 @@ begin
 -- ---------------------------------------------------------------------
 -- Служебная: проверяет, что место типа p_type может входить в p_parent_id.
 --   0 — страна: только корень;
---   1 — регион, город, район: в страну или в другой город;
+--   1 — регион, город, район: в страну или в другой город, в котором
+--       нет складов (город со складами не может быть регионом);
 --   2 — склад: только в город или район;
 --   3 — место хранения (комната, стеллаж, полка): в склад или в другое место.
 -- p_id — перемещаемое место (NULL при создании): новый родитель не может
@@ -18,6 +19,8 @@ begin
   DECLARE v_parent_type INT DEFAULT NULL;
   DECLARE v_parent_ids  VARCHAR(1000) DEFAULT NULL;
   DECLARE v_ids         VARCHAR(1000) DEFAULT NULL;
+  DECLARE v_parent_name VARCHAR(250)  DEFAULT NULL;
+  DECLARE v_msg         VARCHAR(500)  DEFAULT NULL;
 
   IF p_type IS NULL OR p_type NOT IN (0, 1, 2, 3) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Неизвестный тип места расположения';
@@ -32,7 +35,7 @@ begin
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Страна не может входить в другое место расположения';
     END IF;
 
-    SELECT l.location_type, l.location_ids INTO v_parent_type, v_parent_ids
+    SELECT l.location_type, l.location_ids, l.location_name INTO v_parent_type, v_parent_ids, v_parent_name
       FROM global_db.locations l
      WHERE l.location_id = p_parent_id;
 
@@ -41,6 +44,13 @@ begin
     END IF;
     IF p_type = 1 AND v_parent_type NOT IN (0, 1) THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Город или район может входить только в страну или в другой город';
+    END IF;
+    IF p_type = 1 AND v_parent_type = 1
+       AND EXISTS (SELECT 1 FROM global_db.locations w
+                    WHERE w.location_ParentId = p_parent_id
+                      AND w.location_type = 2) THEN
+      SET v_msg = CONCAT('В «', v_parent_name, '» есть склады — добавить или перенести в него город или район нельзя');
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
     END IF;
     IF p_type = 2 AND v_parent_type <> 1 THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Склад может входить только в город или район';

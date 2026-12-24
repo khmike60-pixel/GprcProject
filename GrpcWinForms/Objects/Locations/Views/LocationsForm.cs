@@ -19,7 +19,14 @@ namespace GrpcWinForms.Objects.Locations.Views
     {
         private LocationsPresenter _presenter;
 
+        /// <summary>
+        /// Режим выбора (форма открыта модально): видны страны и города, кнопка «Выбрать»,
+        /// двойной щелчок и Enter выбирают текущую строку и закрывают форму с DialogResult.OK.
+        /// </summary>
         public bool DialogMode { get; set; }
+
+        /// <summary>Выбранная страна или город (в режиме выбора).</summary>
+        public Location? SelectedLocation { get; private set; }
         public Location CurrentLocation 
         {
             get 
@@ -52,11 +59,55 @@ namespace GrpcWinForms.Objects.Locations.Views
         {
             InitializeComponent();
             _presenter = new LocationsPresenter(this);
+
+            grid.DoubleClick += (s, e) =>
+            {
+                if (!DialogMode) return;
+                C1.Win.FlexGrid.HitTestInfo hit = grid.HitTest(grid.PointToClient(Control.MousePosition));
+                if (hit.Row >= grid.Rows.Fixed) SelectAndClose();
+            };
+            grid.KeyDown += (s, e) =>
+            {
+                if (!DialogMode || e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                SelectAndClose();
+            };
         }
 
         private async void LocationsForm_Load(object sender, EventArgs e)
         {
+            if (DialogMode)
+            {
+                // Выбор страны или города: правка справочника в этом режиме не нужна
+                btnNew.Visible = btnDouble.Visible = btnEdit.Visible = btnDelete.Visible = btnMove.Visible = false;
+                btnSelect.Visible = true;
+                grid.KeyActionEnter = C1.Win.FlexGrid.KeyActionEnum.None;
+                cbType.SelectedIndex = 1;                 // регионы и города (страны — их предки)
+            }
             await RefreshTree();
+        }
+
+        private void btnSelect_Click(object sender, EventArgs e) => SelectAndClose();
+
+        /// <summary>Запоминает текущую строку и закрывает форму (только в режиме выбора).</summary>
+        private void SelectAndClose()
+        {
+            if (!DialogMode) return;
+            Location? current = CurrentLocation;
+            if (current == null)
+            {
+                MessageBox.Show(this, "Выберите страну, регион или город.", Text);
+                return;
+            }
+            SelectedLocation = current;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        private async void btnMove_Click(object sender, EventArgs e)
+        {
+            await _presenter.Move_Location();
         }
 
         private async void btnRefresh_Click(object sender, EventArgs e)

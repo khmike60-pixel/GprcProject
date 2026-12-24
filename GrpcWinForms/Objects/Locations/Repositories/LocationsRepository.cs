@@ -110,8 +110,43 @@ namespace GrpcWinForms.Objects.Locations.Repositories
             request.Ids.AddRange(ids);
             UndeletedLocationResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.Location.DeleteLocationAsync(request).ResponseAsync);
+            // Неудалённые сервер возвращает с BadRequest — это не ошибка вызова
+            if (response.Undeleted.Count > 0) return response.Undeleted.ToList();
             CheckResult(response.Result, "места расположения не удалены");
-            return response.Undeleted.ToList();
+            return new List<int>();
+        }
+
+        /// <summary>
+        /// Объединение складов (со складом) или мест хранения (с местами того же склада) — необратимо.
+        /// Вложенные места и ссылки переходят к основной записи, объединяемые удаляются.
+        /// </summary>
+        public static async Task<Location> MergeAsync(int mainId, IEnumerable<int> ids)
+        {
+            var request = new MergeLocationsRequest { MainId = mainId };
+            request.Ids.AddRange(ids);
+            LocationResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Location.MergeLocationsAsync(request).ResponseAsync);
+            CheckResult(response.Result, "объединение не выполнено");
+            return response.Location;
+        }
+
+        /// <summary>
+        /// Склады (тип 2) для дерева выбора склада в документах.
+        /// rootId > 0 — только склады внутри этого места; 0 — все склады; меньше 0 — ни одного.
+        /// Родитель, которого нет в списке (город), заменяется на 0 — склады становятся корнями дерева.
+        /// </summary>
+        public static async Task<List<Location>> GetWarehousesAsync(int rootId = 0)
+        {
+            if (rootId < 0) return new List<Location>();
+            List<Location> warehouses = (await ListAsync(LocationType.LocationWarehouse, null, rootId))
+                .Where(l => l.Type == LocationType.LocationWarehouse)
+                .ToList();
+
+            HashSet<int> ids = warehouses.Select(w => w.Id).ToHashSet();
+            foreach (Location warehouse in warehouses)
+                if (!ids.Contains(warehouse.ParentId)) warehouse.ParentId = 0;
+
+            return warehouses;
         }
 
         private static void CheckResult(Result? result, string defaultMessage)

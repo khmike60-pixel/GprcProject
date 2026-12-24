@@ -8,7 +8,7 @@ using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
 using GrpcWinForms.Objects.WhDocuments.Views;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
-using GrpcWinForms.Objects.Stocks.Repositories;
+using GrpcWinForms.Objects.Locations.Repositories;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -457,6 +457,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 _listView = listView != null && listView.Id > 0 ? listView : null;
                 _filter = filter;
                 _view.Documents = new System.ComponentModel.BindingList<WhDocumentRow>(documents.Select(ToRow).ToList());
+                ShowDirectionColumns();
             }
             catch (Exception ex)
             {
@@ -476,6 +477,21 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 _incomingTypeIds?.Contains(typeId) == true,
                 _outgoingTypeIds?.Contains(typeId) == true);
         }
+
+        /// <summary>
+        /// Колонки «Приход» и «Расход» по типу списка: в расходных (ветка WhOutgoing) скрыт «Приход»,
+        /// в приходных (WhIncoming) — «Расход»; в остальных списках видны обе.
+        /// </summary>
+        private void ShowDirectionColumns()
+        {
+            DocumentType? type = _view.FilterType ?? _view.Type;
+            bool incoming = IsInBranch(type, "WhIncoming", _incomingTypeIds);
+            bool outgoing = IsInBranch(type, "WhOutgoing", _outgoingTypeIds);
+            _view.SetDirectionColumns(showIncome: !outgoing || incoming, showOutcome: !incoming || outgoing);
+        }
+
+        private static bool IsInBranch(DocumentType? type, string branchCode, HashSet<int>? branchIds) =>
+            type != null && (type.Code == branchCode || (type.Id > 0 && branchIds?.Contains(type.Id) == true));
 
         /// <summary>Типы веток «Приходные» (WhIncoming) и «Расходные» (WhOutgoing).</summary>
         private async Task LoadDirectionsAsync()
@@ -498,7 +514,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         {
             try
             {
-                List<Location> places = await StocksReposirory.GetPlacesAsync(place?.Id ?? 0);
+                List<Location> places = await LocationsRepository.GetWarehousesAsync(place?.Id ?? 0);
 
                 List<TreePlace> items = new List<TreePlace>();
                 foreach (Location p in places)

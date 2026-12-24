@@ -21,7 +21,6 @@ using GrpcWinForms.Objects.OurCompanies.Forms;
 using GrpcWinForms.Objects.Products.ProductsForm;
 using GrpcWinForms.Objects.SalePurchaseTypes.Forms;
 using GrpcWinForms.Objects.WhDocuments.Views;
-using GrpcWinForms.Objects.Stocks.Views;
 using GrpcWinForms.Objects.Test;
 using GrpcWinForms.Objects.Units.Forms;
 using GrpcWinForms.Objects.Users;

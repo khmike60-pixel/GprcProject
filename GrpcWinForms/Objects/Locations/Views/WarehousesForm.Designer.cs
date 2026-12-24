@@ -43,6 +43,7 @@
             btnWhNew = new ToolStripButton();
             btnWhEdit = new ToolStripButton();
             btnWhDelete = new ToolStripButton();
+            btnWhMerge = new ToolStripButton();
             btnWhRefresh = new ToolStripButton();
             tsWhSeparator = new ToolStripSeparator();
             btnWhLevels = new ToolStripSplitButton();
@@ -51,6 +52,8 @@
             btnPlNew = new ToolStripButton();
             btnPlEdit = new ToolStripButton();
             btnPlDelete = new ToolStripButton();
+            btnPlMove = new ToolStripButton();
+            btnPlMerge = new ToolStripButton();
             btnPlRefresh = new ToolStripButton();
             tsPlSeparator = new ToolStripSeparator();
             btnPlLevels = new ToolStripSplitButton();
@@ -144,7 +147,7 @@
             // tsWarehouses
             // 
             tsWarehouses.ImageScalingSize = new Size(24, 24);
-            tsWarehouses.Items.AddRange(new ToolStripItem[] { btnWhNew, btnWhEdit, btnWhDelete, btnWhRefresh, tsWhSeparator, btnWhLevels });
+            tsWarehouses.Items.AddRange(new ToolStripItem[] { btnWhNew, btnWhEdit, btnWhDelete, btnWhMerge, btnWhRefresh, tsWhSeparator, btnWhLevels });
             tsWarehouses.Location = new Point(0, 0);
             tsWarehouses.Name = "tsWarehouses";
             tsWarehouses.Size = new Size(439, 31);
@@ -176,6 +179,14 @@
             btnWhDelete.Name = "btnWhDelete";
             btnWhDelete.Size = new Size(28, 28);
             btnWhDelete.Text = "Удалить склад";
+            // 
+            // btnWhMerge
+            // 
+            btnWhMerge.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnWhMerge.Name = "btnWhMerge";
+            btnWhMerge.Size = new Size(78, 28);
+            btnWhMerge.Text = "Объединить";
+            btnWhMerge.ToolTipText = "Объединить помеченные склады в один (необратимо)";
             // 
             // btnWhRefresh
             // 
@@ -230,7 +241,7 @@
             // tsPlaces
             // 
             tsPlaces.ImageScalingSize = new Size(24, 24);
-            tsPlaces.Items.AddRange(new ToolStripItem[] { btnPlNew, btnPlEdit, btnPlDelete, btnPlRefresh, tsPlSeparator, btnPlLevels, lPlSearch, txtPlSearch });
+            tsPlaces.Items.AddRange(new ToolStripItem[] { btnPlNew, btnPlEdit, btnPlDelete, btnPlMove, btnPlMerge, btnPlRefresh, tsPlSeparator, btnPlLevels, lPlSearch, txtPlSearch });
             tsPlaces.Location = new Point(0, 0);
             tsPlaces.Name = "tsPlaces";
             tsPlaces.Size = new Size(558, 31);
@@ -262,6 +273,22 @@
             btnPlDelete.Name = "btnPlDelete";
             btnPlDelete.Size = new Size(28, 28);
             btnPlDelete.Text = "Удалить место вместе с вложенными";
+            // 
+            // btnPlMove
+            // 
+            btnPlMove.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnPlMove.Name = "btnPlMove";
+            btnPlMove.Size = new Size(70, 28);
+            btnPlMove.Text = "Перенести";
+            btnPlMove.ToolTipText = "Перенести помеченные места (или текущее) в другое место этого склада";
+            // 
+            // btnPlMerge
+            // 
+            btnPlMerge.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnPlMerge.Name = "btnPlMerge";
+            btnPlMerge.Size = new Size(78, 28);
+            btnPlMerge.Text = "Объединить";
+            btnPlMerge.ToolTipText = "Объединить помеченные места в одно (необратимо)";
             // 
             // btnPlRefresh
             // 
@@ -335,6 +362,7 @@
         private ToolStripButton btnWhNew;
         private ToolStripButton btnWhEdit;
         private ToolStripButton btnWhDelete;
+        private ToolStripButton btnWhMerge;
         private ToolStripButton btnWhRefresh;
         private ToolStripSeparator tsWhSeparator;
         private ToolStripSplitButton btnWhLevels;
@@ -343,6 +371,8 @@
         private ToolStripButton btnPlNew;
         private ToolStripButton btnPlEdit;
         private ToolStripButton btnPlDelete;
+        private ToolStripButton btnPlMove;
+        private ToolStripButton btnPlMerge;
         private ToolStripButton btnPlRefresh;
         private ToolStripSeparator tsPlSeparator;
         private ToolStripSplitButton btnPlLevels;

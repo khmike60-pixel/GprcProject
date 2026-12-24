@@ -79,5 +79,92 @@ public class ProductServiceImpl : ProductServices.ProductServicesBase
         }
     }
 
+    /// <summary>Товар по Id (для формы товара: с производителем и торговой маркой).</summary>
+    public override async Task<ProductResponse> GetProduct(ProductRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"GetProduct called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        try
+        {
+            Product? product = await _repo.GetAsync(request.Id);
+            if (product == null)
+                return new ProductResponse { Result = new Result { Status = Status.NotFound, Message = "Товар не найден" } };
+            return new ProductResponse { Product = product, Result = new Result { Status = Status.Ok } };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new ProductResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
+    /// <summary>Создание товара в виде каталога; возвращает созданный товар.</summary>
+    public override async Task<CreateProductResponse> CreateProduct(CreateProductRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"CreateProduct called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        try
+        {
+            int id = await _repo.CreateAsync(request.Product);
+            Product? product = await _repo.GetAsync(id);
+            return new CreateProductResponse { Product = product, Result = new Result { Status = Status.Ok } };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new CreateProductResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
+    /// <summary>Изменение товара по маске полей; возвращает товар из БД.</summary>
+    public override async Task<UpdateProductResponse> UpdateProduct(UpdateProductRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"UpdateProduct called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        try
+        {
+            await _repo.UpdateAsync(request.Product, request.FieldMask?.Paths);
+            Product? product = await _repo.GetAsync(request.Product.Id);
+            return new UpdateProductResponse { Product = product, Result = new Result { Status = Status.Ok } };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new UpdateProductResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
+    /// <summary>Торговые марки (все или одного производителя).</summary>
+    public override async Task<ListTrademarksResponse> ListTrademarks(TrademarkFilterRequest request, ServerCallContext context)
+    {
+        try
+        {
+            var response = new ListTrademarksResponse { Result = new Result { Status = Status.Ok } };
+            response.Trademarks.AddRange(await _repo.ListTrademarksAsync(request.ProducerId));
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new ListTrademarksResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
+    /// <summary>Производители для формы товара.</summary>
+    public override async Task<ListProducersResponse> ListProducers(ProducerFilterRequest request, ServerCallContext context)
+    {
+        try
+        {
+            var response = new ListProducersResponse { Result = new Result { Status = Status.Ok } };
+            response.Producers.AddRange(await _repo.ListProducersAsync());
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new ListProducersResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
     #endregion
 }

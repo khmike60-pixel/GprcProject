@@ -3,6 +3,7 @@ using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Statuses.Sources;
 using GrpcWinForms.Objects.Statuses.Views;
@@ -89,7 +90,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
             // Строки сохраняются сразу; добавлять их можно только у созданного документа в статусе DRAFT
             ShowLines(document.Lines);
-            view.LinesGrid.ReadOnly = !CanEditLines(document);
+            ApplyLinesAccess(document);
 
             // В форме ордера номер — как в списке ордеров: номер заявки + «_O» (шапку ордера не сохраняют)
             view.NumberText = (document.Number ?? string.Empty)
@@ -188,10 +189,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             }
             else
             {
-                TreePlace treeItemFrom = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
-                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
-                itemsFrom.Insert(0, treeItemFrom);
-                view.TbPlaceFrom.BuildTree(itemsFrom);
+                // Склад отправителя не нужен (приходные документы): единственный выбор — «Из вне»
+                TreePlace treeItemFrom = new TreePlace() { Id = -1, Name = "Из вне" };
+                view.TbPlaceFrom.BuildTree(new List<TreePlace> { treeItemFrom });
                 view.TbPlaceFrom.InitialNode = treeItemFrom;
             }
 
@@ -203,12 +203,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 TreePlace treeItemTo = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; 
                 view.TbPlaceTo.InitialNode = treeItemTo;
             }
-            else 
-            { 
-                TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
-                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = -1 });
-                itemsTo.Insert(0, treeItemTo);
-                view.TbPlaceTo.BuildTree(itemsTo);
+            else
+            {
+                // Склад получателя не нужен (расходные документы): единственный выбор — «Во вне»
+                TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Во вне" };
+                view.TbPlaceTo.BuildTree(new List<TreePlace> { treeItemTo });
                 view.TbPlaceTo.InitialNode = treeItemTo;
             }
 
@@ -216,9 +215,10 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             if (IsSet(document.LocationFrom)) view.TbPlaceFrom.InitialNode = ToTreePlace(document.LocationFrom);
             if (IsSet(document.LocationTo)) view.TbPlaceTo.InitialNode = ToTreePlace(document.LocationTo);
 
-            // Подписываемся после установки начальных значений: учитывается только выбор пользователя
-            view.TbPlaceFrom.TreeView.SelectionChanged += (s, e) => placeFromChanged = true;
-            view.TbPlaceTo.TreeView.SelectionChanged += (s, e) => placeToChanged = true;
+            // Подписываемся после установки начальных значений: учитывается только выбор пользователя.
+            // Смена склада — изменение шапки: доступность OK / Применить пересчитывается сразу.
+            view.TbPlaceFrom.TreeView.SelectionChanged += (s, e) => { placeFromChanged = true; UpdateButtons(); };
+            view.TbPlaceTo.TreeView.SelectionChanged += (s, e) => { placeToChanged = true; UpdateButtons(); };
 
             view.ApplyVisible = !view.IsNew;
             view.StatusesEnabled = !view.IsNew && document.Id > 0;
@@ -251,7 +251,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                 view.Document = loaded;
                 ShowLines(loaded.Lines);
-                view.LinesGrid.ReadOnly = !CanEditLines(loaded);
+                ApplyLinesAccess(loaded);
                 if (view is ICommentView commentView)
                     commentView.CommentReadOnly = !IsDraft(loaded);
 
@@ -295,7 +295,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                     WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                     view.Document = loaded;
                     ShowLines(loaded.Lines);
-                    view.LinesGrid.ReadOnly = !CanEditLines(loaded);
+                    ApplyLinesAccess(loaded);
                     if (view is ICommentView commentView)
                         commentView.CommentReadOnly = !IsDraft(loaded);
                 }
@@ -307,6 +307,71 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 view.ShowMessage("Ошибка при обновлении документа: " + ex.Message, "Статусы документа");
+            }
+        }
+
+        /// <summary>
+        /// Доступ к строкам: правятся только в черновике и не в форме ордера; место хранения
+        /// (колонка по виду ордера) — и после подтверждения, до исполнения. Места склада для выбора
+        /// загружаются в фоне.
+        /// </summary>
+        private void ApplyLinesAccess(WhDocument document)
+        {
+            view.LinesGrid.ReadOnly = !CanEditLines(document);
+
+            LinePlaceMode mode = PlaceModeOf(document);
+            int warehouseId = mode switch
+            {
+                LinePlaceMode.From => document.LocationFrom?.Id ?? 0,
+                LinePlaceMode.To => document.LocationTo?.Id ?? 0,
+                _ => 0
+            };
+            view.LinesGrid.PlaceMode = mode;
+            view.LinesGrid.PlacesEditable = mode != LinePlaceMode.None && warehouseId > 0
+                && !view.IsNew && document.Id > 0 && IsBeforeExecution(document);
+
+            if (mode != LinePlaceMode.None) LoadPlaces(warehouseId);
+        }
+
+        /// <summary>
+        /// Место в строках: отбора — в ордерах отгрузки, списания и отгрузки на другой склад,
+        /// приёмки — в ордерах приёма, оприходования и приёма с другого склада; в заявках, брони и акте — нет.
+        /// </summary>
+        private static LinePlaceMode PlaceModeOf(WhDocument document) =>
+            (document.View ?? document.Type)?.Code switch
+            {
+                "Order_Output" or "Order_WriteOff" or "Order_TransferOut" => LinePlaceMode.From,
+                "Order_Input" or "Order_Surplus" or "Order_TransferIn" => LinePlaceMode.To,
+                _ => LinePlaceMode.None
+            };
+
+        /// <summary>До исполнения: черновик, подтверждён, исполняется.</summary>
+        private static bool IsBeforeExecution(WhDocument document) =>
+            IsDraft(document) || document.Status.Code is "CONFIRMED" or "INPROCESS";
+
+        private int placesWarehouseId = -1;      // склад, места которого уже загружены в грид
+
+        /// <summary>Места хранения склада для колонки места (в фоне; ошибка — пустой список и сообщение).</summary>
+        private async void LoadPlaces(int warehouseId)
+        {
+            if (warehouseId == placesWarehouseId) return;
+            placesWarehouseId = warehouseId;
+            if (warehouseId <= 0)
+            {
+                view.LinesGrid.SetPlaces(null);
+                return;
+            }
+            try
+            {
+                List<Location> list = await GrpcWinForms.Objects.Locations.Repositories.LocationsRepository.ListAsync(
+                    LocationType.LocationStorage, null, warehouseId);
+                if (placesWarehouseId != warehouseId) return;       // уже нужен другой склад
+                view.LinesGrid.SetPlaces(list);
+            }
+            catch (Exception ex)
+            {
+                placesWarehouseId = -1;
+                view.ShowMessage("Ошибка при получении мест хранения: " + ex.Message, "Строки документа");
             }
         }
 
@@ -463,7 +528,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 view.ApplyVisible = true;
                 view.StatusesEnabled = true;
                 ShowLines(saved.Lines);
-                view.LinesGrid.ReadOnly = !CanEditLines(saved);
+                ApplyLinesAccess(saved);
                 savedHeader = CaptureHeader();
             }
             catch (Exception ex)

@@ -58,6 +58,20 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
         }
 
         public string Article => Line.Product?.ProducerCode ?? string.Empty;
+
+        /// <summary>Место отбора (место хранения склада-отправителя); 0 — без места. Колонка с выбором из списка мест.</summary>
+        public int PlaceFromId
+        {
+            get => Line.PlaceFrom?.Id ?? 0;
+            set { Line.PlaceFrom = value > 0 ? new Location { Id = value, Type = LocationType.LocationStorage } : null; Changed(); }
+        }
+
+        /// <summary>Место приёмки (место хранения склада-получателя); 0 — без места.</summary>
+        public int PlaceToId
+        {
+            get => Line.PlaceTo?.Id ?? 0;
+            set { Line.PlaceTo = value > 0 ? new Location { Id = value, Type = LocationType.LocationStorage } : null; Changed(); }
+        }
         public string Ikpu => Line.Product?.Ikpu ?? string.Empty;
         /// <summary>Единица измерения: полное название (Rem), если его нет — сокращение.</summary>
         public string Unit => Line.Unit == null ? string.Empty
