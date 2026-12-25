@@ -53,7 +53,7 @@
             lblCurrency = new C1.Win.Input.C1Label();
             txtCurrency = new C1.Win.Input.C1TextBox();
             txtCountryCode = new C1.Win.Input.C1TextBox();
-            cbName = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
+            cbName = new SmartLib.Base.SmartBox.SmartBox(components);
             lblName = new C1.Win.Input.C1Label();
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridRates).BeginInit();
@@ -264,16 +264,10 @@
             // cbName
             // 
             cbName.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            cbName.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            cbName.AutoCompleteSource = AutoCompleteSource.ListItems;
-            cbName.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            cbName.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("cbName.ButtonsSettings.CustomButton.Icon"));
             cbName.ButtonsSettings.CustomButton.Visible = true;
             cbName.ButtonsSettings.ModalButton.Visible = true;
             cbName.Location = new Point(206, 33);
-            cbName.ModalForm = null;
             cbName.Name = "cbName";
-            cbName.NullEnable = true;
             cbName.Size = new Size(373, 23);
             cbName.TabIndex = 8;
             cbName.Value = "";
@@ -329,7 +323,7 @@
         private C1.Win.Input.C1Label lblCurrency;
         private C1.Win.Input.C1TextBox txtCurrency;
         private C1.Win.Input.C1TextBox txtCountryCode;
-        private Controls.SmartBox.SmartBox cbName;
+        private SmartLib.Base.SmartBox.SmartBox cbName;
         private ToolStripDropDownButton btnView;
         private ToolStripMenuItem btnRates;
         private ToolStripMenuItem btnCoefficients;

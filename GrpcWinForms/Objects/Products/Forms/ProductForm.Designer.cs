@@ -29,6 +29,9 @@
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
+            SmartLib.Base.SmartBox.SmartBoxColumn smartBoxColumn1 = new SmartLib.Base.SmartBox.SmartBoxColumn();
+            SmartLib.Base.SmartBox.SmartBoxColumn smartBoxColumn2 = new SmartLib.Base.SmartBox.SmartBoxColumn();
+            SmartLib.Base.SmartBox.SmartBoxColumn smartBoxColumn3 = new SmartLib.Base.SmartBox.SmartBoxColumn();
             lGroupProduct = new C1.Win.Input.C1Label();
             txtGroupProduct = new C1.Win.Input.C1TextBox();
             lKindProduct = new C1.Win.Input.C1Label();
@@ -36,15 +39,15 @@
             lTypeProduct = new C1.Win.Input.C1Label();
             cbTypeProduct = new C1.Win.Input.C1ComboBox();
             lUnitProduct = new C1.Win.Input.C1Label();
-            cbUnit = new C1.Win.Input.C1ComboBox();
+            cbUnit = new SmartLib.Base.SmartBox.SmartBox(components);
             lName = new C1.Win.Input.C1Label();
             txtName = new C1.Win.Input.C1TextBox();
             lShort = new C1.Win.Input.C1Label();
             txtShort = new C1.Win.Input.C1TextBox();
             lBrand = new C1.Win.Input.C1Label();
-            cbTrademark = new C1.Win.Input.C1ComboBox();
+            cbTrademark = new SmartLib.Base.SmartBox.SmartBox(components);
             lVendor = new C1.Win.Input.C1Label();
-            cbProducer = new C1.Win.Input.C1ComboBox();
+            cbProducer = new SmartLib.Base.SmartBox.SmartBox(components);
             lArticleVendor = new C1.Win.Input.C1Label();
             txtArticleVendor = new C1.Win.Input.C1TextBox();
             lArticleOur = new C1.Win.Input.C1Label();
@@ -146,6 +149,19 @@
             // cbUnit
             // 
             cbUnit.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            smartBoxColumn1.Caption = "...";
+            smartBoxColumn1.Fixed = true;
+            smartBoxColumn1.Searchable = false;
+            smartBoxColumn1.Width = 40;
+            smartBoxColumn2.Caption = "Крат.";
+            smartBoxColumn2.FieldName = "Short";
+            smartBoxColumn2.Width = 100;
+            smartBoxColumn3.Caption = "Описание";
+            smartBoxColumn3.FieldName = "Rem";
+            smartBoxColumn3.Footer = true;
+            cbUnit.Columns.Add(smartBoxColumn1);
+            cbUnit.Columns.Add(smartBoxColumn2);
+            cbUnit.Columns.Add(smartBoxColumn3);
             cbUnit.Location = new Point(337, 68);
             cbUnit.Name = "cbUnit";
             cbUnit.Size = new Size(100, 23);
@@ -374,15 +390,15 @@
         private C1.Win.Input.C1Label lTypeProduct;
         private C1.Win.Input.C1ComboBox cbTypeProduct;
         private C1.Win.Input.C1Label lUnitProduct;
-        private C1.Win.Input.C1ComboBox cbUnit;
+        private SmartLib.Base.SmartBox.SmartBox cbUnit;
         private C1.Win.Input.C1Label lName;
         private C1.Win.Input.C1TextBox txtName;
         private C1.Win.Input.C1Label lShort;
         private C1.Win.Input.C1TextBox txtShort;
         private C1.Win.Input.C1Label lBrand;
-        private C1.Win.Input.C1ComboBox cbTrademark;
+        private SmartLib.Base.SmartBox.SmartBox cbTrademark;
         private C1.Win.Input.C1Label lVendor;
-        private C1.Win.Input.C1ComboBox cbProducer;
+        private SmartLib.Base.SmartBox.SmartBox cbProducer;
         private C1.Win.Input.C1Label lArticleVendor;
         private C1.Win.Input.C1TextBox txtArticleVendor;
         private C1.Win.Input.C1Label lArticleOur;

@@ -247,8 +247,8 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                     Convert.ToDateTime(headContractControl.dateEditStop.Value).ToUniversalTime().ToTimestamp();
                 contract.Currency = new Currency()
                 {
-                    Id = headContractControl.smartBoxCurrency.SelectedItemBox == null ? 0 : headContractControl.smartBoxCurrency.SelectedItemBox.Id,
-                    Abbrev = headContractControl.smartBoxCurrency.SelectedItemBox == null ? "" : headContractControl.smartBoxCurrency.SelectedItemBox.Name
+                    Id = headContractControl.smartBoxCurrency.SelectedId,
+                    Abbrev = headContractControl.smartBoxCurrency.SelectedId == 0 ? "" : headContractControl.smartBoxCurrency.Text
                 };
 
                 // Получаем наименование контракта из headContractControl
@@ -263,13 +263,13 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                 // Обновление данных контракта на основе данных из managerControl
                 contract.Initiator = new Manager
                 {
-                    Id = managerControl1.smartBoxInitiator.SelectedItemBox.Id,
-                    Name = managerControl1.smartBoxInitiator.SelectedItemBox.Name
+                    Id = managerControl1.smartBoxInitiator.SelectedId,
+                    Name = managerControl1.smartBoxInitiator.Text
                 };
                 contract.Executor = new Manager
                 {
-                    Id = managerControl1.smartBoxExecutor.SelectedItemBox.Id,
-                    Name = managerControl1.smartBoxExecutor.SelectedItemBox.Name
+                    Id = managerControl1.smartBoxExecutor.SelectedId,
+                    Name = managerControl1.smartBoxExecutor.Text
                 };
 
                 ContractRequest request = new ContractRequest()

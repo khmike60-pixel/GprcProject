@@ -2,6 +2,7 @@
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Products.Repositories;
+using SmartLib.Base.SmartBox;
 using System.ComponentModel;
 
 namespace GrpcWinForms.Objects.Products.Forms
@@ -12,7 +13,7 @@ namespace GrpcWinForms.Objects.Products.Forms
     /// Группа и вид только показываются. Торговая марка и производитель связаны: при выборе марки
     /// подставляется её производитель, а при выбранном производителе в списке только его марки.
     /// Префикс производителя только показывается; «Генерировать код» — наш артикул = префикс + «=» + артикул производителя.
-    /// Единица, марка и производитель — пока обычные списки (C1ComboBox), позже — SmartBox.
+    /// Единица, марка и производитель — SmartBox (фильтр по вводу, «×» очищает).
     /// </summary>
     public partial class ProductForm : Form
     {
@@ -40,15 +41,25 @@ namespace GrpcWinForms.Objects.Products.Forms
             cbTypeProduct.Items.Add(new ComboBoxItem { DisplayText = "Наша продукция", Value = (int)TypeProduct.OurProduct });
             cbTypeProduct.SelectedIndex = 0;
 
-            foreach (C1ComboBox box in new[] { cbUnit, cbTrademark, cbProducer })
-            {
-                box.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-                box.AutoCompleteSource = AutoCompleteSource.ListItems;
-                box.AutoSuggestMode = AutoSuggestMode.StartsWith;
-            }
+            cbUnit.ValueMember = nameof(Unit.Id);
+            cbUnit.DisplayMember = nameof(Unit.Short);           // колонки — в дизайнере
+            //cbUnit.AddColumn(nameof(Unit.Short), "Ед.", 60)
+            //      .AddColumn(nameof(Unit.Rem), "Наименование");
+            cbUnit.MinDropDownWidth = 250;
 
-            cbProducer.SelectedIndexChanged += (s, e) => OnProducerChanged();
-            cbTrademark.SelectedIndexChanged += (s, e) => OnTrademarkChanged();
+            cbTrademark.ValueMember = nameof(Trademark.Id);
+            cbTrademark.DisplayMember = nameof(Trademark.Name);
+            cbTrademark.AddFixedColumn()
+                       .AddColumn(nameof(Trademark.Name), "Торговая марка", footer: true);
+
+            cbProducer.ValueMember = nameof(Contragent.Id);
+            cbProducer.DisplayMember = nameof(Contragent.Name);
+            cbProducer.AddFixedColumn()
+                      .AddColumn(nameof(Contragent.Name), "Производитель", footer: true)
+                      .AddColumn(nameof(Contragent.Prefix), "Префикс", 70);
+
+            cbProducer.SelectedValueChanged += (s, e) => OnProducerChanged();
+            cbTrademark.SelectedValueChanged += (s, e) => OnTrademarkChanged();
             btnGenetation.Click += (s, e) => GenerateOurCode();
             btnOk.Click += async (s, e) => await SaveAsync();
             btnCancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
@@ -120,12 +131,12 @@ namespace GrpcWinForms.Objects.Products.Forms
             ShowPath(string.Join("   /   ", parts));
 
             SelectByValue(cbTypeProduct, (int)product.Type);
-            SelectByValue(cbUnit, (int)(product.UnitId != 0 ? product.UnitId : product.Unit?.Id ?? 0));
+            cbUnit.SelectedValue = (int)(product.UnitId != 0 ? product.UnitId : product.Unit?.Id ?? 0);
 
             int producerId = product.Vendor?.Id ?? 0;
-            SelectByValue(cbProducer, producerId);
+            cbProducer.SelectedValue = producerId;
             FillTrademarks(producerId);
-            SelectByValue(cbTrademark, product.TrademarkId);
+            cbTrademark.SelectedValue = product.TrademarkId;
             txtPrefix.Value = ProducerPrefix(producerId);
 
             txtShort.Value = product.Name;
@@ -154,31 +165,18 @@ namespace GrpcWinForms.Objects.Products.Forms
 
         private void FillUnits(List<Unit> units)
         {
-            cbUnit.Items.Clear();
-            foreach (Unit unit in units.OrderBy(u => u.Short))
-            {
-                string text = string.IsNullOrWhiteSpace(unit.Rem) || unit.Rem == unit.Short ? unit.Short : $"{unit.Short} ({unit.Rem})";
-                cbUnit.Items.Add(new ComboBoxItem { DisplayText = text, Value = unit.Id });
-            }
+            cbUnit.ItemsSource = units.OrderBy(u => u.Short).ToList();
         }
 
         private void FillProducers()
         {
-            cbProducer.Items.Clear();
-            cbProducer.Items.Add(new ComboBoxItem { DisplayText = string.Empty, Value = 0 });
-            foreach (Contragent producer in producers)
-                cbProducer.Items.Add(new ComboBoxItem { DisplayText = producer.Name, Value = producer.Id });
+            cbProducer.ItemsSource = producers;
         }
 
-        /// <summary>Торговые марки: при выбранном производителе — только его.</summary>
+        /// <summary>Торговые марки: при выбранном производителе — только его (марка другого производителя снимается).</summary>
         private void FillTrademarks(int producerId)
         {
-            int selected = SelectedValue(cbTrademark);
-            cbTrademark.Items.Clear();
-            cbTrademark.Items.Add(new ComboBoxItem { DisplayText = string.Empty, Value = 0 });
-            foreach (Trademark trademark in trademarks.Where(t => producerId == 0 || t.ProducerId == producerId))
-                cbTrademark.Items.Add(new ComboBoxItem { DisplayText = trademark.Name, Value = trademark.Id });
-            SelectByValue(cbTrademark, selected);              // марки другого производителя в списке нет — выбор снимается
+            cbTrademark.ItemsSource = trademarks.Where(t => producerId == 0 || t.ProducerId == producerId).ToList();
         }
 
         private void OnProducerChanged()
@@ -187,7 +185,7 @@ namespace GrpcWinForms.Objects.Products.Forms
             updating = true;
             try
             {
-                int producerId = SelectedValue(cbProducer);
+                int producerId = cbProducer.SelectedId;
                 txtPrefix.Value = ProducerPrefix(producerId);
                 FillTrademarks(producerId);
             }
@@ -200,17 +198,17 @@ namespace GrpcWinForms.Objects.Products.Forms
         private void OnTrademarkChanged()
         {
             if (updating) return;
-            Trademark? trademark = trademarks.FirstOrDefault(t => t.Id == SelectedValue(cbTrademark));
-            if (trademark == null || trademark.ProducerId <= 0 || trademark.ProducerId == SelectedValue(cbProducer)) return;
+            Trademark? trademark = trademarks.FirstOrDefault(t => t.Id == cbTrademark.SelectedId);
+            if (trademark == null || trademark.ProducerId <= 0 || trademark.ProducerId == cbProducer.SelectedId) return;
 
             updating = true;
             try
             {
                 // Производитель марки
-                SelectByValue(cbProducer, trademark.ProducerId);
+                cbProducer.SelectedValue = trademark.ProducerId;
                 txtPrefix.Value = ProducerPrefix(trademark.ProducerId);
                 FillTrademarks(trademark.ProducerId);
-                SelectByValue(cbTrademark, trademark.Id);
+                cbTrademark.SelectedValue = trademark.Id;
             }
             finally
             {
@@ -251,7 +249,7 @@ namespace GrpcWinForms.Objects.Products.Forms
                 txtArticleVendor.Focus();
                 return;
             }
-            string prefix = ProducerPrefix(SelectedValue(cbProducer));
+            string prefix = ProducerPrefix(cbProducer.SelectedId);
             txtArcicleOur.Value = prefix.Length > 0 ? $"{prefix}={producerCode}" : producerCode;
         }
 
@@ -259,7 +257,7 @@ namespace GrpcWinForms.Objects.Products.Forms
         {
             string shortName = (txtShort.Text ?? string.Empty).Trim();
             string fullName = (txtName.Text ?? string.Empty).Trim();
-            int unitId = SelectedValue(cbUnit);
+            int unitId = cbUnit.SelectedId;
 
             string? error =
                 fullName.Length == 0 ? "Укажите полное наименование." :
@@ -271,7 +269,7 @@ namespace GrpcWinForms.Objects.Products.Forms
                 return;
             }
 
-            int producerId = SelectedValue(cbProducer);
+            int producerId = cbProducer.SelectedId;
             var product = new Product
             {
                 Id = productId,
@@ -280,7 +278,7 @@ namespace GrpcWinForms.Objects.Products.Forms
                 NameOur = fullName,
                 Type = (TypeProduct)SelectedValue(cbTypeProduct),
                 UnitId = unitId,
-                TrademarkId = SelectedValue(cbTrademark),
+                TrademarkId = cbTrademark.SelectedId,
                 ProducerCode = (txtArticleVendor.Text ?? string.Empty).Trim(),
                 OurCode = (txtArcicleOur.Text ?? string.Empty).Trim()
             };

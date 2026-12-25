@@ -33,16 +33,16 @@
             lblName = new C1.Win.Input.C1Label();
             txtName = new C1.Win.Input.C1TextBox();
             lblCountry = new C1.Win.Input.C1Label();
-            cbCountry = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
+            cbCountry = new SmartLib.Base.SmartBox.SmartBox(components);
             txtCountryCode = new C1.Win.Input.C1TextBox();
             txtCurrency = new C1.Win.Input.C1TextBox();
             lblCurrency = new C1.Win.Input.C1Label();
             lblCurrencyMain = new Label();
             lblCurrencySalary = new C1.Win.Input.C1Label();
             lblCurrencyCross = new C1.Win.Input.C1Label();
-            sbCurrencyMain = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
-            sbCurrencySalary = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
-            sbCurrencyCross = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
+            sbCurrencyMain = new SmartLib.Base.SmartBox.SmartBox(components);
+            sbCurrencySalary = new SmartLib.Base.SmartBox.SmartBox(components);
+            sbCurrencyCross = new SmartLib.Base.SmartBox.SmartBox(components);
             btnCancel = new C1.Win.Input.C1Button();
             btnOk = new C1.Win.Input.C1Button();
             ((System.ComponentModel.ISupportInitialize)lblName).BeginInit();
@@ -91,16 +91,10 @@
             // cbCountry
             // 
             cbCountry.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            cbCountry.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            cbCountry.AutoCompleteSource = AutoCompleteSource.ListItems;
-            cbCountry.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            cbCountry.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("cbCountry.ButtonsSettings.CustomButton.Icon"));
             cbCountry.ButtonsSettings.CustomButton.Visible = true;
             cbCountry.ButtonsSettings.ModalButton.Visible = true;
             cbCountry.Location = new Point(171, 42);
-            cbCountry.ModalForm = null;
             cbCountry.Name = "cbCountry";
-            cbCountry.NullEnable = true;
             cbCountry.Size = new Size(212, 23);
             cbCountry.TabIndex = 4;
             cbCountry.Value = "";
@@ -169,17 +163,11 @@
             // 
             // sbCurrencyMain
             // 
-            sbCurrencyMain.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            sbCurrencyMain.AutoCompleteSource = AutoCompleteSource.ListItems;
-            sbCurrencyMain.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            sbCurrencyMain.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("sbCurrencyMain.ButtonsSettings.CustomButton.Icon"));
             sbCurrencyMain.ButtonsSettings.CustomButton.Visible = true;
             sbCurrencyMain.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencyMain.ButtonsSettings.ModalButton.Visible = true;
             sbCurrencyMain.Location = new Point(171, 72);
-            sbCurrencyMain.ModalForm = null;
             sbCurrencyMain.Name = "sbCurrencyMain";
-            sbCurrencyMain.NullEnable = true;
             sbCurrencyMain.Size = new Size(69, 23);
             sbCurrencyMain.TabIndex = 14;
             sbCurrencyMain.Value = "USD";
@@ -187,17 +175,11 @@
             // sbCurrencySalary
             // 
             sbCurrencySalary.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            sbCurrencySalary.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            sbCurrencySalary.AutoCompleteSource = AutoCompleteSource.ListItems;
-            sbCurrencySalary.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            sbCurrencySalary.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("sbCurrencySalary.ButtonsSettings.CustomButton.Icon"));
             sbCurrencySalary.ButtonsSettings.CustomButton.Visible = true;
             sbCurrencySalary.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencySalary.ButtonsSettings.ModalButton.Visible = true;
             sbCurrencySalary.Location = new Point(353, 72);
-            sbCurrencySalary.ModalForm = null;
             sbCurrencySalary.Name = "sbCurrencySalary";
-            sbCurrencySalary.NullEnable = true;
             sbCurrencySalary.Size = new Size(69, 23);
             sbCurrencySalary.TabIndex = 15;
             sbCurrencySalary.Value = "UZS";
@@ -205,17 +187,11 @@
             // sbCurrencyCross
             // 
             sbCurrencyCross.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            sbCurrencyCross.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            sbCurrencyCross.AutoCompleteSource = AutoCompleteSource.ListItems;
-            sbCurrencyCross.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            sbCurrencyCross.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("sbCurrencyCross.ButtonsSettings.CustomButton.Icon"));
             sbCurrencyCross.ButtonsSettings.CustomButton.Visible = true;
             sbCurrencyCross.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencyCross.ButtonsSettings.ModalButton.Visible = true;
             sbCurrencyCross.Location = new Point(539, 72);
-            sbCurrencyCross.ModalForm = null;
             sbCurrencyCross.Name = "sbCurrencyCross";
-            sbCurrencyCross.NullEnable = true;
             sbCurrencyCross.Size = new Size(69, 23);
             sbCurrencyCross.TabIndex = 16;
             sbCurrencyCross.Value = "UZS";
@@ -284,16 +260,16 @@
         private C1.Win.Input.C1Label lblName;
         private C1.Win.Input.C1TextBox txtName;
         private C1.Win.Input.C1Label lblCountry;
-        private Controls.SmartBox.SmartBox cbCountry;
+        private SmartLib.Base.SmartBox.SmartBox cbCountry;
         private C1.Win.Input.C1TextBox txtCountryCode;
         private C1.Win.Input.C1TextBox txtCurrency;
         private C1.Win.Input.C1Label lblCurrency;
         private Label lblCurrencyMain;
         private C1.Win.Input.C1Label lblCurrencySalary;
         private C1.Win.Input.C1Label lblCurrencyCross;
-        private Controls.SmartBox.SmartBox sbCurrencyMain;
-        private Controls.SmartBox.SmartBox sbCurrencySalary;
-        private Controls.SmartBox.SmartBox sbCurrencyCross;
+        private SmartLib.Base.SmartBox.SmartBox sbCurrencyMain;
+        private SmartLib.Base.SmartBox.SmartBox sbCurrencySalary;
+        private SmartLib.Base.SmartBox.SmartBox sbCurrencyCross;
         private C1.Win.Input.C1Button btnCancel;
         private C1.Win.Input.C1Button btnOk;
     }

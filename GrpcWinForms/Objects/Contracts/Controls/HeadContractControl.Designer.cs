@@ -43,7 +43,7 @@
             labelDateStart = new Label();
             labelDateStop = new Label();
             groupBoxMain = new GroupBox();
-            smartBoxCurrency = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
+            smartBoxCurrency = new SmartLib.Base.SmartBox.SmartBox(components);
             dateEditStart = new C1.Win.Calendar.C1DateEdit();
             dateEditStop = new C1.Win.Calendar.C1DateEdit();
             companySeller = new GrpcWinForms.Objects.Contragents.Components.CompanyDropDown(components);
@@ -219,16 +219,10 @@
             // smartBoxCurrency
             // 
             smartBoxCurrency.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            smartBoxCurrency.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            smartBoxCurrency.AutoCompleteSource = AutoCompleteSource.ListItems;
-            smartBoxCurrency.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            smartBoxCurrency.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("smartBoxCurrency.ButtonsSettings.CustomButton.Icon"));
             smartBoxCurrency.ButtonsSettings.CustomButton.Visible = true;
             smartBoxCurrency.ButtonsSettings.ModalButton.Visible = true;
             smartBoxCurrency.Location = new Point(645, 71);
-            smartBoxCurrency.ModalForm = null;
             smartBoxCurrency.Name = "smartBoxCurrency";
-            smartBoxCurrency.NullEnable = true;
             smartBoxCurrency.Size = new Size(94, 23);
             smartBoxCurrency.TabIndex = 6;
             smartBoxCurrency.Value = "";
@@ -385,7 +379,7 @@
         public Contragents.Components.CompanyDropDown companyBuyer;
         public C1.Win.Calendar.C1DateEdit dateEditStop;
         public C1.Win.Calendar.C1DateEdit dateEditStart;
-        public GrpcWinForms.Controls.SmartBox.SmartBox smartBoxCurrency;
+        public SmartLib.Base.SmartBox.SmartBox smartBoxCurrency;
         private Label lDocName;
         public TextBox tbDocName;
     }

@@ -34,9 +34,9 @@
             C1.Win.Input.ComboBoxItem comboBoxItem2 = new C1.Win.Input.ComboBoxItem();
             C1.Win.Input.ComboBoxItem comboBoxItem3 = new C1.Win.Input.ComboBoxItem();
             groupBox1 = new GroupBox();
-            smartBoxCreator = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
-            smartBoxExecutor = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
-            smartBoxInitiator = new GrpcWinForms.Controls.SmartBox.SmartBox(components);
+            smartBoxCreator = new SmartLib.Base.SmartBox.SmartBox(components);
+            smartBoxExecutor = new SmartLib.Base.SmartBox.SmartBox(components);
+            smartBoxInitiator = new SmartLib.Base.SmartBox.SmartBox(components);
             cbProjectType = new C1.Win.Input.C1ComboBox();
             label1 = new Label();
             labelExecutor = new Label();
@@ -74,48 +74,30 @@
             // smartBoxCreator
             // 
             smartBoxCreator.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            smartBoxCreator.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            smartBoxCreator.AutoCompleteSource = AutoCompleteSource.ListItems;
-            smartBoxCreator.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            smartBoxCreator.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("smartBoxCreator.ButtonsSettings.CustomButton.Icon"));
             smartBoxCreator.ButtonsSettings.CustomButton.Visible = true;
             smartBoxCreator.ButtonsSettings.ModalButton.Visible = true;
             smartBoxCreator.Location = new Point(644, 15);
-            smartBoxCreator.ModalForm = null;
             smartBoxCreator.Name = "smartBoxCreator";
-            smartBoxCreator.NullEnable = true;
             smartBoxCreator.Size = new Size(90, 23);
             smartBoxCreator.TabIndex = 4;
             smartBoxCreator.Value = "";
             // 
             // smartBoxExecutor
             // 
-            smartBoxExecutor.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            smartBoxExecutor.AutoCompleteSource = AutoCompleteSource.ListItems;
-            smartBoxExecutor.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            smartBoxExecutor.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("smartBoxExecutor.ButtonsSettings.CustomButton.Icon"));
             smartBoxExecutor.ButtonsSettings.CustomButton.Visible = true;
             smartBoxExecutor.ButtonsSettings.ModalButton.Visible = true;
             smartBoxExecutor.Location = new Point(121, 15);
-            smartBoxExecutor.ModalForm = null;
             smartBoxExecutor.Name = "smartBoxExecutor";
-            smartBoxExecutor.NullEnable = true;
             smartBoxExecutor.Size = new Size(90, 23);
             smartBoxExecutor.TabIndex = 1;
             smartBoxExecutor.Value = "";
             // 
             // smartBoxInitiator
             // 
-            smartBoxInitiator.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
-            smartBoxInitiator.AutoCompleteSource = AutoCompleteSource.ListItems;
-            smartBoxInitiator.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.Contains;
-            smartBoxInitiator.ButtonsSettings.CustomButton.Icon = new C1.Framework.C1BitmapIcon(null, new Size(16, 16), Color.Transparent, (Image)resources.GetObject("smartBoxInitiator.ButtonsSettings.CustomButton.Icon"));
             smartBoxInitiator.ButtonsSettings.CustomButton.Visible = true;
             smartBoxInitiator.ButtonsSettings.ModalButton.Visible = true;
             smartBoxInitiator.Location = new Point(288, 15);
-            smartBoxInitiator.ModalForm = null;
             smartBoxInitiator.Name = "smartBoxInitiator";
-            smartBoxInitiator.NullEnable = true;
             smartBoxInitiator.Size = new Size(90, 23);
             smartBoxInitiator.TabIndex = 2;
             smartBoxInitiator.Value = "";
@@ -223,9 +205,9 @@
         private Label labelManagerType;
         private Label label1;
         public TextBox tbComment;
-        public GrpcWinForms.Controls.SmartBox.SmartBox smartBoxInitiator;
+        public SmartLib.Base.SmartBox.SmartBox smartBoxInitiator;
         public C1.Win.Input.C1ComboBox cbProjectType;
-        public GrpcWinForms.Controls.SmartBox.SmartBox smartBoxCreator;
-        public GrpcWinForms.Controls.SmartBox.SmartBox smartBoxExecutor;
+        public SmartLib.Base.SmartBox.SmartBox smartBoxCreator;
+        public SmartLib.Base.SmartBox.SmartBox smartBoxExecutor;
     }
 }

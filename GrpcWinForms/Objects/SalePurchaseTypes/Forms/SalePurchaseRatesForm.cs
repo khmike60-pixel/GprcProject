@@ -29,7 +29,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
 
         #region Объекты формы
 
-        public int TypeId => cbName.SelectedIndex;
+        public int TypeId => cbName.SelectedId;
         public DateTime DateStart => periodBox.Period.From;
         public DateTime DateEnd => periodBox.Period.To;
         public string CountryCode { get; set; }

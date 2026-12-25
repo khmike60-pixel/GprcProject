@@ -12,7 +12,6 @@ using GrpcCommonNet.Proto.Utils;
 using GrpcWinForms.Controls.CompanyDropDown;
 using GrpcWinForms.Controls.PeriodControl;
 using GrpcWinForms.Controls.TreeBox;
-using GrpcWinForms.Controls.SmartBox;
 using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Objects.Contracts.Forms;
@@ -89,10 +88,8 @@ namespace GrpcWinForms.Objects.Test
                 {
                     currencyItems.Add(new CurrencyItemBox() { Id = item.Id, Name = item.Abbrev });
                 }
-                sbCurrency.DataSource = currencyItems;
-
-                sbCurrency.DataMember = "Name";
-                sbCurrency.Text = currency.Abbrev;
+                sbCurrency.ItemsSource = currencyItems;
+                sbCurrency.SelectedValue = currency.Id;
 
 
             }

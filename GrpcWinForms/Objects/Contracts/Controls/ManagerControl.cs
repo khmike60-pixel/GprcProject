@@ -59,10 +59,11 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
 
             }
             // Инициатор, Исполнитель, Создатель
-            smartBoxInitiator.SetSelectedItemBox(_contract.Initiator, "Id");
-            smartBoxExecutor.SetSelectedItemBox(_contract.Executor, "Id");
+            // список может быть ещё не загружен — SetSelected показывает текст, Id найдётся после загрузки
+            smartBoxInitiator.SetSelected(_contract.Initiator?.Id ?? 0, _contract.Initiator?.Name);
+            smartBoxExecutor.SetSelected(_contract.Executor?.Id ?? 0, _contract.Executor?.Name);
             if (_contract.Audit == null) _contract.Audit = new GrpcCommonNet.Library.Common.AuditInfo();
-            smartBoxCreator.SetSelectedItemBox(_contract.Audit.CreateBy, "Id");
+            smartBoxCreator.SetSelected(_contract.Audit.CreateUserid, _contract.Audit.CreateBy);
 
             // Менеджерский тип
             cbProjectType.Items.Clear();
@@ -102,19 +103,27 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
                     GrpcClients.GrpcClients.Contragent.ShortListContragentAsync(request).ResponseAsync
                 );
 
-                ContragentsShortForm form = new ContragentsShortForm()
+                // Инициатор и исполнитель — сотрудники с префиксом; в поле — префикс
+                var persons = response.Contragents.ToList();
+                foreach (var box in new[] { smartBoxInitiator, smartBoxExecutor })
                 {
-                    DialogMode = true,
-                    TypeFilter = GrpcCommonNet.Library.Common.ContragentTypeFilter.PersonFilter,
-                    ContragentTypeEnable = false,
-                    CheckedPrefixEnable = false,
-                    CheckedPrefix = true
-                };
-                smartBoxInitiator.DataSourceList(response.Contragents, "Prefix");
-                smartBoxExecutor.DataSourceList(response.Contragents, "Prefix");
-
-                smartBoxInitiator.SetModalForm(form);
-                smartBoxExecutor.SetModalForm(form);
+                    box.ValueMember = "Id";
+                    box.DisplayMember = "Prefix";
+                    box.Columns.Clear();
+                    box.AddFixedColumn()
+                       .AddColumn("Prefix", "Префикс", 70)
+                       .AddColumn("Name", "ФИО", footer: true);
+                    box.MinDropDownWidth = 300;
+                    box.ModalFormFactory = () => new ContragentsShortForm()
+                    {
+                        DialogMode = true,
+                        TypeFilter = GrpcCommonNet.Library.Common.ContragentTypeFilter.PersonFilter,
+                        ContragentTypeEnable = false,
+                        CheckedPrefixEnable = false,
+                        CheckedPrefix = true
+                    };
+                    box.ItemsSource = persons;
+                }
 
                 UserFilterRequest request1 = new UserFilterRequest()
                 {
@@ -124,9 +133,14 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
                     GrpcClients.GrpcClients.User.GetListUserAsync(request1).ResponseAsync
                 );
 
-                UsersForm form1 = new UsersForm() { DialogMode = true };
-                smartBoxCreator.DataSourceList(response1.Users, "Contragent.Name");
-                smartBoxCreator.SetModalForm(form1);
+                smartBoxCreator.ValueMember = "Id";
+                smartBoxCreator.DisplayMember = "Contragent.Name";
+                smartBoxCreator.Columns.Clear();
+                smartBoxCreator.AddFixedColumn()
+                               .AddColumn("Contragent.Name", "Пользователь", footer: true);
+                smartBoxCreator.MinDropDownWidth = 250;
+                smartBoxCreator.ModalFormFactory = () => new UsersForm() { DialogMode = true };
+                smartBoxCreator.ItemsSource = response1.Users.ToList();
 
             }
             catch (Exception ex)

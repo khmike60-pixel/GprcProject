@@ -96,8 +96,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
                 comboBoxContractType.Text = contract.TypeContract.Name.ToString();   // Тип договора
 
                 // Работа с валютой контракта
-                Currency curr = new Currency() { Id = contract.Currency.Id, Name = contract.Currency?.Abbrev };
-                smartBoxCurrency.SetSelectedItemBox(curr);
+                smartBoxCurrency.SetSelected(contract.Currency?.Id ?? 0, contract.Currency?.Abbrev);
 
                 companySeller.Text = contract.Seller?.Name;
                 companyBuyer.Text = contract.Buyer?.Name;
@@ -188,9 +187,15 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
             ListCurrencyResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.Currency.GetListCurrencyAsync(currencyRequest).ResponseAsync);
 
-            smartBoxCurrency.DataSourceList(response.Currencies, "Abbrev");
-            smartBoxCurrency.AutoSuggestMode = C1.Win.Input.AutoSuggestMode.StartsWith;
-            smartBoxCurrency.SetModalForm(new CurrenciesForm() { DialogMode = true });
+            smartBoxCurrency.ValueMember = "Id";
+            smartBoxCurrency.DisplayMember = "Abbrev";
+            smartBoxCurrency.Columns.Clear();
+            smartBoxCurrency.AddFixedColumn()
+                            .AddColumn("Abbrev", "Код", 50)
+                            .AddColumn("Name", "Наименование", footer: true);
+            smartBoxCurrency.MinDropDownWidth = 250;
+            smartBoxCurrency.ModalFormFactory = () => new CurrenciesForm() { DialogMode = true };
+            smartBoxCurrency.ItemsSource = response.Currencies.ToList();
         }
     }
 
