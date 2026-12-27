@@ -30,6 +30,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml.Linq;
 using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms;
 
 namespace GrpcWinForms.Forms
 {
@@ -301,7 +302,7 @@ namespace GrpcWinForms.Forms
             string headCode = "WhDocuments";
             foreach (Form child in MdiChildren)
             {
-                if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode ) { child.Activate(); return; }
+                if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
             var f = new DocumentTypesForm { MdiParent = this, HeadCode = "WhDocuments" };
             f.Show();
@@ -388,6 +389,16 @@ namespace GrpcWinForms.Forms
                 Text = item.Text,
                 MdiParent = this
             };
+            f.ShowWithPermission();
+        }
+
+        private void TestFormToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is InventoryActForm_New) { child.Activate(); return; }
+            }
+            var f = new InventoryActForm_New() { MdiParent = this };
             f.ShowWithPermission();
         }
     }
