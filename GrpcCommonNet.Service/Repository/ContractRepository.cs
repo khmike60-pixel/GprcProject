@@ -491,6 +491,8 @@ public class ContractRepository
                     nodes.Add(FillNodeContract(rdr));
             }
 
+            await FillTreeStatusesAsync(conn, nodes);
+
             return nodes;
         }
         catch (Exception ex)
@@ -886,6 +888,47 @@ public class ContractRepository
             line.Supplier = new Contragent() { Id = rdr["SupplierId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["SupplierId"]) };
 
         return line;
+    }
+
+    /// <summary>
+    /// Статусы узлов дерева: Contract_Tree_Get статус не возвращает, поэтому он дочитывается
+    /// одним запросом из hubtrade.v_contracts по Id контрактов дерева.
+    /// </summary>
+    private static async Task FillTreeStatusesAsync(MySqlConnection conn, List<NodeContract> nodes)
+    {
+        List<int> ids = nodes.Select(n => n.Contract?.Id ?? 0).Where(id => id > 0).Distinct().ToList();
+        if (ids.Count == 0) return;
+
+        var statuses = new Dictionary<int, (DocumentStatus Status, Timestamp? Date)>();
+        string sql = "SELECT contract_id, DocumentStatus_Id, Status_Code, Status_Name, Status_Short, Status_Date " +
+                     "FROM hubtrade.v_contracts WHERE FIND_IN_SET(contract_id, @ids)";
+        using (MySqlCommand cmd = new MySqlCommand(sql, conn))
+        {
+            cmd.Parameters.AddWithValue("@ids", string.Join(",", ids));
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())
+            {
+                if (rdr["DocumentStatus_Id"] == DBNull.Value) continue;
+                var status = new DocumentStatus()
+                {
+                    Id = Convert.ToInt32(rdr["DocumentStatus_Id"]),
+                    Code = rdr["Status_Code"] == DBNull.Value ? "" : rdr["Status_Code"].ToString() ?? "",
+                    Name = rdr["Status_Name"] == DBNull.Value ? "" : rdr["Status_Name"].ToString() ?? "",
+                    Short = rdr["Status_Short"] == DBNull.Value ? "" : rdr["Status_Short"].ToString() ?? ""
+                };
+                Timestamp? date = rdr["Status_Date"] == DBNull.Value ? null
+                    : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr["Status_Date"]), DateTimeKind.Local).ToUniversalTime());
+                statuses[Convert.ToInt32(rdr["contract_id"])] = (status, date);
+            }
+        }
+
+        foreach (NodeContract node in nodes)
+        {
+            if (node.Contract == null || !statuses.TryGetValue(node.Contract.Id, out var s)) continue;
+            node.Contract.Status = s.Status.Clone();
+            node.Contract.Status.DocumentTypeId = node.Contract.TypeContract?.Id ?? 0;
+            if (s.Date != null) node.Contract.StatusDate = s.Date;
+        }
     }
 
     private NodeContract FillNodeContract(DbDataReader rdr)

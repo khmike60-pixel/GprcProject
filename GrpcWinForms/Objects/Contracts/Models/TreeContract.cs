@@ -35,6 +35,10 @@ namespace GrpcWinForms.Objects.Contracts.Models
         public int? Contract_RootId { get; set; }
         public string State {  get; set; }
 
+        /// <summary>Текст статуса для колонки списка: только краткое имя (пустое — пустая ячейка).</summary>
+        public static string StatusText(DocumentStatus? status)
+            => status?.Short ?? "";
+
         public TreeContract FromNodeContract(NodeContract node)
         {
             TreeContract treeContract = new TreeContract()
@@ -63,7 +67,7 @@ namespace GrpcWinForms.Objects.Contracts.Models
                 TypeCode = node.Contract.TypeContract.Code,
                 TypeForm = node.Contract.TypeContract.Form,
                 Contract_RootId = node.Contract.RootId,
-                State = ""                                                          // Статусы контрактов переходят на общую схему
+                State = StatusText(node.Contract.Status)
             };
             return treeContract;
         }

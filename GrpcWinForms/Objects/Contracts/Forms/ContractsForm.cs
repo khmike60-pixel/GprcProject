@@ -94,7 +94,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         "contract.seller", "contract.buyer",
                         "contract.number", "contract.date", "contract.expiration_date", "contract.currency",
                         "contract.department", "contract.sum", "contract.type_contract",
-                        "contract.state", "doc_name"
+                        "contract.status", "contract.status_date", "doc_name"
                     }
                 };
                 // Вызов через обёртку, которая сама обрабатывает RpcException(Unathenticated) и повторную авторизацию
@@ -556,7 +556,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         newtreeContract.Seller = e.Contract.Seller?.Name;
                         newtreeContract.Buyer = e.Contract.Buyer?.Name;
                         newtreeContract.Sum = MyConvert.ToDecimal(e.Contract.Sum);
-                        newtreeContract.State = "";                                     // Статусы контрактов переходят на общую схему
+                        newtreeContract.State = TreeContract.StatusText(e.Contract.Status);
 
                         row = foundNode.Row.Index;
                         if (row == currentRow)
@@ -581,7 +581,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         newtreeContract.ContractDate = e.Contract.Date.ToDateTime();
                         newtreeContract.DateExpiried = e.Contract.ExpirationDate?.ToDateTime();
                         newtreeContract.Seller = e.Contract.Seller?.Name;
-                        newtreeContract.State = "";
+                        newtreeContract.State = TreeContract.StatusText(e.Contract.Status);
                         newtreeContract.Type = e.Contract.TypeContract?.Name;
                         newtreeContract.TypeCode = e.Contract.TypeContract?.Code;
                         newtreeContract.TypeForm = e.Contract.TypeContract?.Form;
