@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType__RebuildSubtree`(IN p_id INT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`DocType__RebuildSubtree`(IN p_id INT)
 begin
 -- ---------------------------------------------------------------------
 -- Пересчёт ids/Parents у узла и всех его потомков (внутренняя).
@@ -6,7 +6,7 @@ begin
 -- Транзакцией не управляет: вызывается из DocType_Create,
 -- DocType_Update, DocType_Move, DocType_Rename.
 -- ---------------------------------------------------------------------
-  UPDATE cwatis.documenttypes d
+  UPDATE hubtrade.documenttypes d
   JOIN (
     WITH RECURSIVE t AS (
       SELECT n.DocumentType_Id AS id,
@@ -14,14 +14,14 @@ begin
                      CONCAT(p.ids, ',', n.DocumentType_Id)) AS CHAR(1000)) AS path,
              CAST(IF(p.DocumentType_Id IS NULL, n.DocumentType_Name,
                      CONCAT(p.Parents, ' \\ ', n.DocumentType_Name)) AS CHAR(10000)) AS names
-        FROM cwatis.documenttypes n
-        LEFT JOIN cwatis.documenttypes p ON p.DocumentType_Id = n.ParentId
+        FROM hubtrade.documenttypes n
+        LEFT JOIN hubtrade.documenttypes p ON p.DocumentType_Id = n.ParentId
        WHERE n.DocumentType_Id = p_id
       UNION ALL
       SELECT c.DocumentType_Id,
              CONCAT(t.path, ',', c.DocumentType_Id),
              CONCAT(t.names, ' \\ ', c.DocumentType_Name)
-        FROM cwatis.documenttypes c
+        FROM hubtrade.documenttypes c
         JOIN t ON c.ParentId = t.id
     )
     SELECT id, path, names FROM t

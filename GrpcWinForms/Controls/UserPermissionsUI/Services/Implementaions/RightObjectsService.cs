@@ -17,7 +17,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Services.Implementaions
         //private IMapper<DataRow, RightObjectTreeModel> _rightObjectTreeMapper;
         private readonly PermissionDbSources _dbSources = new()
         {
-            LocalDbName = "cwatis",
+            LocalDbName = "hubtrade",
             GlobalDbName = "global_db"
         };
         private readonly string _sourceDbName;

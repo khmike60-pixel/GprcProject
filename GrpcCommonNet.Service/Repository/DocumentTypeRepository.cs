@@ -32,8 +32,8 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.CommandText = $@"
                     Select 
                         t.*, p.DocumentType_Name as ParentName
-                    FROM cwatis.documenttypes t
-                        left join cwatis.documenttypes p on p.documenttype_id = t.parentid
+                    FROM hubtrade.documenttypes t
+                        left join hubtrade.documenttypes p on p.documenttype_id = t.parentid
                     WHERE t.documenttype_id = @id;
                 ";
                 cmd.Parameters.AddWithValue("id", id);   
@@ -59,7 +59,7 @@ namespace GrpcCommonNet.Service.Repository
                 List<DocumentType> docTypes = new List<DocumentType>();
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocType_GetBranch",conn);
+                using var cmd = new MySqlCommand("hubtrade.DocType_GetBranch",conn);
                 cmd.CommandType = System.Data.CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("Code", head);
 
@@ -85,7 +85,7 @@ namespace GrpcCommonNet.Service.Repository
                 List<DocumentType> docTypes = new List<DocumentType>();
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocType_GetChilds", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocType_GetChilds", conn);
                 cmd.CommandType = System.Data.CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("Code", head);
 
@@ -105,7 +105,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Создание типа через cwatis.DocType_Create: одна транзакция, пути ids/Parents заполняет процедура.
+        /// Создание типа через hubtrade.DocType_Create: одна транзакция, пути ids/Parents заполняет процедура.
         /// Тип создаётся под любым узлом, код — из запроса.
         /// </summary>
         public async Task<DocumentType> CreateDocumentTypeAsync(DocumentType documentType)
@@ -114,7 +114,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocType_Create", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocType_Create", conn);
                 cmd.CommandType = System.Data.CommandType.StoredProcedure;
 
                 cmd.Parameters.AddWithValue("p_parent_id", DbNullIfZero(documentType.Parent?.Id ?? 0));
@@ -132,6 +132,7 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
                 cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
                 cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
+                cmd.Parameters.AddWithValue("p_doc_kind", DbNullIfEmpty(documentType.DocKind));   // учитывается только у типа в корне
                 var pId = cmd.Parameters.Add("p_id", MySqlDbType.Int32);
                 pId.Direction = System.Data.ParameterDirection.Output;
 
@@ -149,7 +150,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Изменение типа через cwatis.DocType_Update: одна транзакция; при смене названия
+        /// Изменение типа через hubtrade.DocType_Update: одна транзакция; при смене названия
         /// процедура пересчитывает Parents у всего поддерева.
         /// Не меняет родителя — для этого MoveDocumentTypeAsync.
         /// </summary>
@@ -159,7 +160,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocType_Update", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocType_Update", conn);
                 cmd.CommandType = System.Data.CommandType.StoredProcedure;
 
                 cmd.Parameters.AddWithValue("p_id", documentType.Id);
@@ -177,6 +178,7 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
                 cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
                 cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
+                cmd.Parameters.AddWithValue("p_doc_kind", DbNullIfEmpty(documentType.DocKind));   // учитывается только у типа в корне
 
                 // Процедура возвращает тип в том же виде, что GetByIdAsync (t.*, ParentName)
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -192,7 +194,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Перенос типа со всем поддеревом через cwatis.DocType_Move: процедура проверяет цикл
+        /// Перенос типа со всем поддеревом через hubtrade.DocType_Move: процедура проверяет цикл
         /// и пересчитывает ids/Parents поддерева; правила видов проверяет триггер trg_documenttypes_bu.
         /// newParentId = 0 — перенос в корень.
         /// </summary>
@@ -204,10 +206,10 @@ namespace GrpcCommonNet.Service.Repository
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = $@"
-                    CALL cwatis.DocType_Move(@DocumentType_Id, @NewParentId);
+                    CALL hubtrade.DocType_Move(@DocumentType_Id, @NewParentId);
                     select t.*, p.DocumentType_Name as ParentName
-                    from cwatis.documenttypes t 
-                        left join cwatis.documenttypes p on p.DocumentType_Id = t.ParentId
+                    from hubtrade.documenttypes t 
+                        left join hubtrade.documenttypes p on p.DocumentType_Id = t.ParentId
                     where t.DocumentType_Id = @DocumentType_Id;
                 ";
                 cmd.Parameters.AddWithValue("DocumentType_Id", id);
@@ -225,7 +227,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Удаление одного типа через cwatis.DocType_Delete.
+        /// Удаление одного типа через hubtrade.DocType_Delete.
         /// false — записи нет. Если тип не удалён (есть подчинённые типы или ссылки из документов) — исключение.
         /// </summary>
         public async Task<bool> DeleteByIdAsync(int id)
@@ -237,13 +239,13 @@ namespace GrpcCommonNet.Service.Repository
 
                 using (var check = conn.CreateCommand())
                 {
-                    check.CommandText = "SELECT COUNT(*) FROM cwatis.documenttypes WHERE DocumentType_Id = @Id";
+                    check.CommandText = "SELECT COUNT(*) FROM hubtrade.documenttypes WHERE DocumentType_Id = @Id";
                     check.Parameters.AddWithValue("@Id", id);
                     if (Convert.ToInt32(await check.ExecuteScalarAsync()) == 0)
                         return false;
                 }
 
-                var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocType_Delete", new[] { id });
+                var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.DocType_Delete", new[] { id });
                 if (undeleted.Count > 0)
                     throw new InvalidOperationException("Тип документа не удалён: у него есть подчинённые типы или на него ссылаются документы");
                 return true;
@@ -256,7 +258,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Групповое удаление одним вызовом cwatis.DocType_Delete.
+        /// Групповое удаление одним вызовом hubtrade.DocType_Delete.
         /// Родитель и его потомки из одного списка удаляются за раз.
         /// Возвращает не удалённые id (причина пока не передаётся).
         /// </summary>
@@ -266,7 +268,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocType_Delete", ids);
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.DocType_Delete", ids);
             }
             catch (Exception ex)
             {
@@ -303,6 +305,8 @@ namespace GrpcCommonNet.Service.Repository
             docType.KindId = rdr["KindId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["KindId"]);
             docType.BaseTypeId = HasColumn(rdr, "Base_Type_Id") && rdr["Base_Type_Id"] != DBNull.Value
                 ? Convert.ToInt32(rdr["Base_Type_Id"]) : 0;
+            docType.DocKind = HasColumn(rdr, "Doc_Kind") && rdr["Doc_Kind"] != DBNull.Value
+                ? rdr["Doc_Kind"].ToString() ?? "" : "";
 
             // Утверждение: заполняется, если есть хоть одно из полей, иначе Update затрёт его
             if (rdr["Approved_UserId"] != DBNull.Value || rdr["Approved_By"] != DBNull.Value || rdr["Approved_Date"] != DBNull.Value)

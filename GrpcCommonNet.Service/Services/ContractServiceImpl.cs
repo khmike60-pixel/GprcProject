@@ -132,9 +132,9 @@ public class ContractServiceImpl : ContractServices.ContractServicesBase
         {
             Contract _contract = new();
             if (request.FieldMask == null || request.FieldMask.Paths.Count == 0)
-                _contract = await _repo.UpdateContractAsync(request.Contract);
+                _contract = await _repo.UpdateContractAsync(request.Contract, userData);
             else
-                _contract = await _repo.UpdateContractAsync(request);
+                _contract = await _repo.UpdateContractAsync(request, userData);
 
             return new ContractResponse() { Contract = _contract, Result = new Result { Status = Status.Ok } };
 
@@ -158,7 +158,7 @@ public class ContractServiceImpl : ContractServices.ContractServicesBase
                  CreateBy = userData.UserCode,
                  CreateUserid = userData.UserId == String.Empty ? 0 : Convert.ToInt32(userData.UserId)
             };
-            Contract _contract = await _repo.CreateContractAsync(request.Contract);
+            Contract _contract = await _repo.CreateContractAsync(request.Contract, userData);
             return new ContractResponse() { Contract = _contract, Result = new Result { Status = Status.Ok } };
 
         }

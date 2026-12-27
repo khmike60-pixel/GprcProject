@@ -1,4 +1,4 @@
-using Grpc.Core;
+﻿using Grpc.Core;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.DocumentStatus;
 using GrpcCommonNet.Service.Models;
@@ -62,7 +62,7 @@ namespace GrpcCommonNet.Service.Services
 
             try
             {
-                DocumentStatus? updated = await _repo.UpdateAsync(request.DocumentStatus);
+                DocumentStatus? updated = await _repo.UpdateAsync(request.DocumentStatus, request.ViewTypeId);
                 return updated == null
                     ? new DocumentStatusResponse { Result = new Result { Status = Status.NotFound, Message = "Статус документа не найден" } }
                     : new DocumentStatusResponse { Result = new Result { Status = Status.Ok }, DocumentStatus = updated };
@@ -117,7 +117,8 @@ namespace GrpcCommonNet.Service.Services
             try
             {
                 var response = new ListDocumentStatusTransitionResponse();
-                response.Transitions.AddRange(await _repo.SetTransitionsAsync(request.FromStatusId, request.ToStatusIds));
+                response.Transitions.AddRange(await _repo.SetTransitionsAsync(
+                    request.ViewTypeId, request.FromStatusId, request.ToStatusIds, request.SystemStatusIds));
                 response.Result = new Result { Status = Status.Ok };
                 return response;
             }
@@ -128,10 +129,62 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
-        private void LogCall(string method, object request, ServerCallContext context)
+        public override async Task<DocumentStatusInfoResponse> GetDocumentStatusInfo(DocumentStatusRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(GetDocumentStatusInfo), request, context);
+
+            try
+            {
+                var info = await _repo.GetStatusInfoAsync(request.DocumentId, request.ViewTypeId);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.Ok }, Info = info };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<DocumentStatusInfoResponse> SetDocumentStatus(SetStatusRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(SetDocumentStatus), request, context);
+
+            try
+            {
+                var info = await _repo.SetStatusAsync(request, user);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.Ok }, Info = info };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DocumentStatusInfoResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<RevertStatusResponse> RevertDocumentStatus(RevertStatusRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(RevertDocumentStatus), request, context);
+
+            try
+            {
+                var (updated, deleted) = await _repo.RevertStatusAsync(request, user);
+                var response = new RevertStatusResponse { Result = new Result { Status = Status.Ok } };
+                response.UpdatedIds.AddRange(updated);
+                response.DeletedIds.AddRange(deleted);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RevertStatusResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        private UserData LogCall(string method, object request, ServerCallContext context)
         {
             UserData userData = new UserData().GetUserData(context);
             _logger.LogDebug($"{method} called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+            return userData;
         }
     }
 }

@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`Contract_Tree_Get`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`Contract_Tree_Get`(
 	in _Start DATE, 
 	in _End DATE, 
 	in _WithAgreement bool, 
@@ -6,7 +6,11 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`Contract_Tree_Get`(
 	in _SellerId int
 )
 begin
-	
+-- ---------------------------------------------------------------------
+-- Дерево контрактов (рамочные, контракты, допсоглашения) за период.
+-- Читает v_contracts: реестр документов + contracts с прежними именами колонок.
+-- Используется: ContractRepository.GetTreeNodesAsync
+-- ---------------------------------------------------------------------
 	WITH RECURSIVE contract_tree AS (
 		-- Базовый уровень: корневые контракты (contract_rootid IS NULL)
 		SELECT 
@@ -39,8 +43,8 @@ begin
 			c.contract_id AS root_id,
 			c.contract_date AS root_date,
 			CAST(c.contract_id AS CHAR(1000)) AS path
-		FROM cwatis.contracts c
-		LEFT JOIN cwatis.DocumentTypes dt ON c.DocumentType_Id = dt.DocumentType_Id
+		FROM hubtrade.v_contracts c
+		LEFT JOIN hubtrade.documenttypes dt ON c.DocumentType_Id = dt.DocumentType_Id
 		LEFT JOIN global_db.rfr_currency cu ON cu.CurrencyId = c.CurrencyId
 		WHERE c.contract_rootid IS NULL
 			AND c.contract_Date >= _Start 
@@ -80,8 +84,8 @@ begin
 			ct.root_date,
 			CONCAT(ct.path, '/', c.contract_id) AS path
 		FROM contract_tree ct
-		INNER JOIN cwatis.contracts c ON c.contract_rootid = ct.node_id
-		LEFT JOIN cwatis.DocumentTypes dt ON c.DocumentType_Id = dt.DocumentType_Id
+		INNER JOIN hubtrade.v_contracts c ON c.contract_rootid = ct.node_id
+		LEFT JOIN hubtrade.documenttypes dt ON c.DocumentType_Id = dt.DocumentType_Id
 		LEFT JOIN global_db.rfr_currency cu ON cu.CurrencyId = c.CurrencyId
 		WHERE ct.tree_level < 10
 	),

@@ -52,7 +52,7 @@ namespace GrpcWinForms.Forms
         void InitializePermissions()
         {
             GlobalConfig.Enabled = true;
-            GlobalConfig.LocalDataBase = "cwatis";
+            GlobalConfig.LocalDataBase = "hubtrade";
             GlobalConfig.GlobalDataBase = "global_db";
             GlobalConfig.SubjectId = MainClass.User.Id;
         }
@@ -62,7 +62,7 @@ namespace GrpcWinForms.Forms
             try
             {
                 GrpcWinForms.Controls.PermissionManager.GlobalConfig.Enabled = true;
-                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalDataBase = "cwatis";
+                GrpcWinForms.Controls.PermissionManager.GlobalConfig.LocalDataBase = "hubtrade";
                 GrpcWinForms.Controls.PermissionManager.GlobalConfig.GlobalDataBase = "global_db";
 
                 GetSubjectsRequest request = new GetSubjectsRequest() { DbName = GlobalConfig.LocalDataBase };

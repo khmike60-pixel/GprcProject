@@ -93,13 +93,14 @@ begin
   ELSE
     -- Склады: нет незавершённых документов между ними
     SELECT CONCAT('Между складами есть незавершённые документы: ',
-                  GROUP_CONCAT(CONCAT('№ ', d.WhDocument_Number) SEPARATOR ', '),
+                  GROUP_CONCAT(CONCAT('№ ', IFNULL(d.Doc_Number, d.Doc_Id)) SEPARATOR ', '),
                   '. Исполните или отмените их') INTO v_msg
-      FROM cwatis.wh_documents d
+      FROM hubtrade.doc_registry d
+      JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = d.DocumentStatus_Id
       JOIN JSON_TABLE(CONCAT('[', v_ids, ',', p_main_id, ']'), '$[*]' COLUMNS (id INT PATH '$')) a ON a.id = d.LocationFrom_Id
       JOIN JSON_TABLE(CONCAT('[', v_ids, ',', p_main_id, ']'), '$[*]' COLUMNS (id INT PATH '$')) b ON b.id = d.LocationTo_Id
      WHERE d.LocationFrom_Id <> d.LocationTo_Id
-       AND IFNULL(d.Status_Code, '') NOT IN ('EXECUTED', 'REJECTED', 'CANCELLED')
+       AND s.DocumentStatus_Code NOT IN ('EXECUTED', 'REJECTED', 'CANCELLED')
     HAVING COUNT(*) > 0;
     IF v_msg IS NOT NULL THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
@@ -142,8 +143,8 @@ begin
      WHERE location_ParentId = v_id;
 
     -- Точки остатков на одну дату по одному товару: складываем в строку основной
-    UPDATE cwatis.wh_balance_register m
-      JOIN cwatis.wh_balance_register x
+    UPDATE hubtrade.wh_balance_register m
+      JOIN hubtrade.wh_balance_register x
         ON x.Location_Id = v_id
        AND x.MGoodGroupId = m.MGoodGroupId
        AND x.BalanceReg_DateTime = m.BalanceReg_DateTime
@@ -152,8 +153,8 @@ begin
      WHERE m.Location_Id = p_main_id;
 
     DELETE x
-      FROM cwatis.wh_balance_register x
-      JOIN cwatis.wh_balance_register m
+      FROM hubtrade.wh_balance_register x
+      JOIN hubtrade.wh_balance_register m
         ON m.Location_Id = p_main_id
        AND m.MGoodGroupId = x.MGoodGroupId
        AND m.BalanceReg_DateTime = x.BalanceReg_DateTime

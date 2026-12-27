@@ -10,7 +10,7 @@ namespace GrpcCommonNet.Service.Services
 {
     /// <summary>
     /// Складские документы. Create, Update и методы строк возвращают документ,
-    /// перечитанный из БД после сохранения; SetWhDocumentStatuses — перечитанные отметки статусов.
+    /// перечитанный из БД после сохранения. Статусы — общие процедуры реестра (Doc_*).
     /// </summary>
     [Authorize]
     public class WhDocumentServiceImpl : WhDocumentServices.WhDocumentServicesBase
@@ -145,7 +145,7 @@ namespace GrpcCommonNet.Service.Services
             UserData user = LogCall(nameof(RevertWhDocumentStatus), request, context);
             try
             {
-                var (updated, deleted) = await _repo.RevertStatusAsync(request.DocumentId, request.ExpectedCode, user);
+                var (updated, deleted) = await _repo.RevertStatusAsync(request.DocumentId, request.ExpectedStatusId, request.ExpectedCode, user);
                 var response = new RevertWhDocumentStatusResponse { Result = new Result { Status = Status.Ok } };
                 response.UpdatedIds.AddRange(updated);
                 response.DeletedIds.AddRange(deleted);

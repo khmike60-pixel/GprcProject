@@ -41,7 +41,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             DeleteObjectRight.Tag = "{\"name\": \"" + tagName + "\"}";
             
             // Добавить инициализацию презентера
-            var service = new RightObjectsService("cwatis"); 
+            var service = new RightObjectsService("hubtrade"); 
             var presenter = new RightObjectsManagerPresenter(this, service);
         }
 

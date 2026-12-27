@@ -37,7 +37,7 @@ namespace GrpcCommonNet.Service.Repository
                         e.*,
                         s.MCODE_SUBJ,
 	                    u.UserAbbrev 
-                    FROM cwatis.employees e 
+                    FROM hubtrade.employees e 
                         left join global_db.m_subject s on e.ID_M_SUBJ = s.ID_M_SUBJ
                         left join refers.m_user u on u.UserId = e.UserId
                     WHERE employee_id = {request.Id}
@@ -76,7 +76,7 @@ namespace GrpcCommonNet.Service.Repository
                         e.*,
                         s.MCODE_SUBJ,
 	                    u.UserAbbrev 
-                    FROM cwatis.employees e 
+                    FROM hubtrade.employees e 
                         left join global_db.m_subject s on e.ID_M_SUBJ = s.ID_M_SUBJ
                         left join refers.m_user u on u.UserId = e.UserId
                     WHERE 1 = 1
@@ -102,7 +102,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Создать нового сотрудника в cwatis
+        /// Создать нового сотрудника в hubtrade
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>
@@ -117,7 +117,7 @@ namespace GrpcCommonNet.Service.Repository
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = $@"
-                    INSERT INTO cwatis.employees
+                    INSERT INTO hubtrade.employees
                     ( e.UserId, e.ID_M_SUBJ )
                     VALUES
                     ( @UserId, @SubjectId );
@@ -125,7 +125,7 @@ namespace GrpcCommonNet.Service.Repository
                         e.*,
                         s.MCODE_SUBJ,
 	                    u.UserAbbrev 
-                    FROM cwatis.employees e 
+                    FROM hubtrade.employees e 
                         left join global_db.m_subject s on e.ID_M_SUBJ = s.ID_M_SUBJ
                         left join refers.m_user u on u.UserId = e.UserId
                     WHERE employee_id = LAST_INSERT_ID();
@@ -165,7 +165,7 @@ namespace GrpcCommonNet.Service.Repository
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = $@"
-                    UPDATE cwatis.employees e
+                    UPDATE hubtrade.employees e
                     set
                         e.UserId = @UserId, e.ID_M_SUBJ = @SubjectId
                     where e.Employee_Id = @Id;
@@ -173,7 +173,7 @@ namespace GrpcCommonNet.Service.Repository
                         e.*,
                         s.MCODE_SUBJ,
 	                    u.UserAbbrev 
-                    FROM cwatis.employees e 
+                    FROM hubtrade.employees e 
                         left join global_db.m_subject s on e.ID_M_SUBJ = s.ID_M_SUBJ
                         left join refers.m_user u on u.UserId = e.UserId
                     WHERE employee_id = @Id;
@@ -211,7 +211,7 @@ namespace GrpcCommonNet.Service.Repository
                 await conn.OpenAsync();
                 using var cmd = conn.CreateCommand();
                 cmd.CommandText = $@"
-                    DELETE FROM cwatis.employees e
+                    DELETE FROM hubtrade.employees e
                     where 1 = 1
                         and e.Employee_Id = {request.Id};
                 ";
@@ -250,8 +250,8 @@ namespace GrpcCommonNet.Service.Repository
                 }
                 if (parts.Count == 0) return deleted;
                 cmd.CommandText =
-                   $"DELETE IGNORE FROM cwatis.employees e WHERE e.Employee_Id IN ({string.Join(',', parts)}); " +
-                   $"SELECT GROUP_CONCAT(e.Employee_Id) FROM cwatis.employees e WHERE e.Employee_Id IN ({string.Join(',', parts)}); ";
+                   $"DELETE IGNORE FROM hubtrade.employees e WHERE e.Employee_Id IN ({string.Join(',', parts)}); " +
+                   $"SELECT GROUP_CONCAT(e.Employee_Id) FROM hubtrade.employees e WHERE e.Employee_Id IN ({string.Join(',', parts)}); ";
 
                 var rdr = await cmd.ExecuteReaderAsync();
 

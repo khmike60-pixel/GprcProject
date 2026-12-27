@@ -12,7 +12,7 @@
 --     одного типа; статус без переходов — финальный.
 -- Используется: DocumentStatusRepository, процедуры DocStatus_*
 -- =====================================================================
-CREATE TABLE IF NOT EXISTS cwatis.documentstatus_base (
+CREATE TABLE IF NOT EXISTS hubtrade.documentstatus_base (
   DocumentStatus_Code   VARCHAR(30)  NOT NULL COMMENT 'Код, который обрабатывает программа',
   Parent_Code           VARCHAR(30)  NULL     COMMENT 'Код родительского статуса; NULL — корень (DRAFT)',
   DocumentStatus_Name   VARCHAR(100) NOT NULL COMMENT 'Наименование по умолчанию',
@@ -21,11 +21,11 @@ CREATE TABLE IF NOT EXISTS cwatis.documentstatus_base (
   PRIMARY KEY (DocumentStatus_Code),
   KEY fk_docstatus_base_parent (Parent_Code),
   CONSTRAINT fk_docstatus_base_parent FOREIGN KEY (Parent_Code)
-    REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE
+    REFERENCES hubtrade.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Базовые статусы документов: коды, которые обрабатывает программа';
 
-CREATE TABLE IF NOT EXISTS cwatis.documentstatuses (
+CREATE TABLE IF NOT EXISTS hubtrade.documentstatuses (
   DocumentStatus_Id     INT          NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор статуса для типа документа',
   DocumentType_id       INT          NOT NULL COMMENT 'Тип документа (documenttypes.DocumentType_Id)',
   Parent_Status_Id      INT          NULL     COMMENT 'Родительский статус того же типа; NULL — корень (DRAFT)',
@@ -39,15 +39,15 @@ CREATE TABLE IF NOT EXISTS cwatis.documentstatuses (
   KEY fk_documentstatuses_base (DocumentStatus_Code),
   KEY ix_documentstatuses_parent (Parent_Status_Id),
   CONSTRAINT documentstatuses_documenttypes_FK FOREIGN KEY (DocumentType_id)
-    REFERENCES cwatis.documenttypes (DocumentType_Id) ON DELETE CASCADE ON UPDATE CASCADE,
+    REFERENCES hubtrade.documenttypes (DocumentType_Id) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT fk_documentstatuses_base FOREIGN KEY (DocumentStatus_Code)
-    REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+    REFERENCES hubtrade.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
   CONSTRAINT fk_documentstatuses_parent FOREIGN KEY (Parent_Status_Id)
-    REFERENCES cwatis.documentstatuses (DocumentStatus_Id) ON DELETE SET NULL
+    REFERENCES hubtrade.documentstatuses (DocumentStatus_Id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Статусы типов документов: копируются в дочерний тип при его создании';
 
-CREATE TABLE IF NOT EXISTS cwatis.documentstatus_transitions (
+CREATE TABLE IF NOT EXISTS hubtrade.documentstatus_transitions (
   Transition_Id  INT NOT NULL AUTO_INCREMENT,
   FromStatus_Id  INT NOT NULL COMMENT 'Текущий статус',
   ToStatus_Id    INT NOT NULL COMMENT 'Статус, в который можно перейти',
@@ -55,9 +55,9 @@ CREATE TABLE IF NOT EXISTS cwatis.documentstatus_transitions (
   UNIQUE KEY uq_transition (FromStatus_Id, ToStatus_Id),
   KEY ix_transition_to (ToStatus_Id),
   CONSTRAINT fk_transition_from FOREIGN KEY (FromStatus_Id)
-    REFERENCES cwatis.documentstatuses (DocumentStatus_Id) ON DELETE CASCADE,
+    REFERENCES hubtrade.documentstatuses (DocumentStatus_Id) ON DELETE CASCADE,
   CONSTRAINT fk_transition_to FOREIGN KEY (ToStatus_Id)
-    REFERENCES cwatis.documentstatuses (DocumentStatus_Id) ON DELETE CASCADE,
+    REFERENCES hubtrade.documentstatuses (DocumentStatus_Id) ON DELETE CASCADE,
   CONSTRAINT chk_transition_self CHECK (FromStatus_Id <> ToStatus_Id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3
   COMMENT='Разрешённые переходы статусов (оба статуса одного типа — проверяют процедуры)';

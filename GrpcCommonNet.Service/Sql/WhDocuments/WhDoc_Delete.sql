@@ -1,16 +1,18 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_Delete`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_Delete`(
   IN p_ids TEXT)
 begin
 -- ---------------------------------------------------------------------
--- Удаление складских документов по списку Id одним запросом.
+-- Удаление складских документов по списку Id.
 --   p_ids — Id через запятую: '12,15,20'.
---   * ВРЕМЕННО (скрипт 38): документы удаляются в любом статусе.
---   * Вместе с документом удаляются документы, которые система создала по нему
---     (у типа нет ручного перехода из DRAFT; ссылка Basis_Id) — приём с другого склада.
---   * Документ, на который ссылается другой документ (заявка, основание),
---     не удаляется: его пропускает DELETE IGNORE (внешний ключ).
---     ORDER BY Id DESC: ссылающийся документ удаляется раньше основания.
---   * Строки и история статусов удаляются каскадом.
+--   * ВРЕМЕННО (как в скрипте 38): документы удаляются в любом статусе.
+--   * Удаляются только документы вида WH (контракт этим списком не удалить).
+--   * Вместе с документом удаляются документы, которые система создала по
+--     нему (у типа нет ручного перехода из DRAFT; Basis_Id) — приём с
+--     другого склада.
+--   * Документ, на который ссылается другой документ (заявка, основание,
+--     контракт), не удаляется: его пропускает DELETE IGNORE (внешний ключ).
+--     Ссылающийся документ удаляется раньше (по убыванию Id).
+--   * Строки, ордера и история удаляются каскадом.
 --   * Id, которых нет в базе, считаются удалёнными.
 -- Результат: WhDocument_Id неудалённых документов.
 -- Используется: WhDocumentRepository.DeleteIdsAsync
@@ -22,24 +24,45 @@ begin
   END IF;
 
   IF v_ids <> '' THEN
-    -- Документы, созданные системой по удаляемым документам
-    DELETE IGNORE c
-      FROM cwatis.wh_documents c
-     WHERE c.Basis_Id IN (
-             SELECT j.id
-               FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
-       AND NOT EXISTS (SELECT 1 FROM cwatis.documenttype_transitions x
-                        WHERE x.DocumentType_Id = c.DocumentType_Id
-                          AND x.From_Code = 'DRAFT' AND x.Is_System = 0);
+    DROP TEMPORARY TABLE IF EXISTS tmp_whdoc_del;
+    CREATE TEMPORARY TABLE tmp_whdoc_del (Doc_Id INT NOT NULL PRIMARY KEY);
 
-    DELETE IGNORE FROM cwatis.wh_documents
-     WHERE WhDocument_Id IN (
-             SELECT j.id
-               FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
-     ORDER BY WhDocument_Id DESC;
+    INSERT IGNORE INTO tmp_whdoc_del (Doc_Id)
+    SELECT r.Doc_Id
+      FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
+      JOIN hubtrade.doc_registry r ON r.Doc_Id = j.id
+      JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id;
+
+    -- документы, созданные системой по удаляемым документам
+    INSERT IGNORE INTO tmp_whdoc_del (Doc_Id)
+    SELECT c.Doc_Id
+      FROM hubtrade.doc_registry c
+      JOIN hubtrade.wh_documents d ON d.WhDocument_Id = c.Doc_Id
+     WHERE c.Basis_Id IN (SELECT j.id FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
+       AND NOT EXISTS (SELECT 1 FROM hubtrade.documentstatus_transitions x
+                         JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = x.FromStatus_Id
+                        WHERE x.View_Type_Id = c.DocumentType_Id
+                          AND s.DocumentStatus_Code = 'DRAFT' AND x.Is_System = 0);
+
+    -- заявка, на которую ссылается документ не из списка (wh_documents.Request_Id),
+    -- не удаляется
+    DROP TEMPORARY TABLE IF EXISTS tmp_whdoc_del2;
+    CREATE TEMPORARY TABLE tmp_whdoc_del2 (Doc_Id INT NOT NULL PRIMARY KEY);
+    INSERT INTO tmp_whdoc_del2 (Doc_Id) SELECT Doc_Id FROM tmp_whdoc_del;
+    DELETE t FROM tmp_whdoc_del t
+      JOIN hubtrade.wh_documents q ON q.Request_Id = t.Doc_Id
+      LEFT JOIN tmp_whdoc_del2 k ON k.Doc_Id = q.WhDocument_Id
+     WHERE k.Doc_Id IS NULL;
+
+    DELETE IGNORE FROM hubtrade.doc_registry
+     WHERE Doc_Id IN (SELECT t.Doc_Id FROM tmp_whdoc_del t)
+     ORDER BY Doc_Id DESC;
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_whdoc_del;
+    DROP TEMPORARY TABLE IF EXISTS tmp_whdoc_del2;
   END IF;
 
-  SELECT d.WhDocument_Id
+  SELECT r.Doc_Id AS WhDocument_Id
     FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
-    JOIN cwatis.wh_documents d ON d.WhDocument_Id = j.id;
+    JOIN hubtrade.doc_registry r ON r.Doc_Id = j.id;
 END

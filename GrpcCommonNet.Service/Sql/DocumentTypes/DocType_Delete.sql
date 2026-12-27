@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`DocType_Delete`(IN p_ids TEXT)
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`DocType_Delete`(IN p_ids TEXT)
 begin
 -- ---------------------------------------------------------------------
 -- Удаление типов документов по списку Id одним запросом.
@@ -27,15 +27,15 @@ begin
     WITH RECURSIVE up AS (
       SELECT d.DocumentType_Id AS id, d.ParentId AS parent_id, 0 AS lvl
         FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
-        JOIN cwatis.documenttypes d ON d.DocumentType_Id = j.id
+        JOIN hubtrade.documenttypes d ON d.DocumentType_Id = j.id
       UNION ALL
       SELECT up.id, d.ParentId, up.lvl + 1
         FROM up
-        JOIN cwatis.documenttypes d ON d.DocumentType_Id = up.parent_id
+        JOIN hubtrade.documenttypes d ON d.DocumentType_Id = up.parent_id
     )
     SELECT id, MAX(lvl) FROM up GROUP BY id;
 
-    DELETE IGNORE FROM cwatis.documenttypes
+    DELETE IGNORE FROM hubtrade.documenttypes
      WHERE DocumentType_Id IN (
              SELECT j.id
                FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
@@ -46,5 +46,5 @@ begin
 
   SELECT d.DocumentType_Id
     FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
-    JOIN cwatis.documenttypes d ON d.DocumentType_Id = j.id;
+    JOIN hubtrade.documenttypes d ON d.DocumentType_Id = j.id;
 END

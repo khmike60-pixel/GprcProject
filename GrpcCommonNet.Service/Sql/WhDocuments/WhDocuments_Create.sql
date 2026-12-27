@@ -5,7 +5,7 @@
 -- Используется: (процедуры складских документов — будут добавлены)
 -- =====================================================================
 
-CREATE TABLE IF NOT EXISTS cwatis.wh_documents (
+CREATE TABLE IF NOT EXISTS hubtrade.wh_documents (
   WhDocument_Id            INT          NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор складского документа',
   DocumentType_Id          INT          NOT NULL COMMENT 'Тип документа (documenttypes)',
   Status_Code              VARCHAR(30)  NOT NULL DEFAULT 'DRAFT' COMMENT 'Текущий статус (documentstatus_base)',
@@ -46,21 +46,21 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_documents (
   KEY ix_whdoc_loc_from (LocationFrom_Id),
   KEY ix_whdoc_loc_to (LocationTo_Id),
   KEY ix_whdoc_currency (CurrencyId),
-  CONSTRAINT fk_whdoc_type     FOREIGN KEY (DocumentType_Id)   REFERENCES cwatis.documenttypes (DocumentType_Id),
-  CONSTRAINT fk_whdoc_status_code FOREIGN KEY (Status_Code) REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_whdoc_type     FOREIGN KEY (DocumentType_Id)   REFERENCES hubtrade.documenttypes (DocumentType_Id),
+  CONSTRAINT fk_whdoc_status_code FOREIGN KEY (Status_Code) REFERENCES hubtrade.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
   CONSTRAINT fk_whdoc_via      FOREIGN KEY (ViaContragent_Id)  REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_from     FOREIGN KEY (ContragentFrom_Id) REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_to       FOREIGN KEY (ContragentTo_Id)   REFERENCES global_db.m_subject (ID_M_SUBJ),
   CONSTRAINT fk_whdoc_loc_from FOREIGN KEY (LocationFrom_Id)   REFERENCES global_db.locations (location_id),
   CONSTRAINT fk_whdoc_loc_to   FOREIGN KEY (LocationTo_Id)     REFERENCES global_db.locations (location_id),
-  CONSTRAINT fk_whdoc_contract FOREIGN KEY (Contract_Id)       REFERENCES cwatis.contracts (contract_id),
-  CONSTRAINT fk_whdoc_request  FOREIGN KEY (Request_Id)        REFERENCES cwatis.wh_documents (WhDocument_Id),
-  CONSTRAINT fk_whdoc_basis    FOREIGN KEY (Basis_Id)          REFERENCES cwatis.wh_documents (WhDocument_Id),
+  CONSTRAINT fk_whdoc_contract FOREIGN KEY (Contract_Id)       REFERENCES hubtrade.contracts (contract_id),
+  CONSTRAINT fk_whdoc_request  FOREIGN KEY (Request_Id)        REFERENCES hubtrade.wh_documents (WhDocument_Id),
+  CONSTRAINT fk_whdoc_basis    FOREIGN KEY (Basis_Id)          REFERENCES hubtrade.wh_documents (WhDocument_Id),
   CONSTRAINT fk_whdoc_currency FOREIGN KEY (CurrencyId)        REFERENCES global_db.rfr_currency (CurrencyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Реестр складских документов';
 
-CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
+CREATE TABLE IF NOT EXISTS hubtrade.wh_document_lines (
   WhDocLine_Id       INT           NOT NULL AUTO_INCREMENT COMMENT 'Идентификатор строки',
   WhDocument_Id      INT           NOT NULL COMMENT 'Документ (wh_documents)',
   WhDocLine_Order    INT           NOT NULL COMMENT 'Порядковый номер строки (колонка №)',
@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
   UNIQUE KEY uq_whdocline_order (WhDocument_Id, WhDocLine_Order),
   KEY ix_whdocline_good (MGoodGroupId),
   KEY ix_whdocline_unit (UnitId),
-  CONSTRAINT fk_whdocline_doc  FOREIGN KEY (WhDocument_Id) REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
+  CONSTRAINT fk_whdocline_doc  FOREIGN KEY (WhDocument_Id) REFERENCES hubtrade.wh_documents (WhDocument_Id) ON DELETE CASCADE,
   CONSTRAINT fk_whdocline_good FOREIGN KEY (MGoodGroupId)  REFERENCES global_db.rfr_goods_tree (MGoodGroupId),
   CONSTRAINT fk_whdocline_unit FOREIGN KEY (UnitId)        REFERENCES global_db.rfr_units (UnitId),
   CONSTRAINT fk_whdocline_place_from FOREIGN KEY (PlaceFrom_Id) REFERENCES global_db.locations (location_id),
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS cwatis.wh_document_lines (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci
   COMMENT='Строки складских документов';
 
-CREATE TABLE IF NOT EXISTS cwatis.whdocument_status_history (
+CREATE TABLE IF NOT EXISTS hubtrade.whdocument_status_history (
   History_Id     INT          NOT NULL AUTO_INCREMENT,
   WhDocument_Id  INT          NOT NULL COMMENT 'Документ',
   View_Type_Id   INT          NULL     COMMENT 'Представление, из которого изменён статус',
@@ -112,10 +112,10 @@ CREATE TABLE IF NOT EXISTS cwatis.whdocument_status_history (
   KEY ix_wsh_from (From_Code),
   KEY ix_wsh_to (To_Code),
   KEY ix_wsh_user (create_userid),
-  CONSTRAINT fk_wsh_doc  FOREIGN KEY (WhDocument_Id) REFERENCES cwatis.wh_documents (WhDocument_Id) ON DELETE CASCADE,
-  CONSTRAINT fk_wsh_view FOREIGN KEY (View_Type_Id)  REFERENCES cwatis.documenttypes (DocumentType_Id) ON DELETE SET NULL,
-  CONSTRAINT fk_wsh_from FOREIGN KEY (From_Code)     REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
-  CONSTRAINT fk_wsh_to   FOREIGN KEY (To_Code)       REFERENCES cwatis.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_wsh_doc  FOREIGN KEY (WhDocument_Id) REFERENCES hubtrade.wh_documents (WhDocument_Id) ON DELETE CASCADE,
+  CONSTRAINT fk_wsh_view FOREIGN KEY (View_Type_Id)  REFERENCES hubtrade.documenttypes (DocumentType_Id) ON DELETE SET NULL,
+  CONSTRAINT fk_wsh_from FOREIGN KEY (From_Code)     REFERENCES hubtrade.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
+  CONSTRAINT fk_wsh_to   FOREIGN KEY (To_Code)       REFERENCES hubtrade.documentstatus_base (DocumentStatus_Code) ON UPDATE CASCADE,
   CONSTRAINT fk_wsh_user FOREIGN KEY (create_userid) REFERENCES refers.m_user (UserId) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3
   COMMENT='История статусов складского документа (только добавление)';

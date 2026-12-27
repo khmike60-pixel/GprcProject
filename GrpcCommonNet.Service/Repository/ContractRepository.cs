@@ -4,11 +4,10 @@ using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Proto.Utils;
 using GrpcCommonNet.Service.Models;
+using GrpcCommonNet.Service.Repository;
 using MySql.Data.MySqlClient;
 using Mysqlx.Crud;
 using MySqlX.XDevAPI.Common;
-using Org.BouncyCastle.Asn1.Ocsp;
-using Org.BouncyCastle.Crypto;
 using System;
 using System.Data;
 using System.Data.Common;
@@ -18,6 +17,12 @@ using System.Text;
 using System.Xml.Linq;
 using Contract = GrpcCommonNet.Library.Contract.Contract;
 
+/// <summary>
+/// Контракты: реестр документов (hubtrade.doc_registry) + contracts, contractlines.
+/// Чтение — через представление hubtrade.v_contracts (прежние имена колонок: contract_Number,
+/// contract_SellerId, Sum ...). Запись — процедуры Sql/Contracts/Contract_*, ContractLine_*.
+/// Статусы контракта — общие процедуры реестра (DocumentStatusServices: Get/Set/RevertDocumentStatus).
+/// </summary>
 public class ContractRepository
 {
     private readonly string _connectionString = "";
@@ -45,10 +50,10 @@ public class ContractRepository
                             -- u.Short,
                             cu.Abbrev, t.DocumentType_Name, t.DocumentType_Code as DocumentType_Code,
                             t.DocumentType_Form as DocumentType_Form
-                        FROM cwatis.contracts c 
+                        FROM hubtrade.v_contracts c 
                             LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-                            left join cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
-                            -- LEFT JOIN cwatis.contractlines l ON c.contract_id = l.contract_Id
+                            left join hubtrade.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
+                            -- LEFT JOIN hubtrade.contractlines l ON c.contract_id = l.contract_Id
                             -- LEFT JOIN global_db.rfr_units u ON l.UnitId = u.UnitId
                         WHERE 1=1
                             and c.contract_id = {id}";
@@ -85,10 +90,10 @@ public class ContractRepository
                     t.DocumentType_Name as DocumentType_Name, 
                     t.DocumentType_Code as DocumentType_Code,
                     t.DocumentType_Form as DocumentType_Form
-                FROM cwatis.contracts c 
+                FROM hubtrade.v_contracts c 
                     LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-                    left join cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
-                    left join cwatis.contractdocs cd on cd.contract_id = c.contract_id  
+                    left join hubtrade.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
+                    left join hubtrade.contractdocs cd on cd.contract_id = c.contract_id  
                 WHERE 1=1
                     and c.contract_id = {request.ContractId};
                 SELECT
@@ -100,7 +105,7 @@ public class ContractRepository
                     if(l.Operation = 'удалена', 0, l.contractline_sumvat) line_sum_vat, 
                     if(l.Operation = 'удалена', 0, l.contractline_sum) line_sum,
                     u.Short
-                FROM cwatis.contractlines l
+                FROM hubtrade.contractlines l
                     left join global_db.rfr_units u on l.UnitId = u.UnitId
                 where 1 = 1
                     and l.contract_id = {request.ContractId}
@@ -165,7 +170,7 @@ public class ContractRepository
                         PARTITION BY COALESCE(c.contract_rootid, c.contract_id) 
                         ORDER BY c.contract_date DESC, c.contract_id
                     ) AS rn
-                FROM cwatis.contracts c
+                FROM hubtrade.v_contracts c
             )
             select 
                 c.contract_id,
@@ -177,9 +182,9 @@ public class ContractRepository
                 c.contract_RootId as RootId,
                 cu.Abbrev as Abbrev,
                 c.*	
-            from cwatis.contracts c  
+            from hubtrade.v_contracts c  
                 right join curr_contracts curr on COALESCE(curr.contract_rootid, curr.contract_id) = c.contract_id
-                left join cwatis.documenttypes t on t.DocumentType_Id = c.DocumentType_Id
+                left join hubtrade.documenttypes t on t.DocumentType_Id = c.DocumentType_Id
                 left join global_db.rfr_currency cu ON cu.currencyId = c.currencyId
             where 1 = 1 
                 and c.contract_Date >= @startdate and c.contract_Date <= @enddate
@@ -197,8 +202,8 @@ public class ContractRepository
                 c.contract_RootId as RootId,
                 cu.Abbrev as Abbrev,
                 c.*
-            from cwatis.contracts c
-                left join cwatis.documenttypes t on t.DocumentType_Id = c.DocumentType_Id
+            from hubtrade.v_contracts c
+                left join hubtrade.documenttypes t on t.DocumentType_Id = c.DocumentType_Id
                 left join global_db.rfr_currency cu ON cu.currencyId = c.currencyId
             where 
                 1 = 1
@@ -238,7 +243,7 @@ public class ContractRepository
                 with root_contract as (
 	                select 
 		                COALESCE(c.contract_rootid, c.contract_id) root
-	                from cwatis.contracts c
+	                from hubtrade.v_contracts c
 	                where 1= 1 
 		                and c.contract_id = {id}
                     )
@@ -246,10 +251,10 @@ public class ContractRepository
 	                cu.Abbrev, 
 	                t.DocumentType_Name, t.DocumentType_Code as DocumentType_Code, t.DocumentType_Form as DocumentType_Form,
 	                c.*
-                from cwatis.contracts c 
+                from hubtrade.v_contracts c 
 	                left join root_contract r on COALESCE(c.contract_rootid, c.contract_id) = r.root
                     LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-	                LEFT JOIN cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
+	                LEFT JOIN hubtrade.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
                 where COALESCE(c.contract_rootid, c.contract_id) = r.root
                 order by c.contract_Date desc;
                 ";
@@ -270,290 +275,188 @@ public class ContractRepository
         }
     }
 
-    public async Task<Contract> UpdateContractAsync(Contract _contract)
+    // Чтение одного контракта после записи (реестр + contracts: hubtrade.v_contracts)
+    private const string ContractSelect = @"
+        SELECT
+            c.* ,
+            if(cd.ContractDoc_Id is not null, true, false) as haveDoc,
+            cu.Abbrev,
+            t.DocumentType_Name as DocumentType_Name,
+            t.DocumentType_Code as DocumentType_Code,
+            t.DocumentType_Form as DocumentType_Form
+        FROM hubtrade.v_contracts c
+            LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
+            left join hubtrade.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
+            left join hubtrade.contractdocs cd on cd.contract_id = c.contract_id
+        WHERE c.contract_id = @Id";
+
+    // Поля контракта для Contract_Update — прежние имена колонок (как MappingContract).
+    // Полное изменение (без маски): все, кроме расчётных счетов (их ставит процедура при смене
+    // продавца / покупателя) и аудита (отметку об изменении ставит процедура).
+    private static readonly string[] ContractAllFields =
     {
-        Contract contract = new Contract();
-        contract = _contract;
+        "DocumentType_Id", "contract_RootId", "contract_PreviousId",
+        "contract_SellerId", "contract_SellerName", "contract_SellerSignId",
+        "contract_BuyerId", "contract_BuyerName", "contract_BuyerSignId",
+        "contract_ShipperId", "contract_ShipperName", "contract_ConsigneeId", "contract_ConsigneeName",
+        "Initiator_Id", "Initiator_Name", "Executor_Id", "Executor_Name",
+        "contract_Date", "contract_ExpirationDate", "contract_Number", "contract_Name", "contract_DocName",
+        "CurrencyId", "CurrencyPaymentId", "Amount", "SumVat", "Sum", "IsVat", "VatPrc",
+        "contract_data", "SDid", "ProjectTypes", "TemplDoc_Id", "Comment", "Contract_SignPlaceId"
+    };
+
+    /// <summary>
+    /// Полное изменение контракта (Contract_Update со всеми полями, кроме расчётных счетов и аудита).
+    /// Возвращает контракт, перечитанный из БД.
+    /// </summary>
+    public async Task<Contract> UpdateContractAsync(Contract contract, UserData user)
+    {
         try
         {
-            using (var connection = new MySqlConnection(_connectionString))
-            {
-                using var conn = new MySqlConnection(_connectionString);
-                await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = @"
-                                    UPDATE cwatis.contracts set 
-                                        contract_RootId = @RootId, 
-                                        contract_PreviousId = @PrevId, 
-                                        contract_SellerId = @SellerId, contract_SellerName = @SellerName, contract_SellerSignId = @SellerSignId, contract_SellerBAccountId = @SellerBAcctId, 
-                                        contract_BuyerId = @BuyerId, contract_BuyerName = @BuyerName, contract_BuyerSignId = @BuyerSignId, contract_BuyerBAccountId = @BuyerBAcctId, 
-                                        contract_ShipperId = @ShipperId, contract_ShipperName = @ShipperName, 
-                                        contract_ConsigneeId = @ConsigneeId, contract_ConsigneeName = @ConsigneeName,
-                                        Initiator_Id = @InitId, Initiator_Name = @InitName, Executor_Id = @ExecId, Executor_Name = @ExecName, 
-                                        contract_Date = @CDate, contract_ExpirationDate = @ExpDate,
-                                        contract_Number = @CNumber, contract_Name = @CName, contract_DocName = @DocName, 
-                                        CurrencyId = @CurrId, CurrencyPaymentId = @CurrPayId, 
-                                        Sum = @Sum, Amount = @Amount, SumVat = @SumVat, IsVat = @IsVat, VatPrc = @VatPrc, 
-                                        contract_data = @CData, IsContract = @IsCont, IsOrder = @IsOrd, DocumentType_Id = @DocTypeId, 
-                                        SDid = @SDid,
-                                        ProjectTypes = @ProjTypes, TemplDoc_Id = @TemplDocId, Comment = @Comment, 
---                                        create_at = @CreateAt, create_by = @CreateBy, create_userid = @CreateUid, 
-                                        update_at = @UpdateAt, update_by = @UpdateBy, update_userid = @UpdateUid, 
-                                        Contract_SignPlaceId = @SignPlaceId
-                                    where contract_id = @Id;
-
-                                    SELECT 
-                                        c.* ,
-                                        if(cd.ContractDoc_Id is not null, true, false) as haveDoc,
-                                        cu.Abbrev, 
-                                        t.DocumentType_Name as DocumentType_Name, 
-                                        t.DocumentType_Code as DocumentType_Code,
-                                        t.DocumentType_Form as DocumentType_Form
-                                    FROM cwatis.contracts c 
-                                        LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-                                        left join cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
-                                        left join cwatis.contractdocs cd on cd.contract_id = c.contract_id  
-                                    WHERE 1=1
-                                        and c.contract_id = @Id;
-                                    ";
-
-                MySqlParameterCollection p = cmd.Parameters;
-                p.AddWithValue("@Id", contract.Id);
-                p.AddWithValue("@RootId", contract.RootId == 0 ? null : contract.RootId);
-                p.AddWithValue("@PrevId", contract.PreviousId == 0 ? null : contract.PreviousId);
-                p.AddWithValue("@SellerId", contract.Seller.Id == 0 ? null : contract.Seller.Id);
-                p.AddWithValue("@SellerName", contract.Seller.Name);
-                p.AddWithValue("@SellerSignId", contract.Seller.Entity?.Signatory.Id == 0 ? null : contract.Seller.Entity?.Signatory.Id);
-                p.AddWithValue("@SellerBAcctId", null);                         // _contract.SellerBAccountId 
-                p.AddWithValue("@BuyerId", contract.Buyer.Id == 0 ? null : contract.Buyer.Id);
-                p.AddWithValue("@BuyerName", contract.Buyer.Name);
-                p.AddWithValue("@BuyerSignId", contract.Buyer.Entity?.Signatory.Id);
-                p.AddWithValue("@BuyerBAcctId", null);            // _contract.BuyerBAccountId
-                p.AddWithValue("@ShipperId", contract.Shipper.Id == 0 ? null : contract.Shipper.Id);
-                p.AddWithValue("@ShipperName", contract.Shipper.Name);
-                p.AddWithValue("@ConsigneeId", contract.Consignee.Id == 0 ? null : contract.Consignee.Id);
-                p.AddWithValue("@ConsigneeName", contract.Consignee?.Name);
-                p.AddWithValue("@InitId", contract.Initiator.Id == 0 ? null : contract.Initiator.Id);
-                p.AddWithValue("@InitName", contract.Initiator?.Name);
-                p.AddWithValue("@ExecId", contract.Executor.Id == 0 ? null : contract.Executor.Id);
-                p.AddWithValue("@ExecName", contract.Executor?.Name);
-                p.AddWithValue("@CDate", contract.Date ==  null ? null : contract.Date.ToDateTime().ToLocalTime());
-                p.AddWithValue("@ExpDate", contract.ExpirationDate == null ? null: contract.ExpirationDate.ToDateTime().ToLocalTime()) ;
-                p.AddWithValue("@CNumber", contract.Number);
-                p.AddWithValue("@CName", contract.Name);
-                p.AddWithValue("@DocName", contract.DocName);
-                p.AddWithValue("@CurrId", contract.Currency.Id ==  0 ? null : contract.Currency.Id);
-                p.AddWithValue("@CurrPayId", contract.CurrencyPayment?.Id);
-                p.AddWithValue("@Sum", MyConvert.ToDecimal(contract.Sum));
-                p.AddWithValue("@Amount", MyConvert.ToDecimal(contract.Amount));
-                p.AddWithValue("@SumVat", MyConvert.ToDecimal(contract.SumVat));
-                p.AddWithValue("@IsVat", contract.IsVat);
-                p.AddWithValue("@VatPrc", MyConvert.ToDecimal(contract.VatPrc));
-                p.AddWithValue("@CData", contract.Data?.ToString()); // JSON как строка
-                p.AddWithValue("@IsCont", null);                    // _contract.IsContract
-                p.AddWithValue("@IsOrd", null);        // _contract.IsOrder
-                p.AddWithValue("@DocTypeId", contract.TypeContract.Id);
-                p.AddWithValue("@SDid", contract.Department?.Id);
-                p.AddWithValue("@ProjTypes", contract.ProjectType.ToString()); // Enum в строку
-                p.AddWithValue("@TemplDocId", null);               // _contract.TemplDocId
-                p.AddWithValue("@Comment", contract.Comment);
-                p.AddWithValue("@UpdateAt", SetDateTime(contract.Audit?.UpdateAt));
-                p.AddWithValue("@UpdateBy", contract.Audit?.UpdateBy);
-                p.AddWithValue("@UpdateUid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid);
-                p.AddWithValue("@SignPlaceId", contract.PlaceSigned?.Id);
-
-                using var rdr = await cmd.ExecuteReaderAsync();
-                contract = new Contract();
-
-                if (await rdr.ReadAsync())
-                    contract = FillContract(rdr);
-                else contract = _contract;
-            }
+            using var conn = new MySqlConnection(_connectionString);
+            await conn.OpenAsync();
+            await CallContractUpdateAsync(conn, contract, ContractAllFields, user);
+            return await ReadContractAsync(conn, contract.Id) ?? contract;
         }
         catch (Exception ex)
         {
-            throw new Exception("Ошибка при обновлении контракта.", ex);
+            _logger.LogError(ex, "Error in UpdateContractAsync: " + ex.Message);
+            throw new Exception("Ошибка при обновлении контракта: " + ex.Message, ex);
         }
-        return contract;
     }
 
-    public async Task<Contract> UpdateContractAsync(ContractRequest request)
+    /// <summary>
+    /// Изменение контракта по маске (Contract_Update). Маска — прежние имена колонок
+    /// (contract_Number, contract_SellerId, Sum ...); пустая маска — все поля.
+    /// Суммы принимаются, только пока у контракта нет строк. Возвращает контракт, перечитанный из БД.
+    /// </summary>
+    public async Task<Contract> UpdateContractAsync(ContractRequest request, UserData user)
     {
         try
         {
-            List<string> updateFields = new List<string>();
-            var parameters = new List<MySqlParameter> { new MySqlParameter("@id", request.Contract.Id) };
-            if (request.FieldMask == null || request.FieldMask.Paths.Count == 0)
-                updateFields = AllFieldsContract(request.Contract, parameters);
-            else
-                updateFields = MappingContract(request.Contract, parameters, request.FieldMask.Paths.ToList());
-
-            // Защита от ситуации, когда маска передана, но в ней нет валидных полей
-            if (updateFields.Count == 0)
-                throw new Exception(string.Join(Environment.NewLine, "UpdateMask пуста."));
-
-            string sql =
-                $@"UPDATE cwatis.contracts SET {string.Join(", ", updateFields)} WHERE contract_id = {request.Contract.Id}; " +
-                Environment.NewLine +
-                $@"SELECT
-                    c.* ,
-                    if (cd.ContractDoc_Id is not null, true, false) as haveDoc,
-                    cu.Abbrev, 
-                    t.DocumentType_Name as DocumentType_Name, 
-                    t.DocumentType_Code as DocumentType_Code,
-                    t.DocumentType_Form as DocumentType_Form
-                FROM cwatis.contracts c
-                    LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-                    left join cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
-                    left join cwatis.contractdocs cd on cd.contract_id = c.contract_id
-                WHERE 1 = 1
-                    and c.contract_id = {request.Contract.Id};
-            ";
+            var paths = request.FieldMask == null || request.FieldMask.Paths.Count == 0
+                ? ContractAllFields.ToList()
+                : request.FieldMask.Paths.Select(p => p.Trim()).Where(p => p != "").Distinct().ToList();
 
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-
-            cmd.CommandText = sql;
-            cmd.Parameters.AddRange(parameters.ToArray());
-
-            using var rdr = await cmd.ExecuteReaderAsync();
-
-            Contract contract = new Contract();
-            if (await rdr.ReadAsync())
-                contract = FillContract(rdr);
-            else contract = request.Contract;
-
-            return contract;
+            await CallContractUpdateAsync(conn, request.Contract, paths, user);
+            return await ReadContractAsync(conn, request.Contract.Id) ?? request.Contract;
         }
         catch (Exception ex)
         {
-            throw new Exception("Ошибка при обновлении контракта.", ex);
+            _logger.LogError(ex, "Error in UpdateContractAsync: " + ex.Message);
+            throw new Exception("Ошибка при обновлении контракта: " + ex.Message, ex);
         }
     }
 
-    public async Task<Contract> CreateContractAsync(Contract _contract)
+    /// <summary>
+    /// Создание контракта (Contract_Create): строка реестра в базовом статусе DRAFT + contracts.
+    /// Расчётные счета — основные у продавца и покупателя, подписант — переданный или основной.
+    /// Аудит — пользователь сервера. Возвращает контракт, перечитанный из БД.
+    /// </summary>
+    public async Task<Contract> CreateContractAsync(Contract contract, UserData user)
     {
-        Contract contract = new Contract();
-        contract = _contract;
         try
         {
-            using (var connection = new MySqlConnection(_connectionString))
-            {
-                using var conn = new MySqlConnection(_connectionString);
-                await conn.OpenAsync();
-                using var cmd = conn.CreateCommand();
-                cmd.CommandText = @"
-                                    INSERT INTO cwatis.contracts (
-                                        contract_RootId, 
-                                        contract_PreviousId , 
-                                        contract_SellerId , contract_SellerName , contract_SellerSignId , contract_SellerBAccountId , 
-                                        contract_BuyerId , contract_BuyerName , contract_BuyerSignId , contract_BuyerBAccountId , 
-                                        contract_ShipperId , contract_ShipperName , 
-                                        contract_ConsigneeId , contract_ConsigneeName ,
-                                        Initiator_Id , Initiator_Name , Executor_Id , Executor_Name , 
-                                        contract_Date , contract_ExpirationDate ,
-                                        contract_Number , contract_Name , contract_DocName , 
-                                        CurrencyId , CurrencyPaymentId , 
-                                        Sum , Amount , SumVat , IsVat , VatPrc , 
-                                        contract_data , IsContract , IsOrder , DocumentType_Id , 
-                                        SDid ,
-                                        ProjectTypes , TemplDoc_Id , Comment , 
-                                        create_at , create_by , create_userid , 
-                                        Contract_SignPlaceId 
-                                    )
-                                    VALUES (
-                                        @RootId, 
-                                        @PrevId, 
-                                        @SellerId, @SellerName, @SellerSignId, @SellerBAcctId, 
-                                        @BuyerId, @BuyerName, @BuyerSignId, @BuyerBAcctId, 
-                                        @ShipperId, @ShipperName, 
-                                        @ConsigneeId, @ConsigneeName,
-                                        @InitId, @InitName, @ExecId, @ExecName, 
-                                        @CDate, @ExpDate,
-                                        @CNumber, @CName, @DocName, 
-                                        @CurrId, @CurrPayId, 
-                                        @Sum, @Amount, @SumVat, @IsVat, @VatPrc, 
-                                        @CData, @IsCont, @IsOrd, @DocTypeId, 
-                                        @SDid,
-                                        @ProjTypes, @TemplDocId, @Comment, 
-                                        @CreateAt, @CreateBy, @CreateUid, 
-                                        @SignPlaceId
-                                    );
-                                    SELECT 
-                                        c.* ,
-                                        if(cd.ContractDoc_Id is not null, true, false) as haveDoc,
-                                        cu.Abbrev, 
-                                        t.DocumentType_Name as DocumentType_Name, 
-                                        t.DocumentType_Code as DocumentType_Code,
-                                        t.DocumentType_Form as DocumentType_Form
-                                    FROM cwatis.contracts c 
-                                        LEFT JOIN global_db.rfr_currency cu ON cu.currencyId = c.currencyId
-                                        left join cwatis.documenttypes t ON c.DocumentType_Id = t.DocumentType_Id
-                                        left join cwatis.contractdocs cd on cd.contract_id = c.contract_id  
-                                    WHERE 1=1
-                                        and c.contract_id = LAST_INSERT_ID();
-                                    ";
+            using var conn = new MySqlConnection(_connectionString);
+            await conn.OpenAsync();
 
-                MySqlParameterCollection p = cmd.Parameters;
+            using var cmd = new MySqlCommand("hubtrade.Contract_Create", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            var p = cmd.Parameters;
+            p.AddWithValue("p_type_id", contract.TypeContract?.Id ?? 0);
+            AddContractFields(cmd, contract, withBankAccounts: false);
+            AddUser(cmd, user);
+            var pId = new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output };
+            p.Add(pId);
+            await cmd.ExecuteNonQueryAsync();
+            int id = Convert.ToInt32(pId.Value);
 
-                p.AddWithValue("@RootId", contract.RootId == 0 ? null : contract.RootId);
-                p.AddWithValue("@PrevId", contract.PreviousId == 0 ? null : contract.PreviousId);
-                p.AddWithValue("@SellerId", contract.Seller?.Id);
-                p.AddWithValue("@SellerName", contract.Seller?.Name);
-                p.AddWithValue("@SellerSignId", contract.Seller?.Entity?.Signatory.Id);
-                p.AddWithValue("@SellerBAcctId", null);                         // _contract.SellerBAccountId 
-                p.AddWithValue("@BuyerId", contract.Buyer?.Id);
-                p.AddWithValue("@BuyerName", contract.Buyer?.Name);
-                p.AddWithValue("@BuyerSignId", contract.Buyer?.Entity?.Signatory.Id);
-                p.AddWithValue("@BuyerBAcctId", null);            // _contract.BuyerBAccountId
-                p.AddWithValue("@ShipperId", contract.Shipper?.Id);
-                p.AddWithValue("@ShipperName", contract.Shipper?.Name);
-                p.AddWithValue("@ConsigneeId", contract.Consignee?.Id);
-                p.AddWithValue("@ConsigneeName", contract.Consignee?.Name);
-                p.AddWithValue("@InitId", contract.Initiator?.Id == 0 ? null : contract.Initiator?.Id);
-                p.AddWithValue("@InitName", contract.Initiator?.Name);
-                p.AddWithValue("@ExecId", contract.Executor?.Id == 0 ? null : contract.Executor?.Id);
-                p.AddWithValue("@ExecName", contract.Executor?.Name);
-                p.AddWithValue("@CDate", contract.Date == null ? null : contract.Date.ToDateTime());
-                p.AddWithValue("@ExpDate", contract.ExpirationDate == null ? null : contract.ExpirationDate.ToDateTime());
-                p.AddWithValue("@CNumber", contract.Number);
-                p.AddWithValue("@CName", contract.Name);
-                p.AddWithValue("@DocName", contract.DocName);
-                p.AddWithValue("@CurrId", contract.Currency?.Id == 0 ? null : contract.Currency?.Id);
-                p.AddWithValue("@CurrPayId", contract.CurrencyPayment?.Id);
-                p.AddWithValue("@Sum", MyConvert.ToDecimal(contract.Sum));
-                p.AddWithValue("@Amount", MyConvert.ToDecimal(contract.Amount));
-                p.AddWithValue("@SumVat", MyConvert.ToDecimal(contract.SumVat));
-                p.AddWithValue("@IsVat", contract.IsVat);
-                p.AddWithValue("@VatPrc", MyConvert.ToDecimal(contract.VatPrc));
-                p.AddWithValue("@CData", contract.Data?.ToString()); // JSON как строка
-                p.AddWithValue("@IsCont", null);                    // _contract.IsContract
-                p.AddWithValue("@IsOrd", null);        // _contract.IsOrder
-                p.AddWithValue("@DocTypeId", contract.TypeContract.Id);
-                p.AddWithValue("@SDid", contract.Department?.Id);
-                p.AddWithValue("@ProjTypes", contract.ProjectType.ToString()); // Enum в строку
-                p.AddWithValue("@TemplDocId", null);               // _contract.TemplDocId
-                p.AddWithValue("@Comment", contract.Comment);
-                p.AddWithValue("@CreateAt", SetDateTime(contract.Audit?.CreateAt));
-                p.AddWithValue("@CreateBy", contract.Audit?.CreateBy);
-                p.AddWithValue("@CreateUid", contract.Audit?.CreateUserid == 0 ? null : contract.Audit?.CreateUserid);
-                p.AddWithValue("@SignPlaceId", contract.PlaceSigned?.Id);
-
-                using var rdr = await cmd.ExecuteReaderAsync();
-                contract = new Contract();
-
-                if (await rdr.ReadAsync())
-                    contract = FillContract(rdr);
-                else contract = _contract;
-            }
+            return await ReadContractAsync(conn, id) ?? contract;
         }
         catch (Exception ex)
         {
-            throw new Exception("Ошибка при создании нового контракта.", ex);
+            _logger.LogError(ex, "Error in CreateContractAsync: " + ex.Message);
+            throw new Exception("Ошибка при создании нового контракта: " + ex.Message, ex);
         }
-        return contract;
     }
+
+    private static async Task CallContractUpdateAsync(MySqlConnection conn, Contract contract, IEnumerable<string> mask, UserData user)
+    {
+        if (contract.Id <= 0)
+            throw new ArgumentException("Не указан контракт");
+
+        using var cmd = new MySqlCommand("hubtrade.Contract_Update", conn);
+        cmd.CommandType = CommandType.StoredProcedure;
+        var p = cmd.Parameters;
+        p.AddWithValue("p_id", contract.Id);
+        p.AddWithValue("p_mask", string.Join(",", mask));
+        p.AddWithValue("p_type_id", contract.TypeContract?.Id ?? 0);
+        AddContractFields(cmd, contract, withBankAccounts: true);
+        AddUser(cmd, user);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    // Поля контракта — параметры Contract_Create / Contract_Update (кроме p_id, p_mask, p_type_id и пользователя)
+    private static void AddContractFields(MySqlCommand cmd, Contract c, bool withBankAccounts)
+    {
+        var p = cmd.Parameters;
+        p.AddWithValue("p_root_id", DbNullIfZero(c.RootId ?? 0));
+        p.AddWithValue("p_previous_id", DbNullIfZero(c.PreviousId ?? 0));
+        p.AddWithValue("p_seller_id", DbNullIfZero(c.Seller?.Id ?? 0));
+        p.AddWithValue("p_seller_name", DbNullIfEmpty(c.Seller?.Name));
+        p.AddWithValue("p_seller_sign_id", DbNullIfZero(c.Seller?.Entity?.Signatory?.Id ?? 0));
+        p.AddWithValue("p_buyer_id", DbNullIfZero(c.Buyer?.Id ?? 0));
+        p.AddWithValue("p_buyer_name", DbNullIfEmpty(c.Buyer?.Name));
+        p.AddWithValue("p_buyer_sign_id", DbNullIfZero(c.Buyer?.Entity?.Signatory?.Id ?? 0));
+        if (withBankAccounts)
+        {
+            p.AddWithValue("p_seller_baccount_id", DbNullIfZero(c.BankAccountSeller?.Id ?? 0));
+            p.AddWithValue("p_buyer_baccount_id", DbNullIfZero(c.BankAccountBuyer?.Id ?? 0));
+        }
+        p.AddWithValue("p_shipper_id", DbNullIfZero(c.Shipper?.Id ?? 0));
+        p.AddWithValue("p_shipper_name", DbNullIfEmpty(c.Shipper?.Name));
+        p.AddWithValue("p_consignee_id", DbNullIfZero(c.Consignee?.Id ?? 0));
+        p.AddWithValue("p_consignee_name", DbNullIfEmpty(c.Consignee?.Name));
+        p.AddWithValue("p_initiator_id", DbNullIfZero(c.Initiator?.Id ?? 0));
+        p.AddWithValue("p_initiator_name", DbNullIfEmpty(c.Initiator?.Name));
+        p.AddWithValue("p_executor_id", DbNullIfZero(c.Executor?.Id ?? 0));
+        p.AddWithValue("p_executor_name", DbNullIfEmpty(c.Executor?.Name));
+        p.AddWithValue("p_date", c.Date == null ? DBNull.Value : c.Date.ToDateTime().ToLocalTime().Date);
+        p.AddWithValue("p_expiration_date", c.ExpirationDate == null ? DBNull.Value : c.ExpirationDate.ToDateTime().ToLocalTime().Date);
+        p.AddWithValue("p_number", DbNullIfEmpty(c.Number));
+        p.AddWithValue("p_name", DbNullIfEmpty(c.Name));
+        p.AddWithValue("p_doc_name", DbNullIfEmpty(c.DocName));
+        p.AddWithValue("p_currency_id", DbNullIfZero(c.Currency?.Id ?? 0));
+        p.AddWithValue("p_currency_pay_id", DbNullIfZero(c.CurrencyPayment?.Id ?? 0));
+        p.AddWithValue("p_amount", c.Amount == null ? DBNull.Value : MyConvert.ToDecimal(c.Amount));
+        p.AddWithValue("p_sum_vat", c.SumVat == null ? DBNull.Value : MyConvert.ToDecimal(c.SumVat));
+        p.AddWithValue("p_sum", c.Sum == null ? DBNull.Value : MyConvert.ToDecimal(c.Sum));
+        p.AddWithValue("p_is_vat", c.IsVat ? 1 : 0);
+        p.AddWithValue("p_vat_prc", c.VatPrc == null ? DBNull.Value : MyConvert.ToDecimal(c.VatPrc));
+        p.AddWithValue("p_data", c.Data == null ? DBNull.Value : c.Data.ToString());       // JSON как строка
+        p.AddWithValue("p_sd_id", DbNullIfZero(c.Department?.Id ?? 0));
+        p.AddWithValue("p_project_types", c.ProjectType.ToString());
+        p.AddWithValue("p_templdoc_id", c.TempldocId == 0 ? DBNull.Value : (int)c.TempldocId);
+        p.AddWithValue("p_comment", DbNullIfEmpty(c.Comment));
+        p.AddWithValue("p_sign_place_id", DbNullIfZero(c.PlaceSigned?.Id ?? 0));
+    }
+
+    private async Task<Contract?> ReadContractAsync(MySqlConnection conn, int id)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = ContractSelect;
+        cmd.Parameters.AddWithValue("@Id", id);
+        using var rdr = await cmd.ExecuteReaderAsync();
+        return await rdr.ReadAsync() ? FillContract(rdr) : null;
+    }
+
+    private static void AddUser(MySqlCommand cmd, UserData user) => DocStatusProcedures.AddUser(cmd, user);
+
+    private static object DbNullIfZero(int value) => value == 0 ? DBNull.Value : value;
+
+    private static object DbNullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? DBNull.Value : value;
 
     public async Task<List<NodeContract>> GetTreeNodesAsync(ListContractsRequest request)
     {
@@ -571,7 +474,7 @@ public class ContractRepository
             List<NodeContract> nodes = new List<NodeContract>();
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using (MySqlCommand cmd = new MySqlCommand("cwatis.Contract_Tree_Get", conn))
+            using (MySqlCommand cmd = new MySqlCommand("hubtrade.Contract_Tree_Get", conn))
             {
                 cmd.CommandType = CommandType.StoredProcedure;
 
@@ -598,41 +501,24 @@ public class ContractRepository
     }
 
 
+    /// <summary>
+    /// Удаление контрактов по списку одним вызовом hubtrade.Contract_Delete.
+    /// Не удаляется контракт, на который ссылаются допсоглашения или другие документы.
+    /// </summary>
+    /// <returns>Не удалённые id.</returns>
     public async Task<List<int>> DeleteIdsContractAsync(DeleteIdsContractRequest request)
     {
-        List<int> undeletedIds = new List<int>();
         try
         {
-            var deleted = new List<int>();
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-            // Build parameters
-            var idx = 0;
-            var parts = new List<string>();
-            
-            cmd.CommandText =
-               $"DELETE IGNORE FROM cwatis.contracts WHERE Contract_Id IN ({string.Join(',', request.Ids)}); " +
-               $"SELECT GROUP_CONCAT(c.Contract_Id) FROM cwatis.contracts c WHERE c.Contract_Id IN ({string.Join(',', request.Ids)}); ";
-
-            var rdr = await cmd.ExecuteReaderAsync();
-
-            var listAffected = rdr.Read() ? rdr.GetValue(0) : String.Empty;
-
-            string[] numberStrings = { };
-            List<int> Affected = new List<int>();
-
-            if (listAffected != null && !listAffected.ToString().Equals(String.Empty))
-            {
-                numberStrings = ((string)listAffected).Split(',');
-                Affected = numberStrings.Select(s => int.Parse(s.Trim())).ToList();
-            }
-             return Affected;
-        } 
-        catch (Exception ex)  
+            var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.Contract_Delete", request.Ids);
+            return undeleted.Select(u => u.Id).ToList();
+        }
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Error in DeleteIdsContractAsync: " + ex.Message);
             throw new Exception("Ошибка в DeleteIdsContractAsync: " + ex.Message);
-
         }
     }
 
@@ -655,7 +541,7 @@ public class ContractRepository
                                         l.contractline_qty line_qty, l.contractline_price line_price, l.contractline_amount line_amount, 
                                         l.contractline_vat_prc line_vat_per, l.contractline_sumvat line_sum_vat, l.contractline_sum line_sum,
                                         1
-                                    FROM cwatis.contractlines l 
+                                    FROM hubtrade.contractlines l 
                                         LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
                                         LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.rfr_MGoodGroupId
                                     WHERE 1=1
@@ -678,615 +564,150 @@ public class ContractRepository
         }
     }
 
+    // Чтение одной строки контракта после записи
+    private const string LineSelect = @"
+        SELECT
+            l.contractline_id line_id, l.contractline_order line_order, l.operation, l.contract_id, l.contractline_PreviousId line_previousid,
+            l.contractline_Name line_Name, l.rfr_MGoodGroupId line_product_id, l.UnitId line_Unit_Id, u.Short line_Unit_Name,
+            l.contractline_qty line_qty, l.contractline_price line_price, l.contractline_amount line_amount, l.IsVat IsVat,
+            l.contractline_vat_prc line_vat_per, l.contractline_sumvat line_sum_vat, l.contractline_sum line_sum,
+            l.comment, l.RoundForLine, l.Specification, l.Added_From,
+            l.SupplierId, l.contractline_baseDiscount line_baseDiscount, l.DiscountAdditional,
+            l.contractline_baseprice line_baseprice,
+            l.create_at, l.create_by, l.create_userid
+        FROM hubtrade.contractlines l
+            LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
+        WHERE l.contractline_id = @Id";
+
+    // Поля строки для ContractLine_Update — имена как в MappingLine (полное изменение — все)
+    private static readonly string[] LineAllFields =
+    {
+        "previous_id", "operation", "product.id", "unit.id", "supplier.id", "name", "added_from", "order",
+        "specification", "round_for_line", "qty", "base_discount", "discount_additional", "base_price",
+        "price", "is_vat", "vat_prc", "comment"
+    };
+
+    /// <summary>
+    /// Добавление строки контракта (ContractLine_Create). Суммы строки считает триггер,
+    /// итоги контракта в реестре — процедура. Возвращает строку, перечитанную из БД.
+    /// </summary>
     public async Task<Line> CreateContractLineAsync(CreateContractLineRequest request, UserData userData)
     {
         try
         {
-            Line line = new Line();
-
+            var line = request.Line;
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = $@"
-                                    INSERT INTO cwatis.contractlines (
-                                        contractline_order, operation, contract_id,
-                                        contractline_Name, rfr_MGoodGroupId, UnitId, 
-                                        contractline_qty, contractline_price, contractline_amount, 
-                                        contractline_vat_prc, contractline_sumvat, contractline_sum,
-                                        comment, RoundForLine, Specification, Added_From, 
-                                        SupplierId, contractline_baseDiscount, DiscountAdditional, 
-                                        contractline_baseprice
 
-                                    )
-                                    VALUES  (
-                                        @line_order, @operation, @contract_id,
-                                        @line_Name, @line_product_id, @line_Unit_Id, 
-                                        @line_qty, @line_price, @line_amount, 
-                                        @line_vat_per, @line_sum_vat, @line_sum,
-                                        @comment, @RoundForLine, @Specification, @Added_From, 
-                                        @SupplierId,  @line_baseDiscount, @line_DiscountAdditional, 
-                                        @line_baseprice
-                                    );
+            using var cmd = new MySqlCommand("hubtrade.ContractLine_Create", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            var p = cmd.Parameters;
+            p.AddWithValue("p_contract_id", line.ContractId);
+            p.AddWithValue("p_order", line.Order != 0 ? line.Order : line.Id);     // прежний клиент передаёт номер строки в Id
+            AddLineFields(cmd, line);
+            AddUser(cmd, userData);
+            var pId = new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output };
+            p.Add(pId);
+            await cmd.ExecuteNonQueryAsync();
 
-                                    SELECT
-                                        l.contractline_id line_id, l.contractline_order line_order, l.operation,l.contract_id,
-                                        l.contractline_Name line_Name, l.rfr_MGoodGroupId line_product_id, l.UnitId line_Unit_Id, u.Short line_Unit_Name, 
-                                        l.contractline_qty line_qty, l.contractline_price line_price, l.contractline_amount line_amount, 
-                                        l.contractline_vat_prc line_vat_per, l.contractline_sumvat line_sum_vat, l.contractline_sum line_sum,
-                                        l.comment, l.RoundForLine, l.Specification, l.Added_From, 
-                                        l.SupplierId, l.contractline_baseDiscount, l.DiscountAdditional, 
-                                        l.contractline_baseprice,
-                                        1
-                                    FROM cwatis.contractlines l 
-                                        LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
-                                        LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.rfr_MGoodGroupId
-                                    WHERE 1=1
-                                        and l.contractline_id = LAST_INSERT_ID() 
-                                    ORDER BY contractline_order";
-
-            cmd.Parameters.AddWithValue("line_order", request.Line.Id);
-            cmd.Parameters.AddWithValue("operation", request.Line.Operation);
-            cmd.Parameters.AddWithValue("contract_id", request.Line.ContractId);
-            cmd.Parameters.AddWithValue("line_Name", request.Line.Name);
-            cmd.Parameters.AddWithValue("line_product_id", request.Line.Product?.Id);
-            cmd.Parameters.AddWithValue("line_Unit_Id", request.Line.Unit?.Id);
-            cmd.Parameters.AddWithValue("line_qty", request.Line.Qty);
-            cmd.Parameters.AddWithValue("line_price", request.Line.Price);
-            cmd.Parameters.AddWithValue("line_amount", request.Line.Amount);
-            cmd.Parameters.AddWithValue("line_vat_per", request.Line.VatPrc);
-            cmd.Parameters.AddWithValue("line_sum_vat", request.Line.SumVat);
-            cmd.Parameters.AddWithValue("line_sum", request.Line.Sum);
-            cmd.Parameters.AddWithValue("comment", request.Line.Comment);
-            cmd.Parameters.AddWithValue("RoundForLine", request.Line.RoundForLine);
-            cmd.Parameters.AddWithValue("Specification", request.Line.Specification);
-            cmd.Parameters.AddWithValue("Added_From", request.Line.AddedFrom);
-            cmd.Parameters.AddWithValue("SupplierId", request.Line.Supplier?.Id);
-            cmd.Parameters.AddWithValue("line_baseDiscount", request.Line.BaseDiscount);
-            cmd.Parameters.AddWithValue("line_DiscountAdditional", request.Line.DiscountAdditional);
-            cmd.Parameters.AddWithValue("line_baseprice", request.Line.BasePrice);
-            using var rdr = await cmd.ExecuteReaderAsync();
-
-            if (await rdr.ReadAsync())
-                line = FillLine(rdr);
-
-            return line;
-        } catch (Exception  ex)
+            return await ReadLineAsync(conn, Convert.ToInt32(pId.Value)) ?? line;
+        }
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Error in CreateContractLineAsync: " + ex.Message);
             throw;
         }
     }
 
-    public async Task<Line> UpdateLineAsync(UpdateContractLineRequest request,  UserData userData)
+    /// <summary>
+    /// Изменение строки контракта по маске (ContractLine_Update); пустая маска — все поля.
+    /// Суммы строки считает триггер, итоги контракта — процедура. Возвращает строку, перечитанную из БД.
+    /// </summary>
+    public async Task<Line> UpdateLineAsync(UpdateContractLineRequest request, UserData userData)
     {
         try
         {
-            List<string> updateFields = new List<string>();
-            var parameters = new List<MySqlParameter> { new MySqlParameter("@id", request.Line.Id) };
-            if (request.FieldMask == null || request.FieldMask.Paths.Count == 0)
-                updateFields = AllFieldsLine(request.Line, parameters);
-            else
-                updateFields = MappingLine(request.Line, parameters, request.FieldMask.Paths.ToList());
-
-            // Защита от ситуации, когда маска передана, но в ней нет валидных полей
-            if (updateFields.Count == 0)
-                throw new Exception(string.Join(Environment.NewLine, "UpdateMask пуста."));
-
-            string sql = 
-                $@"UPDATE cwatis.contractlines SET {string.Join(", ", updateFields)} WHERE contractline_id = {request.Line.Id}; "+ 
-                $@"SELECT
-                    l.contractline_id line_id, l.contractline_order line_order, l.operation,l.contract_id, l.contractline_PreviousId line_previousid,
-                    l.contractline_Name line_Name, l.rfr_MGoodGroupId line_product_id, l.UnitId line_Unit_Id, u.Short line_Unit_Name,
-                    l.contractline_qty line_qty, l.contractline_price line_price, l.contractline_amount line_amount, l.IsVat IsVat,
-                    l.contractline_vat_prc line_vat_per, l.contractline_sumvat line_sum_vat, l.contractline_sum line_sum,
-                    l.comment, l.RoundForLine, l.Specification, l.Added_From, 
-                    l.SupplierId, l.contractline_baseDiscount, l.DiscountAdditional, 
-                    l.contractline_baseprice,
---                  u.Abbrev as Unit_Abbrev, g.MGoodGroupName as Product_Name, g.MGoodGroupCode as Product_Code,
-                    1
-                FROM cwatis.contractlines l
-                    LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
-                    LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.rfr_MGoodGroupId
-                WHERE 1 = 1
-                    and l.contractline_id = {request.Line.Id}
-                ORDER BY contractline_order;
-                select 
-                    c.sum, c.sumvat, c.amount
-                from cwatis.contracts c
-                where c.contract_id = {request.Line.ContractId}
-                ";
+            var line = request.Line;
+            var paths = request.FieldMask == null || request.FieldMask.Paths.Count == 0
+                ? LineAllFields.ToList()
+                : request.FieldMask.Paths.Select(p => p.Trim().ToLowerInvariant()).Where(p => p != "").Distinct().ToList();
 
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
 
-            cmd.CommandText = sql;
-            cmd.Parameters.AddRange(parameters.ToArray());
+            using var cmd = new MySqlCommand("hubtrade.ContractLine_Update", conn);
+            cmd.CommandType = CommandType.StoredProcedure;
+            var p = cmd.Parameters;
+            p.AddWithValue("p_id", line.Id);
+            p.AddWithValue("p_mask", string.Join(",", paths));
+            p.AddWithValue("p_order", line.Order);
+            AddLineFields(cmd, line);
+            AddUser(cmd, userData);
+            await cmd.ExecuteNonQueryAsync();
 
-            using var rdr = await cmd.ExecuteReaderAsync();
-
-            Line line = new Line(); 
-            if (await rdr.ReadAsync())
-                line = FillLine(rdr);
-            else line = request.Line;
-
-            return line;
+            return await ReadLineAsync(conn, line.Id) ?? line;
         }
         catch (Exception ex)
         {
-            throw new Exception("Ошибка при обновлении строки контракта.", ex);
+            _logger.LogError(ex, "Error in UpdateLineAsync: " + ex.Message);
+            throw new Exception("Ошибка при обновлении строки контракта: " + ex.Message, ex);
         }
     }
 
+    /// <summary>
+    /// Удаление строк контрактов по списку одним вызовом hubtrade.ContractLine_Delete;
+    /// итоги контрактов пересчитываются.
+    /// </summary>
+    /// <returns>Не удалённые id.</returns>
     public async Task<List<int>> DeleteIdsContractLineAsync(DeleteIdsContractLineRequest request)
     {
-        List<int> undeletedIds = new List<int>();
         try
         {
-            var deleted = new List<int>();
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-            // Build parameters
-            var idx = 0;
-            var parts = new List<string>();
-
-            cmd.CommandText =
-               $"DELETE IGNORE FROM cwatis.contractlines l WHERE ContractLine_Id IN ({string.Join(',', request.Ids)}); " +
-               $"SELECT GROUP_CONCAT(l.ContractLine_Id) FROM cwatis.contractlines l WHERE l.ContractLine_Id IN ({string.Join(',', request.Ids)}); ";
-
-            var rdr = await cmd.ExecuteReaderAsync();
-
-            var listAffected = rdr.Read() ? rdr.GetValue(0) : String.Empty;
-
-            string[] numberStrings = { };
-            List<int> Affected = new List<int>();
-
-            if (listAffected != null && !listAffected.ToString().Equals(String.Empty))
-            {
-                numberStrings = ((string)listAffected).Split(',');
-                Affected = numberStrings.Select(s => int.Parse(s.Trim())).ToList();
-            }
-            return Affected;
+            var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.ContractLine_Delete", request.Ids);
+            return undeleted.Select(u => u.Id).ToList();
         }
         catch (Exception ex)
         {
+            _logger.LogError(ex, "Error in DeleteIdsContractLineAsync: " + ex.Message);
             throw new Exception("Ошибка в DeleteIdsContractLineAsync: " + ex.Message);
-
         }
+    }
+
+    // Поля строки — параметры ContractLine_Create / ContractLine_Update (кроме p_id, p_mask, p_order, p_contract_id и пользователя)
+    private static void AddLineFields(MySqlCommand cmd, Line l)
+    {
+        var p = cmd.Parameters;
+        p.AddWithValue("p_operation", l.Operation ?? "");
+        p.AddWithValue("p_name", DbNullIfEmpty(l.Name));
+        p.AddWithValue("p_good_id", DbNullIfZero(l.Product?.Id ?? 0));
+        p.AddWithValue("p_unit_id", DbNullIfZero(l.Unit?.Id ?? 0));
+        p.AddWithValue("p_qty", l.Qty == null ? DBNull.Value : MyConvert.ToDecimal(l.Qty));
+        p.AddWithValue("p_price", l.Price == null ? DBNull.Value : MyConvert.ToDecimal(l.Price));
+        p.AddWithValue("p_is_vat", l.IsVat ? 1 : 0);
+        p.AddWithValue("p_vat_prc", l.VatPrc == null ? DBNull.Value : MyConvert.ToDecimal(l.VatPrc));
+        p.AddWithValue("p_comment", DbNullIfEmpty(l.Comment));
+        p.AddWithValue("p_round", l.RoundForLine == null ? DBNull.Value : MyConvert.ToDecimal(l.RoundForLine));
+        p.AddWithValue("p_specification", l.Specification == 0 ? 1 : l.Specification);
+        p.AddWithValue("p_added_from", DbNullIfEmpty(l.AddedFrom));
+        p.AddWithValue("p_supplier_id", (l.Supplier?.Id ?? 0) == 0 ? DBNull.Value : l.Supplier!.Id.ToString());
+        p.AddWithValue("p_base_discount", l.BaseDiscount == null ? DBNull.Value : MyConvert.ToDecimal(l.BaseDiscount));
+        p.AddWithValue("p_discount_add", l.DiscountAdditional == null ? DBNull.Value : MyConvert.ToDecimal(l.DiscountAdditional));
+        p.AddWithValue("p_base_price", l.BasePrice == null ? DBNull.Value : MyConvert.ToDecimal(l.BasePrice));
+        p.AddWithValue("p_previous_id", DbNullIfZero(l.PreviousId ?? 0));
+    }
+
+    private async Task<Line?> ReadLineAsync(MySqlConnection conn, int id)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = LineSelect;
+        cmd.Parameters.AddWithValue("@Id", id);
+        using var rdr = await cmd.ExecuteReaderAsync();
+        return await rdr.ReadAsync() ? FillLine(rdr) : null;
     }
 
     #endregion
-
-    public List<string> MappingLine(Line line, List<MySqlParameter> parameters, List<string> Paths)
-    {
-        List<string> updateFields = new List<string>();
-        foreach (string path in Paths)
-        {
-            switch (path.ToLowerInvariant())
-            {
-                case "previous_id":
-                    updateFields.Add("contractline_id = @previous_id");
-                    parameters.Add(new MySqlParameter("@previous_id", line.Id));
-                    break;
-                case "operation":
-                    updateFields.Add("operation = @operation");
-                    parameters.Add(new MySqlParameter("@operation", line.Operation));
-                    break;
-                case "product.id":
-                    updateFields.Add("rfr_MGoodGroupId = @product_id");
-                    parameters.Add(new MySqlParameter("@product_id", line.Product.Id));
-                    break;
-                case "unit.id":
-                    updateFields.Add("UnitId = @unit_id");
-                    parameters.Add(new MySqlParameter("@unit_id", line.Unit.Id));
-                    break;
-                case "supplier.id":
-                    updateFields.Add("supplier_id = @supplier_id");
-                    parameters.Add(new MySqlParameter("@supplier_id", line.Supplier.Id));
-                    break;
-                case "name":
-                    updateFields.Add("contractline_Name = @name");
-                    parameters.Add(new MySqlParameter("@name", line.Name));
-                    break;
-                case "added_from":
-                    updateFields.Add("Added_From = @Added_From");
-                    parameters.Add(new MySqlParameter("@Added_From", line.AddedFrom));
-                    break;
-                case "order":
-                    updateFields.Add("contractline_order = @order");
-                    parameters.Add(new MySqlParameter("@order", line.Order));
-                    break;
-                case "specification":
-                    updateFields.Add("specification = @specification");
-                    parameters.Add(new MySqlParameter("@specification", line.Specification));
-                    break;
-                case "round_for_Line":
-                    updateFields.Add("RoundForLine = @RoundForLine");
-                    parameters.Add(new MySqlParameter("@RoundForLine", line.RoundForLine));
-                    break;
-                case "qty":
-                    updateFields.Add("contractline_qty = @qty");
-                    parameters.Add(new MySqlParameter("@qty", MyConvert.ToDecimal(line.Qty)));
-                    break;
-                case "base_discount":
-                    updateFields.Add("contractline_baseDiscount = @baseDiscount");
-                    parameters.Add(new MySqlParameter("@baseDiscount", MyConvert.ToDecimal(line.BaseDiscount)));
-                    break;
-                case "discount_additional":
-                    updateFields.Add("DiscountAdditional = @DiscountAdditional");
-                    parameters.Add(new MySqlParameter("@DiscountAdditional", MyConvert.ToDecimal(line.DiscountAdditional)));
-                    break;
-                case "base_price":
-                    updateFields.Add("contractline_baseprice = @BasePrice");
-                    parameters.Add(new MySqlParameter("@BasePrice", MyConvert.ToDecimal(line.BasePrice)));
-                    break;
-                case "price":
-                    updateFields.Add("contractline_price = @Price");
-                    parameters.Add(new MySqlParameter("@Price", MyConvert.ToDecimal(line.Price)));
-                    break;
-                case "amount":
-                    updateFields.Add("contractline_amount = @amount");
-                    parameters.Add(new MySqlParameter("@amount", MyConvert.ToDecimal(line.Amount)));
-                    break;
-                case "is_vat":
-                    updateFields.Add("IsVat = @IsVat");
-                    parameters.Add(new MySqlParameter("@IsVat", line.IsVat));
-                    break;
-                case "vat_prc":
-                    updateFields.Add("contractline_vat_prc = @IsVat");
-                    parameters.Add(new MySqlParameter("@IsVat", MyConvert.ToDecimal(line.VatPrc)));
-                    break;
-                case "sum_vat":
-                    updateFields.Add("contractline_sumvat = @SumVat");
-                    parameters.Add(new MySqlParameter("@SumVat", MyConvert.ToDecimal(line.SumVat)));
-                    break;
-                case "sum":
-                    updateFields.Add("contractline_sum = @Sum");
-                    parameters.Add(new MySqlParameter("@Sum", MyConvert.ToDecimal(line.Sum)));
-                    break;
-                case "comment":
-                    updateFields.Add("Comment = @comment");
-                    parameters.Add(new MySqlParameter("@comment", line.Comment));
-                    break;
-                default:
-                    // Игнорируем неизвестные или защищенные от изменения поля (например, id, contractline_id)
-                    break;
-            }
-        }
-
-        return updateFields;
-    }
-
-    public List<string> MappingContract(Contract contract, List<MySqlParameter> parameters,  List<string> Paths)
-    {
-        List<string> updateFields = new List<string>();
-        foreach (string path in Paths)
-        {
-            switch (path)
-            {
-                case "contract_RootId":
-                    updateFields.Add("contract_RootId = @contract_RootId");
-                    parameters.Add(new MySqlParameter("@contract_RootId", contract.RootId));
-                    break;
-                case "contract_PreviousId":
-                    updateFields.Add("contract_PreviousId = @contract_PreviousId");
-                    parameters.Add(new MySqlParameter("@contract_PreviousId", contract.PreviousId));
-                    break;
-                case "contract_SellerId":
-                    updateFields.Add("contract_SellerId = @contract_SellerId");
-                    parameters.Add(new MySqlParameter("@contract_SellerId", contract.Seller?.Id == 0 ?  null: contract.Seller?.Id));
-                    break;
-                case "contract_SellerName":
-                    updateFields.Add("contract_SellerName = @contract_SellerName");
-                    parameters.Add(new MySqlParameter("@contract_SellerName", contract.Seller?.Name));
-                    break;
-                case "contract_SellerSignId":
-                    updateFields.Add("contract_SellerSignId = @contract_SellerSignId");
-                    parameters.Add(new MySqlParameter("@contract_SellerSignId", contract.Seller?.Entity?.Signatory?.Id == 0? null: contract.Seller?.Entity?.Signatory?.Id));
-                    break;
-                case "contract_SellerBAccountId":
-                    updateFields.Add("contract_SellerBAccountId = @contract_SellerBAccountId");
-                    parameters.Add(new MySqlParameter("@contract_SellerBAccountId", contract.BankAccountSeller?.Id));
-                    break;
-                case "contract_BuyerId":
-                    updateFields.Add("contract_BuyerId = @contract_BuyerId");
-                    parameters.Add(new MySqlParameter("@contract_BuyerId", contract.Buyer?.Id ==  0? null : contract.Buyer?.Id));
-                    break;
-                case "contract_BuyerName":
-                    updateFields.Add("contract_BuyerName = @contract_BuyerName");
-                    parameters.Add(new MySqlParameter("@contract_BuyerName", contract.Buyer?.Name));
-                    break;
-                case "contract_BuyerSignId":
-                    updateFields.Add("contract_BuyerSignId = @contract_BuyerSignId");
-                    parameters.Add(new MySqlParameter("@contract_BuyerSignId", contract.Buyer?.Entity?.Signatory?.Id == 0?  null: contract.Buyer?.Entity?.Signatory?.Id));
-                    break;
-                case "contract_BuyerBAccountId":
-                    updateFields.Add("contract_BuyerBAccountId = @contract_BuyerBAccountId");
-                    parameters.Add(new MySqlParameter("@contract_BuyerBAccountId", contract.BankAccountBuyer?.Id == 0? null: contract.BankAccountBuyer?.Id));
-                    break;
-                case "contract_ShipperId":
-                    updateFields.Add("contract_ShipperId = @contract_ShipperId");
-                    parameters.Add(new MySqlParameter("@contract_ShipperId", contract.Shipper?.Id == 0 ? null : contract.Shipper?.Id));
-                    break;
-                case "contract_ShipperName":
-                    updateFields.Add("contract_ShipperName = @contract_ShipperName");
-                    parameters.Add(new MySqlParameter("@contract_ShipperName", contract.Shipper?.Name));
-                    break;
-                case "contract_ConsigneeId":
-                    updateFields.Add("contract_ConsigneeId = @contract_ConsigneeId");
-                    parameters.Add(new MySqlParameter("@contract_ConsigneeId", contract.Consignee?.Id == 0 ? null : contract.Consignee?.Id));
-                    break;
-                case "contract_ConsigneeName":
-                    updateFields.Add("contract_ConsigneeName = @contract_ConsigneeName");
-                    parameters.Add(new MySqlParameter("@contract_ConsigneeName", contract.Consignee?.Name));
-                    break;
-                case "Initiator_Id":
-                    updateFields.Add("Initiator_Id = @Initiator_Id");
-                    parameters.Add(new MySqlParameter("@Initiator_Id", contract.Initiator?.Id == 0 ? null : contract.Initiator?.Id));
-                    break;
-                case "Initiator_Name":
-                    updateFields.Add("Initiator_Name = @Initiator_Name");
-                    parameters.Add(new MySqlParameter("@Initiator_Name", contract.Initiator?.Name));
-                    break;
-                case "Executor_Id":
-                    updateFields.Add("Executor_Id = @Executor_Id");
-                    parameters.Add(new MySqlParameter("@Executor_Id", contract.Executor?.Id == 0 ? null : contract.Executor?.Id));
-                    break;
-                case "Executor_Name":
-                    updateFields.Add("Executor_Name = @Executor_Name");
-                    parameters.Add(new MySqlParameter("@Executor_Name", contract.Executor?.Name));
-                    break;
-                case "contract_Date":
-                    updateFields.Add("contract_Date = @contract_Date");
-                    parameters.Add(new MySqlParameter("@contract_Date", contract.Date?.ToDateTime().ToLocalTime()));
-                    break;
-                case "contract_ExpirationDate":
-                    updateFields.Add("contract_ExpirationDate = @contract_ExpirationDate");
-                    parameters.Add(new MySqlParameter("@contract_ExpirationDate", contract.ExpirationDate?.ToDateTime().ToLocalTime()));
-                    break;
-                case "contract_Number":
-                    updateFields.Add("contract_Number = @contract_Number");
-                    parameters.Add(new MySqlParameter("@contract_Number", contract.Number));
-                    break;
-                case "contract_Name":
-                    updateFields.Add("contract_Name = @contract_Name");
-                    parameters.Add(new MySqlParameter("@contract_Name", contract.Name));
-                    break;
-                case "contract_DocName":
-                    updateFields.Add("contract_DocName = @contract_DocName");
-                    parameters.Add(new MySqlParameter("@contract_DocName", contract.DocName));
-                    break;
-                case "CurrencyId":
-                    updateFields.Add("CurrencyId = @CurrencyId");
-                    parameters.Add(new MySqlParameter("@CurrencyId", contract.Currency?.Id == 0 ? null : contract.Currency?.Id));
-                    break;
-                case "CurrencyPaymentId":
-                    updateFields.Add("CurrencyPaymentId = @CurrencyPaymentId");
-                    parameters.Add(new MySqlParameter("@CurrencyPaymentId", contract.CurrencyPayment?.Id == 0 ? null : contract.CurrencyPayment?.Id));
-                    break;
-                case "Sum":
-                    updateFields.Add("Sum = @Sum");
-                    parameters.Add(new MySqlParameter("@Sum", MyConvert.ToDecimal(contract.Sum)));
-                    break;
-                case "Amount":
-                    updateFields.Add("Amount = @Amount");
-                    parameters.Add(new MySqlParameter("@Amount", MyConvert.ToDecimal(contract.Amount)));
-                    break;
-                case "SumVat":
-                    updateFields.Add("SumVat = @SumVat");
-                    parameters.Add(new MySqlParameter("@SumVat", MyConvert.ToDecimal(contract.SumVat)));
-                    break;
-                case "IsVat":
-                    updateFields.Add("IsVat = @IsVat");
-                    parameters.Add(new MySqlParameter("@IsVat", contract.IsVat));
-                    break;
-                case "VatPrc":
-                    updateFields.Add("VatPrc = @VatPrc");
-                    parameters.Add(new MySqlParameter("@VatPrc", MyConvert.ToDecimal(contract.VatPrc)));
-                    break;
-                case "contract_data":
-                    updateFields.Add("contract_data = @contract_data");
-                    parameters.Add(new MySqlParameter("@contract_data", contract.Data));
-                    break;
-                case "DocumentType_Id":
-                    updateFields.Add("DocumentType_Id = @DocumentType_Id");
-                    parameters.Add(new MySqlParameter("@DocumentType_Id", contract.TypeContract?.Id));
-                    break;
-                case "SDid":
-                    updateFields.Add("SDid = @SDid");
-                    parameters.Add(new MySqlParameter("@SDid", contract.Department?.Id ==  0?  null: contract.Department?.Id));
-                    break;
-                case "ProjectTypes":
-                    updateFields.Add("ProjectTypes = @ProjectTypes");
-                    parameters.Add(new MySqlParameter("@ProjectTypes", contract.ProjectType.ToString()));
-                    break;
-                case "TemplDoc_Id":
-                    updateFields.Add("TemplDoc_Id = @TemplDoc_Id");
-                    parameters.Add(new MySqlParameter("@TemplDoc_Id", contract.TempldocId== 0 ? null : contract.TempldocId));
-                    break;
-                case "Comment":
-                    updateFields.Add("Comment = @Comment");
-                    parameters.Add(new MySqlParameter("@Comment", contract.Comment));
-                    break;
-                case "create_at":
-                    updateFields.Add("create_at = @create_at");
-                    parameters.Add(new MySqlParameter("@create_at", contract.Audit?.CreateAt.ToDateTime().ToLocalTime()));
-                    break;
-                case "create_by":
-                    updateFields.Add("create_by = @create_by");
-                    parameters.Add(new MySqlParameter("@create_by", contract.Audit?.CreateBy));
-                    break;
-                case "create_userid":
-                    updateFields.Add("create_userid = @create_userid");
-                    parameters.Add(new MySqlParameter("@create_userid", contract.Audit?.CreateUserid == 0? null: contract.Audit?.CreateUserid));
-                    break;
-                case "update_at":
-                    updateFields.Add("update_at = @update_at");
-                    parameters.Add(new MySqlParameter("@update_at", contract.Audit?.UpdateAt.ToDateTime().ToLocalTime()));
-                    break;
-                case "update_by":
-                    updateFields.Add("update_by = @update_by");
-                    parameters.Add(new MySqlParameter("@update_by", contract.Audit?.UpdateBy));
-                    break;
-                case "update_userid":
-                    updateFields.Add("update_userid = @update_userid");
-                    parameters.Add(new MySqlParameter("@update_userid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid));
-                    break;
-                case "Contract_SignPlaceId":
-                    updateFields.Add("Contract_SignPlaceId = @Contract_SignPlaceId");
-                    parameters.Add(new MySqlParameter("@Contract_SignPlaceId", contract.PlaceSigned?.Id == 0 ? null : contract.PlaceSigned?.Id));
-                    break;
-
-                default:
-                    // Игнорируем неизвестные или защищенные от изменения поля 
-                    break;
-            }
-        }
-        return updateFields;
-    }
-
-    public List<string> AllFieldsLine(Line line, List<MySqlParameter> parameters)
-    {
-        List<string> updateFields = new List<string>();
-        updateFields.Add("contractline_previousid = @previous_id");
-        parameters.Add(new MySqlParameter("@previous_id", line.PreviousId));
-        updateFields.Add("operation = @operation");
-        parameters.Add(new MySqlParameter("@operation", line.Operation));
-        updateFields.Add("rfr_MGoodGroupId = @product_id");
-        parameters.Add(new MySqlParameter("@product_id", line.Product.Id));
-        updateFields.Add("UnitId = @unit_id");
-        parameters.Add(new MySqlParameter("@unit_id", line.Unit.Id));
-        updateFields.Add("supplier_id = @supplier_id");
-        parameters.Add(new MySqlParameter("@supplier_id", line.Supplier?.Id));
-        updateFields.Add("contractline_Name = @name");
-        parameters.Add(new MySqlParameter("@name", line.Name));
-        updateFields.Add("Added_From = @Added_From");
-        parameters.Add(new MySqlParameter("@Added_From", line.AddedFrom));
-        updateFields.Add("contractline_order = @order");
-        parameters.Add(new MySqlParameter("@order", line.Order));
-        updateFields.Add("specification = @specification");
-        parameters.Add(new MySqlParameter("@specification", line.Specification));
-        updateFields.Add("RoundForLine = @RoundForLine");
-        parameters.Add(new MySqlParameter("@RoundForLine", line.RoundForLine));
-        updateFields.Add("contractline_qty = @qty");
-        parameters.Add(new MySqlParameter("@qty", MyConvert.ToDecimal(line.Qty)));
-        updateFields.Add("contractline_baseDiscount = @baseDiscount");
-        parameters.Add(new MySqlParameter("@baseDiscount", MyConvert.ToDecimal(line.BaseDiscount)));
-        updateFields.Add("DiscountAdditional = @DiscountAdditional");
-        parameters.Add(new MySqlParameter("@DiscountAdditional", MyConvert.ToDecimal(line.DiscountAdditional)));
-        updateFields.Add("contractline_baseprice = @BasePrice");
-        parameters.Add(new MySqlParameter("@BasePrice", MyConvert.ToDecimal(line.BasePrice)));
-        updateFields.Add("contractline_price = @Price");
-        parameters.Add(new MySqlParameter("@Price", MyConvert.ToDecimal(line.Price)));
-        updateFields.Add("contractline_amount = @amount");
-        parameters.Add(new MySqlParameter("@amount", MyConvert.ToDecimal(line.Amount)));
-        updateFields.Add("IsVat = @IsVat");
-        parameters.Add(new MySqlParameter("@IsVat", line.IsVat));
-        updateFields.Add("contractline_vat_prc = @VatPrc");
-        parameters.Add(new MySqlParameter("@VatPrc", line.VatPrc));
-        updateFields.Add("contractline_sumvat = @SumVat");
-        parameters.Add(new MySqlParameter("@SumVat", MyConvert.ToDecimal(line.SumVat)));
-        updateFields.Add("contractline_sum = @Sum");
-        parameters.Add(new MySqlParameter("@Sum", MyConvert.ToDecimal(line.Sum)));
-        updateFields.Add("Comment = @comment");
-        parameters.Add(new MySqlParameter("@comment", line.Comment));
-
-        return updateFields;
-    }
-
-    public List<string> AllFieldsContract(Contract contract, List<MySqlParameter> parameters)
-    {
-        List<string> updateFields = new List<string>();
-        updateFields.Add("contract_RootId = @contract_RootId");
-        parameters.Add(new MySqlParameter("@contract_RootId", contract.RootId));
-        updateFields.Add("contract_PreviousId = @contract_PreviousId");
-        parameters.Add(new MySqlParameter("@contract_PreviousId", contract.PreviousId));
-        updateFields.Add("contract_SellerId = @contract_SellerId");
-        parameters.Add(new MySqlParameter("@contract_SellerId", contract.Seller?.Id == 0 ? null : contract.Seller?.Id));
-        updateFields.Add("contract_SellerName = @contract_SellerName");
-        parameters.Add(new MySqlParameter("@contract_SellerName", contract.Seller?.Name));
-        updateFields.Add("contract_SellerSignId = @contract_SellerSignId");
-        parameters.Add(new MySqlParameter("@contract_SellerSignId", contract.Seller?.Entity?.Signatory?.Id == 0 ? null : contract.Seller?.Entity?.Signatory?.Id));
-        updateFields.Add("contract_SellerBAccountId = @contract_SellerBAccountId");
-        parameters.Add(new MySqlParameter("@contract_SellerBAccountId", contract.BankAccountSeller?.Id));
-        updateFields.Add("contract_BuyerId = @contract_BuyerId");
-        parameters.Add(new MySqlParameter("@contract_BuyerId", contract.Buyer?.Id == 0 ? null : contract.Buyer?.Id));
-        updateFields.Add("contract_BuyerName = @contract_BuyerName");
-        parameters.Add(new MySqlParameter("@contract_BuyerName", contract.Buyer?.Name));
-        updateFields.Add("contract_BuyerSignId = @contract_BuyerSignId");
-        parameters.Add(new MySqlParameter("@contract_BuyerSignId", contract.Buyer?.Entity?.Signatory?.Id == 0 ? null : contract.Buyer?.Entity?.Signatory?.Id));
-        updateFields.Add("contract_BuyerBAccountId = @contract_BuyerBAccountId");
-        parameters.Add(new MySqlParameter("@contract_BuyerBAccountId", contract.BankAccountBuyer?.Id == 0 ? null : contract.BankAccountBuyer?.Id));
-        updateFields.Add("contract_ShipperId = @contract_ShipperId");
-        parameters.Add(new MySqlParameter("@contract_ShipperId", contract.Shipper?.Id == 0 ? null : contract.Shipper?.Id));
-        updateFields.Add("contract_ShipperName = @contract_ShipperName");
-        parameters.Add(new MySqlParameter("@contract_ShipperName", contract.Shipper?.Name));
-        updateFields.Add("contract_ConsigneeId = @contract_ConsigneeId");
-        parameters.Add(new MySqlParameter("@contract_ConsigneeId", contract.Consignee?.Id == 0 ? null : contract.Consignee?.Id));
-        updateFields.Add("contract_ConsigneeName = @contract_ConsigneeName");
-        parameters.Add(new MySqlParameter("@contract_ConsigneeName", contract.Consignee?.Name));
-        updateFields.Add("Initiator_Id = @Initiator_Id");
-        parameters.Add(new MySqlParameter("@Initiator_Id", contract.Initiator?.Id == 0 ? null : contract.Initiator?.Id));
-        updateFields.Add("Initiator_Name = @Initiator_Name");
-        parameters.Add(new MySqlParameter("@Initiator_Name", contract.Initiator?.Name));
-        updateFields.Add("Executor_Id = @Executor_Id");
-        parameters.Add(new MySqlParameter("@Executor_Id", contract.Executor?.Id == 0 ? null : contract.Executor?.Id));
-        updateFields.Add("Executor_Name = @Executor_Name");
-        parameters.Add(new MySqlParameter("@Executor_Name", contract.Executor?.Name));
-        updateFields.Add("contract_Date = @contract_Date");
-        parameters.Add(new MySqlParameter("@contract_Date", contract.Date?.ToDateTime().ToLocalTime()));
-        updateFields.Add("contract_ExpirationDate = @contract_ExpirationDate");
-        parameters.Add(new MySqlParameter("@contract_ExpirationDate", contract.ExpirationDate?.ToDateTime().ToLocalTime()));
-        updateFields.Add("contract_Number = @contract_Number");
-        parameters.Add(new MySqlParameter("@contract_Number", contract.Number));
-        updateFields.Add("contract_Name = @contract_Name");
-        parameters.Add(new MySqlParameter("@contract_Name", contract.Name));
-        updateFields.Add("contract_DocName = @contract_DocName");
-        parameters.Add(new MySqlParameter("@contract_DocName", contract.DocName));
-        updateFields.Add("CurrencyId = @CurrencyId");
-        parameters.Add(new MySqlParameter("@CurrencyId", contract.Currency?.Id == 0 ? null : contract.Currency?.Id));
-        updateFields.Add("CurrencyPaymentId = @CurrencyPaymentId");
-        parameters.Add(new MySqlParameter("@CurrencyPaymentId", contract.CurrencyPayment?.Id == 0 ? null : contract.CurrencyPayment?.Id));
-        updateFields.Add("Sum = @Sum");
-        parameters.Add(new MySqlParameter("@Sum", MyConvert.ToDecimal(contract.Sum)));
-        updateFields.Add("Amount = @Amount");
-        parameters.Add(new MySqlParameter("@Amount", MyConvert.ToDecimal(contract.Amount)));
-        updateFields.Add("SumVat = @SumVat");
-        parameters.Add(new MySqlParameter("@SumVat", MyConvert.ToDecimal(contract.SumVat)));
-        updateFields.Add("IsVat = @IsVat");
-        parameters.Add(new MySqlParameter("@IsVat", contract.IsVat));
-        updateFields.Add("VatPrc = @VatPrc");
-        parameters.Add(new MySqlParameter("@VatPrc", MyConvert.ToDecimal(contract.VatPrc)));
-        updateFields.Add("contract_data = @contract_data");
-        parameters.Add(new MySqlParameter("@contract_data", contract.Data.ToString()));
-        updateFields.Add("DocumentType_Id = @DocumentType_Id");
-        parameters.Add(new MySqlParameter("@DocumentType_Id", contract.TypeContract?.Id));
-        updateFields.Add("SDid = @SDid");
-        parameters.Add(new MySqlParameter("@SDid", contract.Department?.Id == 0 ? null : contract.Department?.Id));
-        updateFields.Add("ProjectTypes = @ProjectTypes");
-        parameters.Add(new MySqlParameter("@ProjectTypes", contract.ProjectType.ToString()));
-        updateFields.Add("TemplDoc_Id = @TemplDoc_Id");
-        parameters.Add(new MySqlParameter("@TemplDoc_Id", contract.TempldocId == 0 ? null : contract.TempldocId));
-        updateFields.Add("Comment = @Comment");
-        parameters.Add(new MySqlParameter("@Comment", contract.Comment));
-        updateFields.Add("create_at = @create_at");
-        parameters.Add(new MySqlParameter("@create_at", contract.Audit?.CreateAt.ToDateTime().ToLocalTime()));
-        updateFields.Add("create_by = @create_by");
-        parameters.Add(new MySqlParameter("@create_by", contract.Audit?.CreateBy));
-        updateFields.Add("create_userid = @create_userid");
-        parameters.Add(new MySqlParameter("@create_userid", contract.Audit?.CreateUserid == 0 ? null : contract.Audit?.CreateUserid));
-        updateFields.Add("update_at = @update_at");
-        parameters.Add(new MySqlParameter("@update_at", contract.Audit?.UpdateAt.ToDateTime().ToLocalTime()));
-        updateFields.Add("update_by = @update_by");
-        parameters.Add(new MySqlParameter("@update_by", contract.Audit?.UpdateBy));
-        updateFields.Add("update_userid = @update_userid");
-        parameters.Add(new MySqlParameter("@update_userid", contract.Audit?.UpdateUserid == 0 ? null : contract.Audit?.UpdateUserid));
-        updateFields.Add("Contract_SignPlaceId = @Contract_SignPlaceId");
-        parameters.Add(new MySqlParameter("@Contract_SignPlaceId", contract.PlaceSigned?.Id == 0 ? null : contract.PlaceSigned?.Id));
-        return updateFields;
-    }
-
 
     #region внутренние методы   
     private Contract FillContract(DbDataReader rdr)
@@ -1364,6 +785,21 @@ public class ContractRepository
 
 
         contract.DocName = rdr["contract_DocName"] == DBNull.Value ? "" : rdr["contract_DocName"].ToString();
+
+        // Статус (реестр документов, hubtrade.v_contracts)
+        if (HasColumn(rdr, "DocumentStatus_Id") && rdr["DocumentStatus_Id"] != DBNull.Value)
+        {
+            contract.Status = new DocumentStatus()
+            {
+                Id = Convert.ToInt32(rdr["DocumentStatus_Id"]),
+                DocumentTypeId = contract.TypeContract.Id,
+                Code = rdr["Status_Code"] == DBNull.Value ? "" : rdr["Status_Code"].ToString() ?? "",
+                Name = rdr["Status_Name"] == DBNull.Value ? "" : rdr["Status_Name"].ToString() ?? "",
+                Short = rdr["Status_Short"] == DBNull.Value ? "" : rdr["Status_Short"].ToString() ?? ""
+            };
+            if (rdr["Status_Date"] != DBNull.Value)
+                contract.StatusDate = Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr["Status_Date"]), DateTimeKind.Local).ToUniversalTime());
+        }
 
 
         var createAtObj = GetDateTime(rdr, "create_at");

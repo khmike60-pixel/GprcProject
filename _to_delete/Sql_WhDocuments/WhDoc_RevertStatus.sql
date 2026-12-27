@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_RevertStatus`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_RevertStatus`(
   IN p_id            INT,
   IN p_expected_code VARCHAR(30),
   IN p_user_id       INT,
@@ -40,13 +40,13 @@ begin
   DECLARE l_same     TINYINT;
   DECLARE cur CURSOR FOR
     SELECT l.WhDocument_Id, l.WhDocument_Number, h.History_Id, h.From_Code, h.create_at, h.Is_System
-      FROM cwatis.wh_documents l
-      JOIN cwatis.whdocument_status_history h
-        ON h.History_Id = (SELECT MAX(x.History_Id) FROM cwatis.whdocument_status_history x
+      FROM hubtrade.wh_documents l
+      JOIN hubtrade.whdocument_status_history h
+        ON h.History_Id = (SELECT MAX(x.History_Id) FROM hubtrade.whdocument_status_history x
                             WHERE x.WhDocument_Id = l.WhDocument_Id)
      WHERE l.WhDocument_Id <> p_id
        AND (l.Basis_Id = p_id
-            OR l.WhDocument_Id = (SELECT d.Basis_Id FROM cwatis.wh_documents d WHERE d.WhDocument_Id = p_id));
+            OR l.WhDocument_Id = (SELECT d.Basis_Id FROM hubtrade.wh_documents d WHERE d.WhDocument_Id = p_id));
   DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
 
   DROP TEMPORARY TABLE IF EXISTS tmp_wh_revert;
@@ -54,7 +54,7 @@ begin
     WhDocument_Id INT NOT NULL, Action CHAR(1) NOT NULL, History_Id INT NULL, From_Code VARCHAR(30) NULL);
 
   SELECT 1, d.Status_Code INTO v_found, v_code
-    FROM cwatis.wh_documents d
+    FROM hubtrade.wh_documents d
    WHERE d.WhDocument_Id = p_id
      FOR UPDATE;
   IF v_found = 0 THEN
@@ -66,7 +66,7 @@ begin
 
   SELECT h.History_Id, h.From_Code, h.create_at, h.Is_System
     INTO v_hid, v_from, v_at, v_sys
-    FROM cwatis.whdocument_status_history h
+    FROM hubtrade.whdocument_status_history h
    WHERE h.WhDocument_Id = p_id
    ORDER BY h.History_Id DESC
    LIMIT 1;
@@ -97,18 +97,18 @@ begin
 
   -- Удаление документов, созданных этой операцией (триггер удаления — в обход)
   SET @ht_installer = 1;
-  DELETE d FROM cwatis.wh_documents d
+  DELETE d FROM hubtrade.wh_documents d
     JOIN tmp_wh_revert t ON t.WhDocument_Id = d.WhDocument_Id AND t.Action = 'D';
   SET @ht_installer = NULL;
 
   -- Откат переходов: удалить запись истории, статус — «из», дата — предыдущей записи
-  DELETE h FROM cwatis.whdocument_status_history h
+  DELETE h FROM hubtrade.whdocument_status_history h
     JOIN tmp_wh_revert t ON t.History_Id = h.History_Id AND t.Action = 'U';
 
-  UPDATE cwatis.wh_documents d
+  UPDATE hubtrade.wh_documents d
     JOIN tmp_wh_revert t ON t.WhDocument_Id = d.WhDocument_Id AND t.Action = 'U'
      SET d.Status_Code   = t.From_Code,
-         d.Status_Date   = (SELECT h.Status_Date FROM cwatis.whdocument_status_history h
+         d.Status_Date   = (SELECT h.Status_Date FROM hubtrade.whdocument_status_history h
                              WHERE h.WhDocument_Id = d.WhDocument_Id
                              ORDER BY h.History_Id DESC LIMIT 1),
          d.update_at     = NOW(),

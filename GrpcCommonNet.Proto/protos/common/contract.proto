@@ -1,4 +1,4 @@
-syntax = "proto3";
+﻿syntax = "proto3";
 
 package Contract;
 
@@ -122,6 +122,8 @@ message Contract {
   Common.AuditInfo audit = 33;								// Аудит записи
   
   repeated Line lines = 34;
+  Common.DocumentStatus status = 35;					// Текущий статус (реестр документов): id, категория, название, краткое
+  google.protobuf.Timestamp status_date = 36;			// Дата текущего статуса
 }
   
 

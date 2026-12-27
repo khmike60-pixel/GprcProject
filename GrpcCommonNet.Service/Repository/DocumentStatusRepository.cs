@@ -1,4 +1,5 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Service.Models;
 using MySql.Data.MySqlClient;
 using System.Data;
 using System.Data.Common;
@@ -6,9 +7,12 @@ using System.Data.Common;
 namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
-    /// Статусы документов (таблица cwatis.documentstatuses, процедуры Sql/DocumentStatuses/DocStatus_*).
-    /// Новый дочерний тип получает копию статусов родителя, дальше копии независимы.
-    /// Базовый статус имеет код (его обрабатывает программа), небазовый — без кода.
+    /// Статусы документов (таблица hubtrade.documentstatuses, процедуры Sql/DocumentStatuses/DocStatus_*).
+    /// Новый дочерний тип получает копию статусов и переходов родителя, дальше копии независимы.
+    /// У каждого основного типа 6 базовых статусов (по одному на категорию) и дополнительные
+    /// статусы с категорией. У представления (ордера) статусы основного типа, со своими названиями.
+    /// Переходы задаются для формы типа или представления.
+    /// Статус документа (любого вида) — DocStatusProcedures (Doc_GetStatus / Doc_SetStatus / Doc_RevertStatus).
     /// Нарушения правил приходят исключением с текстом из БД.
     /// </summary>
     public class DocumentStatusRepository
@@ -24,14 +28,17 @@ namespace GrpcCommonNet.Service.Repository
             _connectionString = configuration.GetConnectionString("MySql") ?? "";
         }
 
-        /// <summary>Статусы типа документа в порядке сортировки (с признаком базового статуса).</summary>
+        /// <summary>
+        /// Статусы типа документа в порядке сортировки (с признаком базового статуса).
+        /// Для представления — статусы основного типа с названиями в представлении.
+        /// </summary>
         public async Task<List<DocumentStatus>> GetByTypeAsync(int documentTypeId)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocStatus_GetByType", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_GetByType", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("p_type_id", documentTypeId);
 
@@ -49,9 +56,8 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Добавляет статус типу документа через cwatis.DocStatus_Create.
-        /// Пустой код — небазовый статус. Базовый статус процедура копирует во все подчинённые типы,
-        /// где такого кода ещё нет.
+        /// Добавляет дополнительный статус типу документа через hubtrade.DocStatus_Create.
+        /// Категория (code) обязательна; статус добавляется только этому типу.
         /// </summary>
         public async Task<DocumentStatus?> CreateAsync(DocumentStatus status)
         {
@@ -61,10 +67,10 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocStatus_Create", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_Create", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("p_type_id", status.DocumentTypeId);
-                cmd.Parameters.AddWithValue("p_code", string.IsNullOrWhiteSpace(status.Code) ? DBNull.Value : status.Code.Trim());
+                cmd.Parameters.AddWithValue("p_code", status.Code.Trim());
                 cmd.Parameters.AddWithValue("p_name", status.Name.Trim());
                 cmd.Parameters.AddWithValue("p_short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
                 cmd.Parameters.AddWithValue("p_order", status.Order);
@@ -77,7 +83,7 @@ namespace GrpcCommonNet.Service.Repository
             }
             catch (MySqlException ex) when (ex.Number == MySqlDuplicateKey)
             {
-                throw new InvalidOperationException("Статус с таким кодом уже есть у этого типа документа", ex);
+                throw new InvalidOperationException("У типа уже есть такой статус", ex);
             }
             catch (Exception ex)
             {
@@ -87,22 +93,25 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Изменяет наименование и краткое наименование статуса через cwatis.DocStatus_Update.
-        /// Код, тип и порядок не меняются; у других типов наименования того же кода не меняются.
+        /// Изменяет наименование и краткое наименование статуса через hubtrade.DocStatus_Update.
+        /// viewTypeId — представление: название задаётся в нём (пустое — сбрасывается);
+        /// 0 — название у типа. Категория, тип и порядок не меняются.
         /// </summary>
         /// <returns>Изменённый статус; null — записи нет.</returns>
-        public async Task<DocumentStatus?> UpdateAsync(DocumentStatus status)
+        public async Task<DocumentStatus?> UpdateAsync(DocumentStatus status, int viewTypeId = 0)
         {
-            Validate(status, isNew: false);
+            if (viewTypeId <= 0)
+                Validate(status, isNew: false);
 
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocStatus_Update", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_Update", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
                 cmd.Parameters.AddWithValue("p_id", status.Id);
-                cmd.Parameters.AddWithValue("p_name", status.Name.Trim());
+                cmd.Parameters.AddWithValue("p_view_id", viewTypeId > 0 ? viewTypeId : DBNull.Value);
+                cmd.Parameters.AddWithValue("p_name", string.IsNullOrWhiteSpace(status.Name) ? DBNull.Value : status.Name.Trim());
                 cmd.Parameters.AddWithValue("p_short", string.IsNullOrWhiteSpace(status.Short) ? DBNull.Value : status.Short.Trim());
 
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -116,9 +125,9 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Удаление статусов одним вызовом cwatis.DocStatus_Delete.
-        /// Удаляется только статус этого типа, копии у подчинённых типов остаются.
-        /// Статус, который используется документами, не удаляется. Отсутствующая запись считается удалённой.
+        /// Удаление дополнительных статусов одним вызовом hubtrade.DocStatus_Delete.
+        /// Базовый статус и статус, который используется документами, не удаляются.
+        /// Отсутствующая запись считается удалённой.
         /// </summary>
         /// <returns>Не удалённые id (причина пока не передаётся).</returns>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
@@ -127,7 +136,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.DocStatus_Delete", ids);
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.DocStatus_Delete", ids);
             }
             catch (Exception ex)
             {
@@ -136,16 +145,16 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Переходы между статусами типа документа (cwatis.DocStatus_GetTransitions).</summary>
-        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId)
+        /// <summary>Переходы из формы типа или представления (hubtrade.DocStatus_GetTransitions).</summary>
+        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int viewTypeId)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocStatus_GetTransitions", conn);
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_GetTransitions", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
-                cmd.Parameters.AddWithValue("p_type_id", documentTypeId);
+                cmd.Parameters.AddWithValue("p_view_id", viewTypeId);
 
                 var result = new List<DocumentStatusTransition>();
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -161,21 +170,38 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Заменяет все переходы из статуса через cwatis.DocStatus_SetTransitions (одна транзакция).
-        /// Пустой список — переходов нет, статус финальный. Переходить можно только в другой статус того же типа.
+        /// Заменяет все переходы из статуса в форме типа или представления через
+        /// hubtrade.DocStatus_SetTransitions (одна транзакция). viewTypeId = 0 — тип статуса.
+        /// Пустой список — из статуса в этой форме переходов нет. Переходить можно только в другой
+        /// статус того же типа. systemStatusIds — какие переходы выполняет только система.
         /// </summary>
         /// <returns>Новые переходы из статуса.</returns>
-        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds)
+        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int viewTypeId, int fromStatusId,
+            IEnumerable<int> toStatusIds, IEnumerable<int>? systemStatusIds = null)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var cmd = new MySqlCommand("cwatis.DocStatus_SetTransitions", conn);
+
+                if (viewTypeId <= 0)
+                {
+                    using var typeCmd = new MySqlCommand(
+                        "SELECT DocumentType_id FROM hubtrade.documentstatuses WHERE DocumentStatus_Id = @Id", conn);
+                    typeCmd.Parameters.AddWithValue("@Id", fromStatusId);
+                    object? value = await typeCmd.ExecuteScalarAsync();
+                    if (value == null || value == DBNull.Value)
+                        throw new InvalidOperationException("Статус документа не найден");
+                    viewTypeId = Convert.ToInt32(value);
+                }
+
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_SetTransitions", conn);
                 cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_view_id", viewTypeId);
                 cmd.Parameters.AddWithValue("p_from_id", fromStatusId);
-                // JSON-массив передаётся текстом: MySql.Data не распознаёт JSON в параметрах процедур
+                // JSON-массивы передаются текстом: MySql.Data не распознаёт JSON в параметрах процедур
                 cmd.Parameters.AddWithValue("p_to_ids", "[" + string.Join(",", toStatusIds.Distinct()) + "]");
+                cmd.Parameters.AddWithValue("p_system_ids", "[" + string.Join(",", (systemStatusIds ?? Enumerable.Empty<int>()).Distinct()) + "]");
 
                 var result = new List<DocumentStatusTransition>();
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -190,6 +216,58 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
+        #region статус документа (любого вида)
+
+        /// <summary>Статус документа реестра в представлении (Doc_GetStatus); viewTypeId = 0 — тип документа.</summary>
+        public async Task<DocumentStatusInfo> GetStatusInfoAsync(int documentId, int viewTypeId)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await DocStatusProcedures.ReadStatusInfoAsync(conn, documentId, viewTypeId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in GetStatusInfoAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>Перевод документа реестра в другой статус (Doc_SetStatus); статус перечитывается из БД.</summary>
+        public async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await DocStatusProcedures.SetStatusAsync(conn, request, user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in SetStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>Откат последнего перехода статуса документа реестра (Doc_RevertStatus).</summary>
+        public async Task<(List<int> Updated, List<int> Deleted)> RevertStatusAsync(RevertStatusRequest request, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await DocStatusProcedures.RevertStatusAsync(conn, request.DocumentId, request.ExpectedStatusId, request.ExpectedCode, user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in RevertStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        #endregion
+
         #region внутренние методы
 
         private static DocumentStatusTransition FillTransition(DbDataReader rdr)
@@ -198,7 +276,9 @@ namespace GrpcCommonNet.Service.Repository
             {
                 Id = Convert.ToInt32(rdr["Transition_Id"]),
                 FromStatusId = Convert.ToInt32(rdr["FromStatus_Id"]),
-                ToStatusId = Convert.ToInt32(rdr["ToStatus_Id"])
+                ToStatusId = Convert.ToInt32(rdr["ToStatus_Id"]),
+                ViewTypeId = HasColumn(rdr, "View_Type_Id") && rdr["View_Type_Id"] != DBNull.Value ? Convert.ToInt32(rdr["View_Type_Id"]) : 0,
+                IsSystem = HasColumn(rdr, "Is_System") && rdr["Is_System"] != DBNull.Value && Convert.ToInt32(rdr["Is_System"]) != 0
             };
         }
 
@@ -208,11 +288,13 @@ namespace GrpcCommonNet.Service.Repository
                 throw new InvalidOperationException("Укажите наименование статуса");
             if (isNew && status.DocumentTypeId <= 0)
                 throw new InvalidOperationException("Не указан тип документа");
+            if (isNew && string.IsNullOrWhiteSpace(status.Code))
+                throw new InvalidOperationException("Укажите категорию статуса");
         }
 
         private static DocumentStatus Fill(DbDataReader rdr)
         {
-            return new DocumentStatus
+            var status = new DocumentStatus
             {
                 Id = Convert.ToInt32(rdr["DocumentStatus_Id"]),
                 DocumentTypeId = Convert.ToInt32(rdr["DocumentType_Id"]),
@@ -220,10 +302,15 @@ namespace GrpcCommonNet.Service.Repository
                 Short = rdr["DocumentStatus_Short"] == DBNull.Value ? "" : rdr["DocumentStatus_Short"].ToString() ?? "",
                 Order = rdr["DocumentStatus_Order"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["DocumentStatus_Order"]),
                 Code = rdr["DocumentStatus_Code"] == DBNull.Value ? "" : rdr["DocumentStatus_Code"].ToString() ?? "",
-                IsBase = rdr["IsBase"] != DBNull.Value && Convert.ToInt32(rdr["IsBase"]) != 0,
-                ParentId = HasColumn(rdr, "Parent_Status_Id") && rdr["Parent_Status_Id"] != DBNull.Value
-                    ? Convert.ToInt32(rdr["Parent_Status_Id"]) : 0
+                IsBase = rdr["IsBase"] != DBNull.Value && Convert.ToInt32(rdr["IsBase"]) != 0
             };
+            if (HasColumn(rdr, "Has_View_Name"))
+            {
+                status.HasViewName = rdr["Has_View_Name"] != DBNull.Value && Convert.ToInt32(rdr["Has_View_Name"]) != 0;
+                status.TypeName = rdr["Type_Name"] == DBNull.Value ? "" : rdr["Type_Name"].ToString() ?? "";
+                status.TypeShort = rdr["Type_Short"] == DBNull.Value ? "" : rdr["Type_Short"].ToString() ?? "";
+            }
+            return status;
         }
 
         private static bool HasColumn(DbDataReader rdr, string name)

@@ -13,9 +13,11 @@ using WhDocumentModel = GrpcCommonNet.Library.Common.WhDocument;
 namespace GrpcCommonNet.Service.Repository
 {
     /// <summary>
-    /// Складские документы (cwatis.wh_documents, wh_document_lines, whdocument_status_history).
-    /// Заявка и ордер — одна запись; ордер — представление (documenttypes.Base_Type_Id).
-    /// Статусы: GetStatusAsync / SetStatusAsync (процедуры WhDoc_GetStatus / WhDoc_SetStatus).
+    /// Складские документы: реестр (hubtrade.doc_registry) + wh_documents, wh_document_lines;
+    /// чтение — через представление hubtrade.v_wh_documents (прежние имена колонок).
+    /// Заявка и ордер — один документ; ордер — представление (documenttypes.Base_Type_Id),
+    /// выданное при подтверждении заявки (doc_views).
+    /// Статусы: общие процедуры реестра Doc_GetStatus / Doc_SetStatus / Doc_RevertStatus (DocStatusProcedures).
     /// Чтение — SQL в репозитории; запись — процедуры Sql/WhDocuments/WhDoc_*.
     /// Создание и изменение идут одной транзакцией: заголовок, затем каждая строка.
     /// После записи документ перечитывается из БД: его могут изменить процедуры и триггеры.
@@ -54,9 +56,9 @@ namespace GrpcCommonNet.Service.Repository
         /// Список документов: заголовки и итоги по строкам, без строк.
         /// Отбор по ветке типов (type_code и все подчинённые типы), датам, контрагентам,
         /// местам (с вложенными), вхождению номера, статусу и id документа. Пустые значения — без отбора.
-        /// Документ базового типа, у которого в ветке есть ордер-представление, даёт в списке две строки:
-        ///   строку документа (тип документа) и, если он не черновик, строку ордера: view = представление,
-        ///   номер — номер документа + «_O», дата — дата перехода в CONFIRMED, наименования статусов представления.
+        /// Документ базового типа, у которого в ветке есть выданный ордер (doc_views), даёт в списке две строки:
+        ///   строку документа (тип документа) и строку ордера: view = представление,
+        ///   номер и дата — ордера (номер документа + «_O», дата выдачи), наименования статусов представления.
         ///   Порядок: по дате и Id документа, ордер — сразу после своей заявки.
         /// type_code — само представление: только строки ордеров. Ответ: View — тип списка, если это представление.
         /// </summary>
@@ -81,33 +83,28 @@ namespace GrpcCommonNet.Service.Repository
                 if (!string.IsNullOrWhiteSpace(filter.TypeCode))
                 {
                     ctes.Add(@"type_branch AS (
-                        SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t WHERE t.DocumentType_Code = @TypeCode
+                        SELECT t.DocumentType_Id AS id FROM hubtrade.documenttypes t WHERE t.DocumentType_Code = @TypeCode
                         UNION
-                        SELECT t.DocumentType_Id FROM cwatis.documenttypes t JOIN type_branch b ON t.ParentId = b.id)");
+                        SELECT t.DocumentType_Id FROM hubtrade.documenttypes t JOIN type_branch b ON t.ParentId = b.id)");
                     cmd.Parameters.AddWithValue("@TypeCode", filter.TypeCode.Trim());
                 }
                 else
                 {
-                    ctes.Add("type_branch AS (SELECT t.DocumentType_Id AS id FROM cwatis.documenttypes t)");
+                    ctes.Add("type_branch AS (SELECT t.DocumentType_Id AS id FROM hubtrade.documenttypes t)");
                 }
 
-                // Строки списка: документы типов ветки + ордера (представления из ветки) по документам не в черновике
+                // Строки списка: складские документы типов ветки + выданные ордера (doc_views) представлений из ветки
                 ctes.Add(@"list_rows AS (
-                        SELECT d.WhDocument_Id AS Row_Doc_Id, 0 AS Row_View_Id,
-                               CAST(d.WhDocument_Date AS DATETIME) AS Row_Date
-                          FROM cwatis.wh_documents d
-                         WHERE d.DocumentType_Id IN (SELECT id FROM type_branch)
+                        SELECT r.Doc_Id AS Row_Doc_Id, 0 AS Row_View_Id,
+                               CAST(r.Doc_Date AS DATETIME) AS Row_Date, CAST(NULL AS CHAR(255)) AS Row_Num
+                          FROM hubtrade.doc_registry r
+                          JOIN hubtrade.wh_documents w ON w.WhDocument_Id = r.Doc_Id
+                         WHERE r.DocumentType_Id IN (SELECT id FROM type_branch)
                         UNION ALL
-                        SELECT d.WhDocument_Id, v.DocumentType_Id,
-                               IFNULL((SELECT h.Status_Date
-                                         FROM cwatis.whdocument_status_history h
-                                        WHERE h.WhDocument_Id = d.WhDocument_Id AND h.To_Code = 'CONFIRMED'
-                                        ORDER BY h.History_Id DESC
-                                        LIMIT 1), d.Status_Date)
-                          FROM cwatis.documenttypes v
-                          JOIN cwatis.wh_documents d ON d.DocumentType_Id = v.Base_Type_Id AND d.Status_Code <> 'DRAFT'
-                         WHERE v.Base_Type_Id IS NOT NULL
-                           AND v.DocumentType_Id IN (SELECT id FROM type_branch))");
+                        SELECT v.Doc_Id, v.View_Type_Id, CAST(v.View_Date AS DATETIME), v.View_Number
+                          FROM hubtrade.doc_views v
+                          JOIN hubtrade.wh_documents w ON w.WhDocument_Id = v.Doc_Id
+                         WHERE v.View_Type_Id IN (SELECT id FROM type_branch))");
 
                 if (filter.DocumentId > 0)
                 {
@@ -149,14 +146,18 @@ namespace GrpcCommonNet.Service.Repository
                 }
                 if (!string.IsNullOrWhiteSpace(filter.Number))
                 {
-                    where.Append(" AND IF(lr.Row_View_Id > 0, CONCAT(d.WhDocument_Number, '" + OrderNumberSuffix + "'), d.WhDocument_Number)"
-                               + " LIKE CONCAT('%', @Number, '%')");
+                    where.Append(" AND IF(lr.Row_View_Id > 0, lr.Row_Num, d.WhDocument_Number) LIKE CONCAT('%', @Number, '%')");
                     cmd.Parameters.AddWithValue("@Number", filter.Number.Trim());
                 }
                 if (!string.IsNullOrWhiteSpace(filter.StatusCode))
                 {
                     where.Append(" AND d.Status_Code = @StatusCode");
                     cmd.Parameters.AddWithValue("@StatusCode", filter.StatusCode.Trim());
+                }
+                if (filter.StatusId > 0)
+                {
+                    where.Append(" AND d.DocumentStatus_Id = @StatusId");
+                    cmd.Parameters.AddWithValue("@StatusId", filter.StatusId);
                 }
 
                 cmd.CommandText =
@@ -174,7 +175,7 @@ namespace GrpcCommonNet.Service.Repository
                     if (rowViewId > 0 && views.TryGetValue(rowViewId, out DocumentType? view))
                     {
                         d.View = view.Clone();
-                        d.Number = d.Number + OrderNumberSuffix;
+                        d.Number = GetString(rdr, "Row_Num");
                         d.Date = GetTimestamp(rdr, "Row_Date");
                     }
                     list.Add(d);
@@ -188,7 +189,7 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Номер строки ордера в списке: номер заявки + «_O» (заявка и её ордер рядом при сортировке по номеру).</summary>
+        /// <summary>Номер ордера: номер заявки + «_O» (присваивает Doc__SyncViews при выдаче ордера).</summary>
         public const string OrderNumberSuffix = "_O";
 
         /// <summary>Ордер-представления (типы с Base_Type_Id) по Id.</summary>
@@ -197,7 +198,7 @@ namespace GrpcCommonNet.Service.Repository
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
                 SELECT t.DocumentType_Id, t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form, t.Base_Type_Id
-                  FROM cwatis.documenttypes t
+                  FROM hubtrade.documenttypes t
                  WHERE t.Base_Type_Id IS NOT NULL";
             var views = new Dictionary<int, DocumentType>();
             using var rdr = await cmd.ExecuteReaderAsync();
@@ -331,7 +332,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Удаление по списку одним вызовом cwatis.WhDoc_Delete.
+        /// Удаление по списку одним вызовом hubtrade.WhDoc_Delete.
         /// Удаляются только документы в статусе DRAFT, на которые не ссылаются другие документы.
         /// </summary>
         /// <returns>Не удалённые id (причина пока не передаётся).</returns>
@@ -341,7 +342,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDoc_Delete", ids);
+                return await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.WhDoc_Delete", ids);
             }
             catch (Exception ex)
             {
@@ -355,8 +356,8 @@ namespace GrpcCommonNet.Service.Repository
         #region статусы
 
         /// <summary>
-        /// Статус документа в представлении (cwatis.WhDoc_GetStatus): текущий, история,
-        /// переходы пользователя. viewTypeId = 0 — тип документа.
+        /// Статус документа в представлении (Doc_GetStatus): текущий, история, переходы пользователя,
+        /// статусы формы. viewTypeId = 0 — тип документа.
         /// </summary>
         public async Task<DocumentStatusInfo> GetStatusAsync(int id, int viewTypeId)
         {
@@ -364,7 +365,7 @@ namespace GrpcCommonNet.Service.Repository
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                return await ReadStatusInfoAsync(conn, id, viewTypeId);
+                return await DocStatusProcedures.ReadStatusInfoAsync(conn, id, viewTypeId);
             }
             catch (Exception ex)
             {
@@ -374,93 +375,17 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Перевод в другой статус (cwatis.WhDoc_SetStatus) одной транзакцией: проверки,
-        /// запись, синхронизация перемещения. Дата приходит в UTC и передаётся местным временем
-        /// сервера. Возвращает статус, перечитанный из БД, и связанные документы.
+        /// Перевод в другой статус (Doc_SetStatus) одной транзакцией: проверки, запись, обработчик
+        /// складского документа (ордера, перемещение). Возвращает статус, перечитанный из БД,
+        /// и связанные документы.
         /// </summary>
-        /// <summary>
-        /// Откат последнего перехода статуса документа (WhDoc_RevertStatus) в транзакции.
-        /// Возвращает изменённые и удалённые документы (связанные документы той же операции).
-        /// </summary>
-        public async Task<(List<int> Updated, List<int> Deleted)> RevertStatusAsync(int documentId, string expectedCode, UserData user)
-        {
-            try
-            {
-                if (documentId <= 0)
-                    throw new ArgumentException("Не указан документ");
-
-                var updated = new List<int>();
-                var deleted = new List<int>();
-                using var conn = new MySqlConnection(_connectionString);
-                await conn.OpenAsync();
-                using var tx = await conn.BeginTransactionAsync();
-                try
-                {
-                    using var cmd = new MySqlCommand("cwatis.WhDoc_RevertStatus", conn, tx);
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("p_id", documentId);
-                    cmd.Parameters.AddWithValue("p_expected_code", expectedCode ?? "");
-                    AddUser(cmd, user);
-                    using (var rdr = await cmd.ExecuteReaderAsync())
-                    {
-                        while (await rdr.ReadAsync())
-                        {
-                            int id = GetInt(rdr, "WhDocument_Id");
-                            if (GetString(rdr, "Action") == "D") deleted.Add(id);
-                            else updated.Add(id);
-                        }
-                    }
-                    await tx.CommitAsync();
-                }
-                catch
-                {
-                    await tx.RollbackAsync();
-                    throw;
-                }
-                return (updated, deleted);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error in RevertStatusAsync: " + ex.Message);
-                throw;
-            }
-        }
-
         public async Task<DocumentStatusInfo> SetStatusAsync(SetStatusRequest request, UserData user)
         {
             try
             {
-                if (request.DocumentId <= 0)
-                    throw new ArgumentException("Не указан документ");
-                if (string.IsNullOrWhiteSpace(request.ToCode))
-                    throw new ArgumentException("Не указан новый статус");
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                using var tx = await conn.BeginTransactionAsync();
-                try
-                {
-                    using var cmd = new MySqlCommand("cwatis.WhDoc_SetStatus", conn, tx);
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    cmd.Parameters.AddWithValue("p_id", request.DocumentId);
-                    cmd.Parameters.AddWithValue("p_view_id", DbNullIfZero(request.ViewTypeId));
-                    cmd.Parameters.AddWithValue("p_expected_code", request.ExpectedCode ?? "");
-                    cmd.Parameters.AddWithValue("p_to_code", request.ToCode.Trim());
-                    cmd.Parameters.AddWithValue("p_date", request.StatusDate == null ? DBNull.Value : ToLocalDateTime(request.StatusDate));
-                    cmd.Parameters.AddWithValue("p_reason", DbNullIfEmpty(request.Reason));
-                    AddUser(cmd, user);
-                    await cmd.ExecuteNonQueryAsync();
-                    await tx.CommitAsync();
-                }
-                catch
-                {
-                    await tx.RollbackAsync();
-                    throw;
-                }
-
-                var info = await ReadStatusInfoAsync(conn, request.DocumentId, request.ViewTypeId);
-                info.LinkedDocumentIds.AddRange(await ReadLinkedIdsAsync(conn, request.DocumentId));
-                return info;
+                return await DocStatusProcedures.SetStatusAsync(conn, request, user);
             }
             catch (Exception ex)
             {
@@ -470,97 +395,23 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Связанные документы: основание (Basis_Id) и документы по этому документу
-        /// (перемещение: приемка по отгрузке). Смена статуса могла их изменить или создать.
+        /// Откат последнего перехода статуса документа (Doc_RevertStatus) в транзакции.
+        /// Возвращает изменённые и удалённые документы (связанные документы той же операции).
         /// </summary>
-        private static async Task<List<int>> ReadLinkedIdsAsync(MySqlConnection conn, int id)
+        public async Task<(List<int> Updated, List<int> Deleted)> RevertStatusAsync(
+            int documentId, int expectedStatusId, string expectedCode, UserData user)
         {
-            var ids = new List<int>();
-            using var cmd = conn.CreateCommand();
-            cmd.CommandText = @"
-                SELECT d.Basis_Id AS Id FROM cwatis.wh_documents d
-                 WHERE d.WhDocument_Id = @Id AND d.Basis_Id IS NOT NULL
-                UNION
-                SELECT d.WhDocument_Id FROM cwatis.wh_documents d
-                 WHERE d.Basis_Id = @Id";
-            cmd.Parameters.AddWithValue("@Id", id);
-            using var rdr = await cmd.ExecuteReaderAsync();
-            while (await rdr.ReadAsync())
-                ids.Add(Convert.ToInt32(rdr["Id"]));
-            return ids;
-        }
-
-        /// <summary>Результаты WhDoc_GetStatus: текущий статус, история, переходы, статусы представления (со скрипта 37).</summary>
-        private static async Task<DocumentStatusInfo> ReadStatusInfoAsync(MySqlConnection conn, int id, int viewTypeId)
-        {
-            var info = new DocumentStatusInfo { DocumentId = id };
-            using var cmd = new MySqlCommand("cwatis.WhDoc_GetStatus", conn);
-            cmd.CommandType = CommandType.StoredProcedure;
-            cmd.Parameters.AddWithValue("p_id", id);
-            cmd.Parameters.AddWithValue("p_view_id", DbNullIfZero(viewTypeId));
-            using var rdr = await cmd.ExecuteReaderAsync();
-
-            if (await rdr.ReadAsync())
+            try
             {
-                info.ViewTypeId = GetInt(rdr, "View_Type_Id");
-                info.Current = new DocumentStatus
-                {
-                    Code = GetString(rdr, "Status_Code"),
-                    IsBase = true,
-                    Name = GetString(rdr, "Status_Name"),
-                    Short = GetString(rdr, "Status_Short")
-                };
-                info.StatusDate = GetTimestamp(rdr, "Status_Date");
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                return await DocStatusProcedures.RevertStatusAsync(conn, documentId, expectedStatusId, expectedCode, user);
             }
-
-            if (await rdr.NextResultAsync())
+            catch (Exception ex)
             {
-                while (await rdr.ReadAsync())
-                {
-                    var item = new StatusHistoryItem
-                    {
-                        Id = GetInt(rdr, "History_Id"),
-                        To = new DocumentStatus { Code = GetString(rdr, "To_Code"), IsBase = true, Name = GetString(rdr, "To_Name") },
-                        StatusDate = GetTimestamp(rdr, "Status_Date"),
-                        Reason = GetString(rdr, "Reason"),
-                        IsSystem = GetInt(rdr, "Is_System") != 0,
-                        Audit = GetAudit(rdr, withUpdate: false)
-                    };
-                    if (!IsNull(rdr, "From_Code"))
-                        item.From = new DocumentStatus { Code = GetString(rdr, "From_Code"), IsBase = true, Name = GetString(rdr, "From_Name") };
-                    info.History.Add(item);
-                }
+                _logger.LogError(ex, "Error in RevertStatusAsync: " + ex.Message);
+                throw;
             }
-
-            if (await rdr.NextResultAsync())
-            {
-                while (await rdr.ReadAsync())
-                    info.Transitions.Add(new DocumentStatus
-                    {
-                        Code = GetString(rdr, "To_Code"),
-                        IsBase = true,
-                        Name = GetString(rdr, "To_Name"),
-                        Order = GetInt(rdr, "DocumentStatus_Order")
-                    });
-            }
-
-            // Четвёртый результат (скрипт 37): статусы представления для формы статусов;
-            // Is_Final (скрипт 41) — окончательный статус
-            if (await rdr.NextResultAsync())
-            {
-                bool hasFinal = Enumerable.Range(0, rdr.FieldCount).Any(i => rdr.GetName(i) == "Is_Final");
-                while (await rdr.ReadAsync())
-                    info.Statuses.Add(new DocumentStatus
-                    {
-                        Code = GetString(rdr, "Status_Code"),
-                        IsBase = true,
-                        Name = GetString(rdr, "Status_Name"),
-                        Short = GetString(rdr, "Status_Short"),
-                        Order = GetInt(rdr, "DocumentStatus_Order"),
-                        IsFinal = hasFinal && GetInt(rdr, "Is_Final") != 0
-                    });
-            }
-            return info;
         }
 
         /// <summary>Тип документа по коду (для списка: представление или обычный тип). null — не найден.</summary>
@@ -569,7 +420,7 @@ namespace GrpcCommonNet.Service.Repository
             using var cmd = conn.CreateCommand();
             cmd.CommandText = @"
                 SELECT t.DocumentType_Id, t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form, t.Base_Type_Id
-                  FROM cwatis.documenttypes t
+                  FROM hubtrade.documenttypes t
                  WHERE t.DocumentType_Code = @Code
                  ORDER BY t.DocumentType_Id
                  LIMIT 1";
@@ -653,7 +504,7 @@ namespace GrpcCommonNet.Service.Repository
 
                 int documentId;
                 using (var cmd = new MySqlCommand(
-                    "SELECT WhDocument_Id FROM cwatis.wh_document_lines WHERE WhDocLine_Id = @Id", conn))
+                    "SELECT WhDocument_Id FROM hubtrade.wh_document_lines WHERE WhDocLine_Id = @Id", conn))
                 {
                     cmd.Parameters.AddWithValue("@Id", line.Id);
                     object? value = await cmd.ExecuteScalarAsync();
@@ -667,7 +518,7 @@ namespace GrpcCommonNet.Service.Repository
                 {
                     await TouchDocumentAsync(conn, tx, documentId, user);
 
-                    using var cmd = new MySqlCommand("cwatis.WhDocLine_Update", conn, tx);
+                    using var cmd = new MySqlCommand("hubtrade.WhDocLine_Update", conn, tx);
                     cmd.CommandType = CommandType.StoredProcedure;
                     var p = cmd.Parameters;
                     p.AddWithValue("p_id", line.Id);
@@ -723,7 +574,7 @@ namespace GrpcCommonNet.Service.Repository
 
                 var own = new HashSet<int>();
                 using (var cmd = new MySqlCommand(
-                    "SELECT WhDocLine_Id FROM cwatis.wh_document_lines WHERE WhDocument_Id = @Id", conn))
+                    "SELECT WhDocLine_Id FROM hubtrade.wh_document_lines WHERE WhDocument_Id = @Id", conn))
                 {
                     cmd.Parameters.AddWithValue("@Id", documentId);
                     using var rdr = await cmd.ExecuteReaderAsync();
@@ -740,9 +591,9 @@ namespace GrpcCommonNet.Service.Repository
                 try
                 {
                     await TouchDocumentAsync(conn, tx, documentId, user);
-                    var notDeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDocLine_Delete", toDelete, tx);
+                    var notDeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.WhDocLine_Delete", toDelete, tx);
                     foreach (var item in notDeleted)
-                        item.Reason = "Строку изменять нельзя: документ не в статусе DRAFT";
+                        item.Reason = "Строку изменять нельзя: документ не в статусе «Черновик»";
                     undeleted.AddRange(notDeleted);
                     await tx.CommitAsync();
                 }
@@ -764,7 +615,7 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Проверка статуса DRAFT и отметка об изменении документа: WhDoc_Update с пустой маской.
+        /// Проверка статуса (категория DRAFT) и отметка об изменении документа: WhDoc_Update с пустой маской.
         /// </summary>
         private static Task TouchDocumentAsync(MySqlConnection conn, MySqlTransaction tx, int documentId, UserData user) =>
             UpdateHeaderAsync(conn, tx, new WhDocumentModel { Id = documentId }, Array.Empty<string>(), user);
@@ -775,7 +626,7 @@ namespace GrpcCommonNet.Service.Repository
 
         private static async Task<int> CreateHeaderAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d, UserData user)
         {
-            using var cmd = new MySqlCommand("cwatis.WhDoc_Create", conn, tx);
+            using var cmd = new MySqlCommand("hubtrade.WhDoc_Create", conn, tx);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("p_type_id", d.Type?.Id ?? 0);
             AddHeaderFields(cmd, d);
@@ -789,7 +640,7 @@ namespace GrpcCommonNet.Service.Repository
         private static async Task UpdateHeaderAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d,
             IEnumerable<string> headerMask, UserData user)
         {
-            using var cmd = new MySqlCommand("cwatis.WhDoc_Update", conn, tx);
+            using var cmd = new MySqlCommand("hubtrade.WhDoc_Update", conn, tx);
             cmd.CommandType = CommandType.StoredProcedure;
             cmd.Parameters.AddWithValue("p_id", d.Id);
             cmd.Parameters.AddWithValue("p_mask", string.Join(",", headerMask));
@@ -825,7 +676,7 @@ namespace GrpcCommonNet.Service.Repository
         {
             foreach (var line in lines)
             {
-                using var cmd = new MySqlCommand("cwatis.WhDocLine_Create", conn, tx);
+                using var cmd = new MySqlCommand("hubtrade.WhDocLine_Create", conn, tx);
                 cmd.CommandType = CommandType.StoredProcedure;
                 var p = cmd.Parameters;
                 p.AddWithValue("p_document_id", documentId);
@@ -853,7 +704,7 @@ namespace GrpcCommonNet.Service.Repository
         {
             var ids = new List<int>();
             using (var cmd = new MySqlCommand(
-                "SELECT WhDocLine_Id FROM cwatis.wh_document_lines WHERE WhDocument_Id = @Id", conn, tx))
+                "SELECT WhDocLine_Id FROM hubtrade.wh_document_lines WHERE WhDocument_Id = @Id", conn, tx))
             {
                 cmd.Parameters.AddWithValue("@Id", documentId);
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -861,28 +712,25 @@ namespace GrpcCommonNet.Service.Repository
                     ids.Add(rdr.GetInt32(0));
             }
 
-            var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "cwatis.WhDocLine_Delete", ids, tx);
+            var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.WhDocLine_Delete", ids, tx);
             if (undeleted.Count > 0)
-                throw new InvalidOperationException("Строки документа не удалены: документ не в статусе DRAFT");
+                throw new InvalidOperationException("Строки документа не удалены: документ не в статусе «Черновик»");
         }
 
-        private static void AddUser(MySqlCommand cmd, UserData user)
-        {
-            cmd.Parameters.AddWithValue("p_user_id", int.TryParse(user.UserId, out int uid) && uid > 0 ? uid : DBNull.Value);
-            cmd.Parameters.AddWithValue("p_user_by", DbNullIfEmpty(user.UserCode));
-        }
+        private static void AddUser(MySqlCommand cmd, UserData user) => DocStatusProcedures.AddUser(cmd, user);
 
         #endregion
 
         #region внутренние методы: чтение
 
         private const string HeaderSelect = @"
-            SELECT d.WhDocument_Id, d.DocumentType_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
+            SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
                    d.WhDocument_Date, d.WhDocument_DateOperation, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
-                   IFNULL(sn.Status_Name, sb.DocumentStatus_Name) AS Status_Name,
-                   sb.DocumentStatus_Short AS Status_Short, sb.DocumentStatus_Order AS Status_Order,
+                   hubtrade.Doc__StatusName(CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END, d.DocumentStatus_Id) AS Status_Name,
+                   hubtrade.Doc__StatusShort(CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END, d.DocumentStatus_Id) AS Status_Short,
+                   ss.DocumentStatus_Order AS Status_Order, ss.Is_Base AS Status_IsBase,
                    d.LocationFrom_Id, lf.location_name AS LocFrom_Name, lf.location_names AS LocFrom_Names,
                    lf.location_type AS LocFrom_Type, lf.location_ParentId AS LocFrom_ParentId,
                    d.LocationTo_Id, lt.location_name AS LocTo_Name, lt.location_names AS LocTo_Names,
@@ -894,33 +742,26 @@ namespace GrpcCommonNet.Service.Repository
                    d.ViaContragent_Id, cv.MCODE_SUBJ AS CgVia_Name, cv.TYPE_SUBJ AS CgVia_Type,
                    cv.TIN_SUBJ AS CgVia_Tin, cv.PIN_SUBJ AS CgVia_Pin, cv.Prefix AS CgVia_Prefix,
                    d.Contract_Id, c.contract_Number, c.contract_Date, c.contract_Name,
-                   d.Request_Id, r.WhDocument_Number AS Req_Number, r.WhDocument_Date AS Req_Date,
+                   d.Request_Id, r.Doc_Number AS Req_Number, r.Doc_Date AS Req_Date,
                    r.DocumentType_Id AS Req_TypeId, rt.DocumentType_Code AS Req_TypeCode, rt.DocumentType_Name AS Req_TypeName,
-                   d.Basis_Id, b.WhDocument_Number AS Bas_Number, b.WhDocument_Date AS Bas_Date,
+                   d.Basis_Id, b.Doc_Number AS Bas_Number, b.Doc_Date AS Bas_Date,
                    b.DocumentType_Id AS Bas_TypeId, bt.DocumentType_Code AS Bas_TypeCode, bt.DocumentType_Name AS Bas_TypeName,
                    d.CurrencyId, cur.Abbrev AS Cur_Abbrev, cur.Code AS Cur_Code, cur.Name AS Cur_Name,
-                   tot.Amount AS Tot_Amount, tot.SumVat AS Tot_SumVat, tot.Sum AS Tot_Sum
-              FROM cwatis.wh_documents d
-              JOIN cwatis.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
-              LEFT JOIN cwatis.documentstatus_base sb ON sb.DocumentStatus_Code = d.Status_Code
-              LEFT JOIN cwatis.documenttype_status_names sn
-                     ON sn.Status_Code = d.Status_Code
-                    AND sn.DocumentType_Id = CASE WHEN @ViewId > 0 THEN @ViewId WHEN @ViewId = 0 THEN d.DocumentType_Id END
+                   d.Sum_NoVat AS Tot_Amount, d.Sum_Vat AS Tot_SumVat, d.Sum_Total AS Tot_Sum
+              FROM hubtrade.v_wh_documents d
+              JOIN hubtrade.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
+              JOIN hubtrade.documentstatuses ss ON ss.DocumentStatus_Id = d.DocumentStatus_Id
               LEFT JOIN global_db.locations lf ON lf.location_id = d.LocationFrom_Id
               LEFT JOIN global_db.locations lt ON lt.location_id = d.LocationTo_Id
               LEFT JOIN global_db.m_subject cf ON cf.ID_M_SUBJ = d.ContragentFrom_Id
               LEFT JOIN global_db.m_subject ct ON ct.ID_M_SUBJ = d.ContragentTo_Id
               LEFT JOIN global_db.m_subject cv ON cv.ID_M_SUBJ = d.ViaContragent_Id
-              LEFT JOIN cwatis.contracts c ON c.contract_id = d.Contract_Id
-              LEFT JOIN cwatis.wh_documents r ON r.WhDocument_Id = d.Request_Id
-              LEFT JOIN cwatis.documenttypes rt ON rt.DocumentType_Id = r.DocumentType_Id
-              LEFT JOIN cwatis.wh_documents b ON b.WhDocument_Id = d.Basis_Id
-              LEFT JOIN cwatis.documenttypes bt ON bt.DocumentType_Id = b.DocumentType_Id
+              LEFT JOIN hubtrade.v_contracts c ON c.contract_id = d.Contract_Id
+              LEFT JOIN hubtrade.doc_registry r ON r.Doc_Id = d.Request_Id
+              LEFT JOIN hubtrade.documenttypes rt ON rt.DocumentType_Id = r.DocumentType_Id
+              LEFT JOIN hubtrade.doc_registry b ON b.Doc_Id = d.Basis_Id
+              LEFT JOIN hubtrade.documenttypes bt ON bt.DocumentType_Id = b.DocumentType_Id
               LEFT JOIN global_db.rfr_currency cur ON cur.CurrencyId = d.CurrencyId
-              LEFT JOIN LATERAL (
-                     SELECT SUM(l.WhDocLine_Amount) AS Amount, SUM(l.WhDocLine_SumVat) AS SumVat, SUM(l.WhDocLine_Sum) AS Sum
-                       FROM cwatis.wh_document_lines l
-                      WHERE l.WhDocument_Id = d.WhDocument_Id) tot ON TRUE
             ";
 
         /// <summary>
@@ -938,11 +779,11 @@ namespace GrpcCommonNet.Service.Repository
                     throw new InvalidOperationException("ListSelect: не найден фрагмент HeaderSelect: " + from);
                 return text.Replace(from, to);
             }
-            s = Replace(s, "SELECT d.WhDocument_Id,", "SELECT lr.Row_View_Id, lr.Row_Date, d.WhDocument_Id,");
-            s = Replace(s, "CASE WHEN @ViewId > 0 THEN @ViewId WHEN @ViewId = 0 THEN d.DocumentType_Id END",
+            s = Replace(s, "SELECT d.WhDocument_Id,", "SELECT lr.Row_View_Id, lr.Row_Date, lr.Row_Num, d.WhDocument_Id,");
+            s = Replace(s, "CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END",
                            "IF(lr.Row_View_Id > 0, lr.Row_View_Id, d.DocumentType_Id)");
-            s = System.Text.RegularExpressions.Regex.Replace(s, @"FROM cwatis\.wh_documents d(?=\s)",
-                "FROM list_rows lr JOIN cwatis.wh_documents d ON d.WhDocument_Id = lr.Row_Doc_Id");
+            s = System.Text.RegularExpressions.Regex.Replace(s, @"FROM hubtrade\.v_wh_documents d(?=\s)",
+                "FROM list_rows lr JOIN hubtrade.v_wh_documents d ON d.WhDocument_Id = lr.Row_Doc_Id");
             return s;
         }
 
@@ -956,7 +797,7 @@ namespace GrpcCommonNet.Service.Repository
                    g.MCode AS Good_MCode, g.Name AS Good_Name, g.OurGoodCode AS Good_OurCode,
                    g.ProducerGoodCode AS Good_ProducerCode, g.UnitId AS Good_UnitId, g.IKPU AS Good_Ikpu,
                    u.Short AS Unit_Short, u.Rem AS Unit_Rem, u.Code AS Unit_Code
-              FROM cwatis.wh_document_lines l
+              FROM hubtrade.wh_document_lines l
               LEFT JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = l.MGoodGroupId
               LEFT JOIN global_db.rfr_units u ON u.UnitId = l.UnitId
               LEFT JOIN global_db.locations pf ON pf.location_id = l.PlaceFrom_Id
@@ -1027,9 +868,10 @@ namespace GrpcCommonNet.Service.Repository
 
             d.Status = new DocumentStatus
             {
+                Id = GetInt(rdr, "DocumentStatus_Id"),
                 DocumentTypeId = d.Type.Id,
                 Code = GetString(rdr, "Status_Code"),
-                IsBase = true,
+                IsBase = GetInt(rdr, "Status_IsBase") != 0,
                 Name = GetString(rdr, "Status_Name"),
                 Short = GetString(rdr, "Status_Short"),
                 Order = GetInt(rdr, "Status_Order")

@@ -1,4 +1,4 @@
-syntax = "proto3";
+﻿syntax = "proto3";
 
 option csharp_namespace = "GrpcCommonNet.Library.DocumentStatus";
 
@@ -15,12 +15,20 @@ service DocumentStatusServices {
 	rpc DeleteIdsDocumentStatus(DeleteIdsDocumentStatusRequest) returns (UndeletedIdsDocumentStatusResponse);
 	// Переходы между статусами типа документа
 	rpc GetDocumentStatusTransitions(DocumentStatusFilterRequest) returns (ListDocumentStatusTransitionResponse);
-	// Заменяет все переходы из одного статуса; возвращает его новые переходы
+	// Заменяет все переходы из одного статуса в форме типа или представления; возвращает его новые переходы
 	rpc SetDocumentStatusTransitions(SetDocumentStatusTransitionsRequest) returns (ListDocumentStatusTransitionResponse);
+
+	// Статус любого документа реестра (контракт, складской документ ...) в представлении:
+	// текущий, история, переходы пользователя, статусы формы
+	rpc GetDocumentStatusInfo(Common.DocumentStatusRequest) returns (Common.DocumentStatusInfoResponse);
+	// Перевод документа в другой статус (один переход; Doc_SetStatus); возвращает статус, перечитанный из БД
+	rpc SetDocumentStatus(Common.SetStatusRequest) returns (Common.DocumentStatusInfoResponse);
+	// Откат последнего перехода статуса документа (Doc_RevertStatus)
+	rpc RevertDocumentStatus(Common.RevertStatusRequest) returns (Common.RevertStatusResponse);
 }
 
 message DocumentStatusFilterRequest {
-	int32 document_type_id = 1;						// Статусы этого типа документа
+	int32 document_type_id = 1;						// Тип или представление: статусы основного типа (у представления — с его названиями), переходы из его формы
 }
 
 message ListDocumentStatusResponse {
@@ -37,9 +45,10 @@ message CreateDocumentStatusRequest {
 	Common.DocumentStatus document_status = 1;
 }
 
-// Тип документа (document_type_id) при изменении не меняется
+// Тип документа (document_type_id), категория и порядок при изменении не меняются
 message UpdateDocumentStatusRequest {
 	Common.DocumentStatus document_status = 1;
+	int32 view_type_id = 2;							// Представление: название задаётся в нём (пустое — сбросить); 0 — название у типа
 }
 
 message DeleteIdsDocumentStatusRequest {
@@ -53,7 +62,9 @@ message UndeletedIdsDocumentStatusResponse {
 
 message SetDocumentStatusTransitionsRequest {
 	int32 from_status_id = 1;						// Статус, переходы из которого заменяются
-	repeated int32 to_status_ids = 2;				// Статусы, в которые можно перейти; пусто — статус финальный
+	repeated int32 to_status_ids = 2;				// Статусы, в которые можно перейти; пусто — из статуса в этой форме переходов нет
+	int32 view_type_id = 3;							// Тип или представление, в форме которого заданы переходы; 0 — тип статуса
+	repeated int32 system_status_ids = 4;			// Какие из to_status_ids — системные переходы
 }
 
 message ListDocumentStatusTransitionResponse {

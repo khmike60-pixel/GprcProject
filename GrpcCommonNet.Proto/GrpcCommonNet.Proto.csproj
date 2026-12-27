@@ -3,7 +3,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>6.0.0.2</Version>
+    <Version>6.0.0.3</Version>
     <Authors>Micros Development Team</Authors>
     <Title>GrpcCommon</Title>
     <Description>

@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc__CheckLinePlaces`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc__CheckLinePlaces`(
   IN p_document_id   INT,
   IN p_place_from_id INT,      -- место отбора; NULL — не проверяется
   IN p_place_to_id   INT)      -- место приёмки; NULL — не проверяется
@@ -21,9 +21,9 @@ begin
     -- проверять нечего
     SET v_msg = NULL;
   ELSE
-    SELECT d.LocationFrom_Id, d.LocationTo_Id INTO v_loc_from, v_loc_to
-      FROM cwatis.wh_documents d
-     WHERE d.WhDocument_Id = p_document_id;
+    SELECT r.LocationFrom_Id, r.LocationTo_Id INTO v_loc_from, v_loc_to
+      FROM hubtrade.doc_registry r
+     WHERE r.Doc_Id = p_document_id;
 
     IF p_place_from_id IS NOT NULL THEN
       SET v_type = NULL;

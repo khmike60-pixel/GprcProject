@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDoc_SetStatus`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_SetStatus`(
   IN p_id            INT,
   IN p_view_id       INT,
   IN p_expected_code VARCHAR(30),
@@ -32,8 +32,8 @@ begin
   DECLARE v_in_type   INT;
 
   SELECT d.Status_Code, t.DocumentType_Code, d.Basis_Id INTO v_code, v_type_code, v_basis_id
-    FROM cwatis.wh_documents d
-    JOIN cwatis.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
+    FROM hubtrade.wh_documents d
+    JOIN hubtrade.documenttypes t ON t.DocumentType_Id = d.DocumentType_Id
    WHERE d.WhDocument_Id = p_id
      FOR UPDATE;
 
@@ -44,24 +44,24 @@ begin
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Статус документа изменён другим пользователем. Обновите данные';
   END IF;
 
-  CALL cwatis.WhDoc__ApplyStatus(p_id, p_view_id, p_to_code, p_date, p_reason, 0, p_user_id, p_user_by);
+  CALL hubtrade.WhDoc__ApplyStatus(p_id, p_view_id, p_to_code, p_date, p_reason, 0, p_user_id, p_user_by);
 
-  SELECT d.Status_Date INTO v_date FROM cwatis.wh_documents d WHERE d.WhDocument_Id = p_id;
+  SELECT d.Status_Date INTO v_date FROM hubtrade.wh_documents d WHERE d.WhDocument_Id = p_id;
 
   IF v_type_code = 'Order_TransferOut' THEN
     IF p_to_code = 'CONFIRMED' THEN
-      CALL cwatis.WhDoc__CreateTransferIn(p_id, v_date, p_user_id, p_user_by, v_in_id);
+      CALL hubtrade.WhDoc__CreateTransferIn(p_id, v_date, p_user_id, p_user_by, v_in_id);
     ELSEIF v_code = 'CONFIRMED' AND p_to_code IN ('DRAFT', 'CANCELLED') THEN
       SELECT t.DocumentType_Id INTO v_in_type
-        FROM cwatis.documenttypes t WHERE t.DocumentType_Code = 'Order_TransferIn';
+        FROM hubtrade.documenttypes t WHERE t.DocumentType_Code = 'Order_TransferIn';
       SELECT MIN(d.WhDocument_Id) INTO v_in_id
-        FROM cwatis.wh_documents d
+        FROM hubtrade.wh_documents d
        WHERE d.Basis_Id = p_id AND d.DocumentType_Id = v_in_type AND d.Status_Code = 'CONFIRMED';
       IF v_in_id IS NOT NULL THEN
-        CALL cwatis.WhDoc__ApplyStatus(v_in_id, v_in_type, 'CANCELLED', v_date, NULL, 1, p_user_id, p_user_by);
+        CALL hubtrade.WhDoc__ApplyStatus(v_in_id, v_in_type, 'CANCELLED', v_date, NULL, 1, p_user_id, p_user_by);
       END IF;
     END IF;
   ELSEIF v_type_code = 'Order_TransferIn' AND p_to_code IN ('EXECUTED', 'REJECTED') AND v_basis_id IS NOT NULL THEN
-    CALL cwatis.WhDoc__ApplyStatus(v_basis_id, NULL, p_to_code, v_date, p_reason, 1, p_user_id, p_user_by);
+    CALL hubtrade.WhDoc__ApplyStatus(v_basis_id, NULL, p_to_code, v_date, p_reason, 1, p_user_id, p_user_by);
   END IF;
 END

@@ -1,4 +1,4 @@
-CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDocLine_Create`(
   IN  p_document_id INT,
   IN  p_order       INT,
   IN  p_good_id     INT,
@@ -19,33 +19,34 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `cwatis`.`WhDocLine_Create`(
 begin
 -- ---------------------------------------------------------------------
 -- Добавление одной строки складского документа.
---   * Добавлять можно только в документ в статусе DRAFT.
---   * p_order — номер строки, уникален в документе. 0 или NULL —
---     следующий после последнего.
---   * Единица измерения берётся ТОЛЬКО из товара (rfr_goods_tree.UnitId);
+--   * Только в документ в категории DRAFT.
+--   * p_order — номер строки, уникален в документе. 0/NULL — следующий.
+--   * Единица измерения — ТОЛЬКО из товара (rfr_goods_tree.UnitId);
 --     p_unit_id оставлен для совместимости и не используется.
---   * Суммы приходят готовыми из клиента и не пересчитываются.
---   * Места хранения (необязательны): место отбора — склада-отправителя,
---     место приёмки — склада-получателя (WhDoc__CheckLinePlaces).
---   * Своей транзакции нет: вызывается в транзакции репозитория.
+--   * Суммы строки приходят из клиента; итоги документа в реестре
+--     пересчитываются (WhDoc__RecalcSums).
+--   * Места хранения — WhDoc__CheckLinePlaces.
+--   * Своей транзакции нет.
 -- Результат: p_id — Id новой строки.
 -- Используется: WhDocumentRepository.CreateAsync, AddLinesAsync
 -- ---------------------------------------------------------------------
   DECLARE v_code  VARCHAR(30);
-  DECLARE v_found INT DEFAULT 0;
   DECLARE v_order INT DEFAULT NULLIF(p_order, 0);
   DECLARE v_good  INT DEFAULT 0;
   DECLARE v_unit  INT DEFAULT NULL;
 
-  SELECT 1, d.Status_Code INTO v_found, v_code
-    FROM cwatis.wh_documents d
-   WHERE d.WhDocument_Id = p_document_id;
+  SELECT s.DocumentStatus_Code INTO v_code
+    FROM hubtrade.wh_documents d
+    JOIN hubtrade.doc_registry r ON r.Doc_Id = d.WhDocument_Id
+    JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
+   WHERE d.WhDocument_Id = p_document_id
+     FOR UPDATE;
 
-  IF v_found = 0 THEN
+  IF v_code IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Документ не найден';
   END IF;
-  IF NOT (v_code <=> 'DRAFT') THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Изменять строки можно только у документа в статусе DRAFT';
+  IF v_code <> 'DRAFT' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Изменять строки можно только у документа в статусе «Черновик»';
   END IF;
   IF NULLIF(p_good_id, 0) IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'В строке документа не указан товар';
@@ -62,18 +63,18 @@ begin
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У товара не указана единица измерения';
   END IF;
 
-  CALL cwatis.WhDoc__CheckLinePlaces(p_document_id, NULLIF(p_place_from_id, 0), NULLIF(p_place_to_id, 0));
+  CALL hubtrade.WhDoc__CheckLinePlaces(p_document_id, NULLIF(p_place_from_id, 0), NULLIF(p_place_to_id, 0));
 
   IF v_order IS NULL THEN
     SELECT IFNULL(MAX(l.WhDocLine_Order), 0) + 1 INTO v_order
-      FROM cwatis.wh_document_lines l
+      FROM hubtrade.wh_document_lines l
      WHERE l.WhDocument_Id = p_document_id;
-  ELSEIF EXISTS (SELECT 1 FROM cwatis.wh_document_lines l
+  ELSEIF EXISTS (SELECT 1 FROM hubtrade.wh_document_lines l
                   WHERE l.WhDocument_Id = p_document_id AND l.WhDocLine_Order = v_order) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Строка с таким номером уже есть в документе';
   END IF;
 
-  INSERT INTO cwatis.wh_document_lines
+  INSERT INTO hubtrade.wh_document_lines
          (WhDocument_Id, WhDocLine_Order, MGoodGroupId, WhDocLine_Name, UnitId,
           WhDocLine_Qty, WhDocLine_Price, WhDocLine_Amount, WhDocLine_VatPrc,
           WhDocLine_SumVat, WhDocLine_Sum, WhDocLine_Comment, PlaceFrom_Id, PlaceTo_Id,
@@ -84,4 +85,5 @@ begin
           NOW(), p_user_by, NULLIF(p_user_id, 0));
 
   SET p_id = LAST_INSERT_ID();
+  CALL hubtrade.WhDoc__RecalcSums(p_document_id);
 END

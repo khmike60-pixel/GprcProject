@@ -10,9 +10,10 @@ import "protos/common/documenttype.proto";	// DocumentStatusInfo, SetStatusReque
 
 package whdocument;
 
-// Складские документы (wh_documents, wh_document_lines, whdocument_status_history).
-// Заявка и ордер (бронь, отгрузка, поступление) — одна запись; ордер — представление
+// Складские документы (реестр doc_registry + wh_documents, wh_document_lines).
+// Заявка и ордер (бронь, отгрузка, поступление) — один документ; ордер — представление
 // (DocumentType.base_type_id) со своей формой, наименованиями статусов и переходами.
+// Ордер выдаётся при подтверждении заявки (doc_views) и снимается при возврате в черновик.
 // Create и Update возвращают документ, перечитанный из БД после сохранения:
 // его могут изменить процедуры и триггеры.
 service WhDocumentServices {
@@ -31,7 +32,7 @@ service WhDocumentServices {
 	rpc GetWhDocumentStatus(Common.DocumentStatusRequest) returns (Common.DocumentStatusInfoResponse);
 	// Перевод в другой статус (один переход); возвращает статус, перечитанный из БД
 	rpc SetWhDocumentStatus(Common.SetStatusRequest) returns (Common.DocumentStatusInfoResponse);
-	// Откат последнего перехода статуса (WhDoc_RevertStatus); связанные документы той же операции откатываются или удаляются
+	// Откат последнего перехода статуса (Doc_RevertStatus); связанные документы той же операции откатываются или удаляются
 	rpc RevertWhDocumentStatus(RevertWhDocumentStatusRequest) returns (RevertWhDocumentStatusResponse);
 
 	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
@@ -53,7 +54,8 @@ message WhDocumentFilterRequest {
 	int32 location_to_id = 7;
 	string number = 8;									// вхождение
 	reserved 9;											// было status_id
-	string status_code = 11;							// отбор по статусу; пусто — без отбора
+	string status_code = 11;							// отбор по категории статуса; пусто — без отбора
+	int32 status_id = 13;								// отбор по статусу; 0 — без отбора
 	int32 document_id = 12;								// только строки этого документа (переизображение после изменения); 0 — без отбора
 	google.protobuf.FieldMask field_mask = 10;			// поля документа в ответе
 }
@@ -100,7 +102,8 @@ message UpdateWhDocumentLineRequest {
 
 message RevertWhDocumentStatusRequest {
 	int32 document_id = 1;
-	string expected_code = 2;							// статус, который видел пользователь; пусто — без проверки
+	string expected_code = 2;							// устарело: категория статуса, который видел пользователь (если expected_status_id = 0)
+	int32 expected_status_id = 3;						// статус, который видел пользователь
 }
 
 message RevertWhDocumentStatusResponse {
