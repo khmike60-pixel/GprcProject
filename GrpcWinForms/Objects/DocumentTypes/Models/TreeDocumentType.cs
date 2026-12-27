@@ -25,6 +25,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Models
         public int CountryCurrency_Id { get; set; }
         public int KindId { get; set; }
 
+        /// <summary>Представление (ордер): тип, статусы и документы которого оно показывает; 0 — обычный тип.</summary>
+        public int BaseTypeId { get; set; }
+
+        /// <summary>Вид документа (WH, CONTRACT, INVOICE); задаётся у головного типа, потомки наследуют.</summary>
+        public string DocKind { get; set; }
+
         /// <summary>Узел дерева из типа документа, как его вернул сервер.</summary>
         public static TreeDocumentType From(DocumentType documentType)
         {
@@ -47,7 +53,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Models
                 IsContract = documentType.IsContract,
                 CurrencyType_Id = documentType.CurrencyType,
                 CountryCurrency_Id = documentType.CountryCurrencyId,
-                KindId = documentType.KindId
+                KindId = documentType.KindId,
+                BaseTypeId = documentType.BaseTypeId,
+                DocKind = documentType.DocKind
             };
         }
     }

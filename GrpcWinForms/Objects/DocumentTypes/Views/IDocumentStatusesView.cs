@@ -1,12 +1,21 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 using System.ComponentModel;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views
 {
     public interface IDocumentStatusesView : IDocumentStatusDialogs
     {
-        /// <summary>Тип документа, статусы которого показываются.</summary>
+        /// <summary>Тип документа или представление, статусы которого показываются.</summary>
         int DocumentTypeId { get; }
+
+        /// <summary>
+        /// Показывается представление (ордер): статусы основного типа, свои только названия;
+        /// статусы не добавляются и не удаляются, переходы — из формы представления.
+        /// </summary>
+        bool IsView { get; }
+
+        /// <summary>Текущие переходы (для сохранения признака «системный»).</summary>
+        IList<DocumentStatusTransition> CurrentTransitions { get; }
 
         /// <summary>Заменяет данные грида полностью (только по загрузке/обновлению).</summary>
         BindingList<DocumentStatus> Statuses { set; }
@@ -44,7 +53,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         event EventHandler? EditRequested;
         event EventHandler? DeleteRequested;
 
-        /// <summary>Пользователь изменил переходы из статуса (сохраняются сразу).</summary>
+        /// <summary>Пользователь изменил переходы из статуса, в том числе системные (сохраняются сразу).</summary>
         event EventHandler<TransitionsChangedEventArgs>? TransitionsChangeRequested;
 
         /// <summary>Пользователь открыл схему переходов.</summary>

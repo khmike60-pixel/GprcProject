@@ -24,10 +24,10 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             this.view.ViewLoaded += OnViewLoaded;
             this.view.OkClicked += OnOkClicked;
             this.view.CancelClicked += (s, e) => this.view.CloseWithResult(DialogResult.Cancel);
-            this.view.StatusCheckChanged += (s, e) => { model?.Toggle(e.Code, e.Checked); Show(); };
+            this.view.StatusCheckChanged += (s, e) => { model?.Toggle(e.StatusId, e.Checked); Show(); };
             this.view.StatusDateChanged += (s, e) =>
             {
-                if (model != null && model.Selected == e.Code && e.Date is DateTime d) model.SetSelectedDate(d);
+                if (model != null && model.Selected == e.StatusId && e.Date is DateTime d) model.SetSelectedDate(d);
                 Show();
             };
         }
@@ -87,7 +87,7 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             Utils.SetBusy(true, view);
             try
             {
-                await source.SetAsync(model.CurrentCode, model.Selected, model.SelectedDate, reason);
+                await source.SetAsync(model.CurrentId, model.Selected.Value, model.SelectedDate, reason);
                 Utils.SetBusy(false, view);
                 view.CloseWithResult(DialogResult.OK);
             }

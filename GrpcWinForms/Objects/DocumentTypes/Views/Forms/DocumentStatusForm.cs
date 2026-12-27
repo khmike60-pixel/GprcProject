@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
@@ -13,6 +13,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         /// <summary>true — создаётся новый статус.</summary>
         public bool IsNew { get; set; }
 
+        /// <summary>true — меняется название статуса в представлении (пустое — как у основного типа).</summary>
+        public bool IsViewName { get; set; }
+
         public event EventHandler? ViewLoaded;
         public event EventHandler? OkClicked;
         public event EventHandler? CancelClicked;
@@ -25,7 +28,37 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         public string NameText { get => textBoxName.Text; set => textBoxName.Text = value; }
         public string ShortText { get => textBoxShort.Text; set => textBoxShort.Text = value; }
-        public string CodeText { get => textBoxCode.Text; set => textBoxCode.Text = value; }
+        /// <summary>Категория: код выбранного элемента списка.</summary>
+        public string CodeText
+        {
+            get => comboBoxCode.SelectedItem is KeyValuePair<string, string> item ? item.Key : string.Empty;
+            set
+            {
+                for (int i = 0; i < comboBoxCode.Items.Count; i++)
+                    if (comboBoxCode.Items[i] is KeyValuePair<string, string> item && item.Key == value)
+                    {
+                        comboBoxCode.SelectedIndex = i;
+                        return;
+                    }
+                comboBoxCode.SelectedIndex = -1;
+            }
+        }
+
+        public void SetCategories(IList<KeyValuePair<string, string>> categories)
+        {
+            comboBoxCode.Format -= ComboBoxCode_Format;
+            comboBoxCode.Format += ComboBoxCode_Format;
+            comboBoxCode.Items.Clear();
+            foreach (var category in categories)
+                comboBoxCode.Items.Add(category);
+        }
+
+        // Элемент списка: «Подтверждён (CONFIRMED)»
+        private static void ComboBoxCode_Format(object? sender, ListControlConvertEventArgs e)
+        {
+            if (e.ListItem is KeyValuePair<string, string> item)
+                e.Value = $"{item.Value} ({item.Key})";
+        }
 
         public int OrderValue
         {
@@ -37,7 +70,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         {
             set
             {
-                textBoxCode.ReadOnly = value;
+                comboBoxCode.Enabled = !value;
                 numericUpDownOrder.Enabled = !value;
             }
         }

@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views
 {
@@ -9,8 +9,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
     {
         /// <summary>
         /// Показывает форму статуса. Возвращает изменённую копию или null, если пользователь отказался.
+        /// viewName — меняется только название в представлении (пустое — как у типа).
         /// </summary>
-        DocumentStatus? EditStatus(DocumentStatus status, bool isNew);
+        DocumentStatus? EditStatus(DocumentStatus status, bool isNew, bool viewName = false);
 
         void ShowMessage(string text, string caption = "");
 

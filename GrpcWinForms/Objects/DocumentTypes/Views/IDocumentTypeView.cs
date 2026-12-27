@@ -27,6 +27,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         bool IsContract { get; set; }
         bool IsContractVisible { set; }
 
+        /// <summary>Вид документа (WH, CONTRACT, INVOICE; пусто — нет).</summary>
+        string DocKind { get; set; }
+
+        /// <summary>Вид задаётся только у головного типа (в корне); у подчинённого — наследуется, только чтение.</summary>
+        bool DocKindEnabled { set; }
+
         void SetReadOnly(bool readOnly);
         void CloseWithResult(System.Windows.Forms.DialogResult result);
         void ShowMessage(string text, string caption = "");

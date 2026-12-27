@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.DocumentTypes.Repositories;
 using GrpcWinForms.Objects.DocumentTypes.Views;
 using System.ComponentModel;
@@ -48,6 +48,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
 
         private async Task CreateAsync()
         {
+            if (view.IsView)
+            {
+                view.ShowMessage("У представления нет своих статусов: статус добавляется основному типу.", "Новый статус");
+                return;
+            }
+
             var draft = new DocumentStatus
             {
                 DocumentTypeId = view.DocumentTypeId,
@@ -87,12 +93,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
 
             while (true)
             {
-                DocumentStatus? edited = view.EditStatus(draft, isNew: false);
+                DocumentStatus? edited = view.EditStatus(draft, isNew: false, viewName: view.IsView);
                 if (edited == null) return;
 
                 try
                 {
-                    DocumentStatus saved = await repository.UpdateAsync(edited);
+                    DocumentStatus saved = await repository.UpdateAsync(edited, view.IsView ? view.DocumentTypeId : 0);
                     view.ReplaceStatus(current, saved);
                     return;
                 }
@@ -107,6 +113,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
         /// <summary>Удаляет отмеченные строки, а если отметок нет — текущую; всегда одним вызовом со списком.</summary>
         private async Task DeleteAsync()
         {
+            if (view.IsView)
+            {
+                view.ShowMessage("У представления нет своих статусов: статусы удаляются у основного типа.", "Удаление");
+                return;
+            }
+
             List<DocumentStatus> items = view.CheckedStatuses.ToList();
             if (items.Count == 0 && view.CurrentStatus != null)
                 items.Add(view.CurrentStatus);
@@ -115,6 +127,14 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             {
                 view.ShowMessage("Выберите статус.", "Удаление");
                 return;
+            }
+
+            var bases = items.Where(i => i.IsBase).ToList();
+            if (bases.Count > 0)
+            {
+                view.ShowMessage("Базовые статусы не удаляются: " + string.Join(", ", bases.Select(b => "«" + b.Name + "»")) + ".", "Удаление");
+                items = items.Where(i => !i.IsBase).ToList();
+                if (items.Count == 0) return;
             }
 
             string question = items.Count == 1
@@ -153,7 +173,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
         {
             try
             {
-                List<DocumentStatusTransition> saved = await repository.SetTransitionsAsync(e.FromStatusId, e.ToStatusIds);
+                List<DocumentStatusTransition> saved = await repository.SetTransitionsAsync(
+                    view.DocumentTypeId, e.FromStatusId, e.ToStatusIds, e.SystemIdsToSave(view.CurrentTransitions));
                 view.ReplaceTransitionsFrom(e.FromStatusId, saved);
             }
             catch (Exception ex)

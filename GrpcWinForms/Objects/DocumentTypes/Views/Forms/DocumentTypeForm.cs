@@ -118,11 +118,57 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             set => chkIsContract.Visible = value;
         }
 
+        /// <summary>Виды документов (document_kinds): код — наименование.</summary>
+        private static readonly KeyValuePair<string, string>[] DocKinds =
+        {
+            new("", "—"),
+            new("WH", "Складские документы"),
+            new("CONTRACT", "Контракты"),
+            new("INVOICE", "Счета-фактуры")
+        };
+
+        private bool docKindEnabled = true;
+
+        public string DocKind
+        {
+            get => cbDocKind.SelectedItem is KeyValuePair<string, string> item ? item.Key : string.Empty;
+            set
+            {
+                EnsureDocKinds();
+                int index = Array.FindIndex(DocKinds, k => k.Key == (value ?? string.Empty));
+                if (index < 0)
+                {
+                    // неизвестный вид (добавлен в БД позже) — показываем код
+                    cbDocKind.Items.Add(new KeyValuePair<string, string>(value!, value!));
+                    index = cbDocKind.Items.Count - 1;
+                }
+                cbDocKind.SelectedIndex = index;
+            }
+        }
+
+        public bool DocKindEnabled
+        {
+            set
+            {
+                docKindEnabled = value;
+                cbDocKind.Enabled = value && EditMode;
+            }
+        }
+
+        private void EnsureDocKinds()
+        {
+            if (cbDocKind.Items.Count > 0) return;
+            cbDocKind.DisplayMember = "Value";
+            foreach (var kind in DocKinds)
+                cbDocKind.Items.Add(kind);
+        }
+
         public void SetReadOnly(bool readOnly)
         {
             tbName.ReadOnly = tbCode.ReadOnly = tbForm.ReadOnly = tbViewDetail.ReadOnly = tbViewMaster.ReadOnly = readOnly;
             cbCurrency.ReadOnly = cbCountryCurrency.ReadOnly = readOnly;
             chkDefault.Enabled = chkIsContract.Enabled = !readOnly;
+            cbDocKind.Enabled = !readOnly && docKindEnabled;
             btnOk.Enabled = !readOnly;
         }
 

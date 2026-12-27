@@ -1,4 +1,4 @@
-namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
+﻿namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 {
     partial class DocumentStatusForm
     {
@@ -35,7 +35,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             labelOrder = new Label();
             numericUpDownOrder = new NumericUpDown();
             labelCode = new Label();
-            textBoxCode = new TextBox();
+            comboBoxCode = new ComboBox();
             buttonOk = new Button();
             buttonCancel = new Button();
             ((System.ComponentModel.ISupportInitialize)numericUpDownOrder).BeginInit();
@@ -98,17 +98,17 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             labelCode.AutoSize = true;
             labelCode.Location = new Point(12, 114);
             labelCode.Name = "labelCode";
-            labelCode.Size = new Size(30, 15);
+            labelCode.Size = new Size(66, 15);
             labelCode.TabIndex = 6;
-            labelCode.Text = "Код:";
+            labelCode.Text = "Категория:";
             // 
-            // textBoxCode
+            // comboBoxCode
             // 
-            textBoxCode.Location = new Point(150, 111);
-            textBoxCode.MaxLength = 30;
-            textBoxCode.Name = "textBoxCode";
-            textBoxCode.Size = new Size(238, 23);
-            textBoxCode.TabIndex = 7;
+            comboBoxCode.DropDownStyle = ComboBoxStyle.DropDownList;
+            comboBoxCode.Location = new Point(150, 111);
+            comboBoxCode.Name = "comboBoxCode";
+            comboBoxCode.Size = new Size(238, 23);
+            comboBoxCode.TabIndex = 7;
             // 
             // buttonOk
             // 
@@ -140,7 +140,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             ClientSize = new Size(400, 200);
             Controls.Add(buttonCancel);
             Controls.Add(buttonOk);
-            Controls.Add(textBoxCode);
+            Controls.Add(comboBoxCode);
             Controls.Add(labelCode);
             Controls.Add(numericUpDownOrder);
             Controls.Add(labelOrder);
@@ -170,7 +170,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         private Label labelOrder;
         private NumericUpDown numericUpDownOrder;
         private Label labelCode;
-        private TextBox textBoxCode;
+        private ComboBox comboBoxCode;
         private Button buttonOk;
         private Button buttonCancel;
     }

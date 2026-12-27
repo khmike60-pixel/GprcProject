@@ -5,7 +5,8 @@ namespace GrpcWinForms.Objects.Statuses.Models
     /// <summary>
     /// Источник статуса документа для универсальной формы статусов (SetStatusForm).
     /// Форма не знает вид документа: складской документ, договор и т.д. подключаются
-    /// своей реализацией (WhDocumentStatusSource, ...). Сообщения proto общие: DocumentStatusInfo.
+    /// своей реализацией (WhDocumentStatusSource, DocumentStatusSource ...). Сообщения proto общие:
+    /// DocumentStatusInfo. Статусы — по id (у типа может быть несколько статусов одной категории).
     /// </summary>
     public interface IStatusSource
     {
@@ -19,9 +20,9 @@ namespace GrpcWinForms.Objects.Statuses.Models
         Task<DocumentStatusInfo> LoadAsync();
 
         /// <summary>
-        /// Один переход: из expectedCode (статус, который видел пользователь) в toCode.
+        /// Один переход: из expectedStatusId (статус, который видел пользователь) в toStatusId.
         /// Возвращает статус, перечитанный из БД. Реализация сама сообщает об изменении документов.
         /// </summary>
-        Task<DocumentStatusInfo> SetAsync(string expectedCode, string toCode, DateTime date, string reason);
+        Task<DocumentStatusInfo> SetAsync(int expectedStatusId, int toStatusId, DateTime date, string reason);
     }
 }

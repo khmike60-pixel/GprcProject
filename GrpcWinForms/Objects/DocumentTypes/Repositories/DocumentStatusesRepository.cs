@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.DocumentStatus;
 using GrpcWinForms.GrpcUtils;
 
@@ -34,9 +34,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
             return response.DocumentStatus ?? throw new Exception("Сервер не вернул созданный статус документа.");
         }
 
-        public async Task<DocumentStatus> UpdateAsync(DocumentStatus status)
+        public async Task<DocumentStatus> UpdateAsync(DocumentStatus status, int viewTypeId = 0)
         {
-            var request = new UpdateDocumentStatusRequest { DocumentStatus = status };
+            var request = new UpdateDocumentStatusRequest { DocumentStatus = status, ViewTypeId = viewTypeId };
 
             DocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.DocumentStatus.UpdateDocumentStatusAsync(request).ResponseAsync);
@@ -64,9 +64,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
             return response.Undeleted.ToList();
         }
 
-        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId)
+        public async Task<List<DocumentStatusTransition>> GetTransitionsAsync(int viewTypeId)
         {
-            var request = new DocumentStatusFilterRequest { DocumentTypeId = documentTypeId };
+            var request = new DocumentStatusFilterRequest { DocumentTypeId = viewTypeId };
 
             ListDocumentStatusTransitionResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.DocumentStatus.GetDocumentStatusTransitionsAsync(request).ResponseAsync);
@@ -78,10 +78,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
             return response.Transitions.ToList();
         }
 
-        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds)
+        public async Task<List<DocumentStatusTransition>> SetTransitionsAsync(int viewTypeId, int fromStatusId,
+            IEnumerable<int> toStatusIds, IEnumerable<int> systemStatusIds)
         {
-            var request = new SetDocumentStatusTransitionsRequest { FromStatusId = fromStatusId };
+            var request = new SetDocumentStatusTransitionsRequest { ViewTypeId = viewTypeId, FromStatusId = fromStatusId };
             request.ToStatusIds.AddRange(toStatusIds);
+            request.SystemStatusIds.AddRange(systemStatusIds);
 
             ListDocumentStatusTransitionResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.DocumentStatus.SetDocumentStatusTransitionsAsync(request).ResponseAsync);

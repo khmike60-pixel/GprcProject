@@ -4,6 +4,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
 {
     /// <summary>Строка формы статусов (StatusControl).</summary>
     public sealed record StatusRow(
+        int Id,
         string Code,
         string Name,
         bool IsCurrent,
@@ -17,6 +18,8 @@ namespace GrpcWinForms.Objects.Statuses.Models
 
     /// <summary>
     /// Логика формы статусов (без UI): строки статусов представления и выбор одного перехода.
+    /// Статусы различаются по id: у типа может быть несколько статусов одной категории (code);
+    /// категория определяет смысл (DRAFT — черновик, REJECTED — нужна причина).
     ///   * Отмечены статусы, пройденные документом с последнего перехода в черновик (или с создания),
     ///     с датой статуса, аудитом и аббревиатурой того, кто перевёл. Снять их нельзя.
     ///   * Текущий статус (жирный) можно снять, если из него есть переход назад (в статус с меньшим
@@ -28,8 +31,8 @@ namespace GrpcWinForms.Objects.Statuses.Models
     public sealed class StatusFormModel
     {
         private readonly List<DocumentStatus> statuses;
-        private readonly Dictionary<string, StatusHistoryItem> path = new();
-        private readonly HashSet<string> forward;
+        private readonly Dictionary<int, StatusHistoryItem> path = new();
+        private readonly HashSet<int> forward;
         private readonly DocumentStatus? back;
         private readonly string userSymbol;
         private readonly Func<DateTime> now;
@@ -40,6 +43,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
             this.userSymbol = userSymbol ?? string.Empty;
             this.now = now ?? (() => DateTime.Now);
 
+            CurrentId = info.Current?.Id ?? 0;
             CurrentCode = info.Current?.Code ?? string.Empty;
             CurrentDate = info.StatusDate?.ToDateTime().ToLocalTime();
 
@@ -48,33 +52,37 @@ namespace GrpcWinForms.Objects.Statuses.Models
             if (statuses.Count == 0)
             {
                 if (info.Current != null) statuses.Add(info.Current);
-                statuses.AddRange(info.Transitions.Where(t => t.Code != CurrentCode));
+                statuses.AddRange(info.Transitions.Where(t => t.Id != CurrentId));
                 statuses = statuses.OrderBy(s => s.Order).ToList();
             }
 
-            int currentOrder = Order(CurrentCode);
-            back = info.Transitions.Where(t => Order(t.Code) < currentOrder).OrderByDescending(t => Order(t.Code)).FirstOrDefault();
-            forward = info.Transitions.Where(t => Order(t.Code) > currentOrder).Select(t => t.Code).ToHashSet();
+            int currentOrder = Order(CurrentId);
+            back = info.Transitions.Where(t => Order(t.Id) < currentOrder).OrderByDescending(t => Order(t.Id)).FirstOrDefault();
+            forward = info.Transitions.Where(t => Order(t.Id) > currentOrder).Select(t => t.Id).ToHashSet();
             HasDraft = statuses.Any(s => s.Code == "DRAFT");
 
             // Путь: история с последнего перехода в черновик (или с начала)
             List<StatusHistoryItem> history = info.History.ToList();
             int start = history.FindLastIndex(h => h.To?.Code == "DRAFT");
             foreach (StatusHistoryItem h in history.Skip(Math.Max(start, 0)))
-                if (h.To != null) path[h.To.Code] = h;
+                if (h.To != null) path[h.To.Id] = h;
         }
 
+        /// <summary>Текущий статус документа (id).</summary>
+        public int CurrentId { get; }
+
+        /// <summary>Категория текущего статуса.</summary>
         public string CurrentCode { get; }
         public DateTime? CurrentDate { get; }
 
         /// <summary>В представлении есть черновик (заявка); нет — ордер.</summary>
         private bool HasDraft { get; }
 
-        /// <summary>Выбранный переход (код нового статуса); null — не выбран.</summary>
-        public string? Selected { get; private set; }
+        /// <summary>Выбранный переход (id нового статуса); null — не выбран.</summary>
+        public int? Selected { get; private set; }
 
         /// <summary>Выбран возврат назад (снята отметка текущего статуса).</summary>
-        public bool IsBack => Selected != null && Selected == back?.Code;
+        public bool IsBack => Selected != null && Selected == back?.Id;
 
         /// <summary>Дата нового статуса (по умолчанию — момент выбора).</summary>
         public DateTime SelectedDate { get; private set; }
@@ -83,10 +91,10 @@ namespace GrpcWinForms.Objects.Statuses.Models
 
         /// <summary>Выбран переход в окончательный статус (из него переходов нет) — нужно подтверждение.</summary>
         public bool SelectedIsFinal => Selected != null && !IsBack
-            && statuses.FirstOrDefault(s => s.Code == Selected)?.IsFinal == true;
+            && statuses.FirstOrDefault(s => s.Id == Selected)?.IsFinal == true;
 
-        /// <summary>Для выбранного перехода нужна причина.</summary>
-        public bool ReasonRequired => Selected == "REJECTED";
+        /// <summary>Для выбранного перехода нужна причина (категория «Отклонён»).</summary>
+        public bool ReasonRequired => Selected != null && statuses.FirstOrDefault(s => s.Id == Selected)?.Code == "REJECTED";
 
         /// <summary>Подсказка под статусами.</summary>
         public string Hint
@@ -114,21 +122,21 @@ namespace GrpcWinForms.Objects.Statuses.Models
         }
 
         /// <summary>Отметка или снятие флажка статуса.</summary>
-        public void Toggle(string code, bool isChecked)
+        public void Toggle(int statusId, bool isChecked)
         {
-            if (code == CurrentCode)
+            if (statusId == CurrentId)
             {
-                if (!isChecked && Selected == null && back != null) Select(back.Code);   // возврат назад
+                if (!isChecked && Selected == null && back != null) Select(back.Id);     // возврат назад
                 else if (isChecked && IsBack) Selected = null;                            // отказ от возврата
                 return;
             }
-            if (isChecked && Selected == null && forward.Contains(code)) Select(code);     // переход вперёд
-            else if (!isChecked && Selected == code && !IsBack) Selected = null;            // отказ от перехода
+            if (isChecked && Selected == null && forward.Contains(statusId)) Select(statusId);  // переход вперёд
+            else if (!isChecked && Selected == statusId && !IsBack) Selected = null;             // отказ от перехода
         }
 
-        private void Select(string code)
+        private void Select(int statusId)
         {
-            Selected = code;
+            Selected = statusId;
             SelectedDate = now();
         }
 
@@ -145,16 +153,16 @@ namespace GrpcWinForms.Objects.Statuses.Models
 
         public IReadOnlyList<StatusRow> Rows() => statuses.Select(s =>
         {
-            path.TryGetValue(s.Code, out StatusHistoryItem? h);
-            bool isCurrent = s.Code == CurrentCode;
-            bool isTarget = Selected == s.Code;
+            path.TryGetValue(s.Id, out StatusHistoryItem? h);
+            bool isCurrent = s.Id == CurrentId;
+            bool isTarget = Selected == s.Id;
 
             bool isChecked;
             bool enabled;
             if (Selected == null)
             {
                 isChecked = h != null;
-                enabled = (isCurrent && back != null) || forward.Contains(s.Code);
+                enabled = (isCurrent && back != null) || forward.Contains(s.Id);
             }
             else if (IsBack)
             {
@@ -177,6 +185,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
                 hint = (hint.Length > 0 ? hint + "\n" : string.Empty) + Hint;
 
             return new StatusRow(
+                s.Id,
                 s.Code,
                 s.Name,
                 isCurrent,
@@ -189,8 +198,8 @@ namespace GrpcWinForms.Objects.Statuses.Models
                 hint);
         }).ToList();
 
-        private int Order(string? code) => statuses.FirstOrDefault(s => s.Code == code)?.Order ?? 0;
+        private int Order(int? statusId) => statuses.FirstOrDefault(s => s.Id == statusId)?.Order ?? 0;
 
-        private string NameOf(string? code) => statuses.FirstOrDefault(s => s.Code == code)?.Name ?? code ?? string.Empty;
+        private string NameOf(int? statusId) => statuses.FirstOrDefault(s => s.Id == statusId)?.Name ?? string.Empty;
     }
 }

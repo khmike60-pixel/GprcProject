@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Controls;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
@@ -6,7 +6,12 @@ using System.ComponentModel;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 {
-    /// <summary>Справочник статусов документов выбранного типа.</summary>
+    /// <summary>
+    /// Справочник статусов документов выбранного типа или представления (ордера).
+    /// У типа — 6 базовых статусов (по категориям) и дополнительные; у представления — статусы
+    /// основного типа со своими названиями (добавлять и удалять нельзя). Колонка «Следующие» —
+    /// переходы из формы этого типа или представления; системные отмечены «(сист.)».
+    /// </summary>
     public partial class DocumentStatusesForm : Form, IDocumentStatusesView
     {
         private readonly DocumentStatusesPresenter presenter;
@@ -16,8 +21,15 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         /// <summary>Колонка грида со статусами, в которые можно перейти (не связана с данными).</summary>
         private const string NextColumn = "Next";
 
-        /// <summary>Тип документа, статусы которого показываются. Задаётся до показа формы.</summary>
+        /// <summary>Тип документа или представление, статусы которого показываются. Задаётся до показа формы.</summary>
         public int DocumentTypeId { get; set; }
+
+        /// <summary>Основной тип представления; 0 — показывается обычный тип. Задаётся до показа формы.</summary>
+        public int BaseTypeId { get; set; }
+
+        public bool IsView => BaseTypeId > 0;
+
+        IList<DocumentStatusTransition> IDocumentStatusesView.CurrentTransitions => transitions;
 
         public event EventHandler? ViewLoaded;
         public event EventHandler? RefreshRequested;
@@ -42,6 +54,17 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             };
             btnTransitions.Click += (s, e) => TransitionsMatrixRequested?.Invoke(this, EventArgs.Empty);
             toolStrip1.Items.Add(btnTransitions);
+
+            Load += (s, e) => ApplyMode();
+        }
+
+        /// <summary>Колонка категории; у представления статусы не добавляются и не удаляются.</summary>
+        private void ApplyMode()
+        {
+            if (grid.Cols.IndexOf("Code") >= 0) grid.Cols["Code"].Caption = "Категория";
+            btnNew.Enabled = btnDuplicate.Enabled = btnDelete.Enabled = !IsView;
+            if (IsView && !Text.Contains("представление"))
+                Text += " (представление: свои только названия статусов)";
         }
 
         #region IDocumentStatusesView
@@ -105,7 +128,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         {
             using var form = new DocumentStatusTransitionsForm
             {
-                DocumentTypeId = DocumentTypeId,
+                DocumentTypeId = DocumentTypeId,     // переходы из формы этого типа или представления
                 Text = "Схема переходов — " + Text
             };
             form.ShowDialog(this);
@@ -115,14 +138,17 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         #region IDocumentStatusDialogs
 
-        public DocumentStatus? EditStatus(DocumentStatus status, bool isNew)
+        public DocumentStatus? EditStatus(DocumentStatus status, bool isNew, bool viewName = false)
         {
             // Редактируем копию, чтобы отмена не меняла данные в гриде
             using var form = new DocumentStatusForm
             {
                 IsNew = isNew,
+                IsViewName = viewName,
                 Status = status.Clone(),
-                Text = isNew ? "Новый статус" : "Статус"
+                Text = isNew ? "Новый статус"
+                     : viewName ? $"Статус в представлении (пусто — «{status.TypeName}»)"
+                     : "Статус"
             };
             return form.ShowDialog(this) == DialogResult.OK ? form.Status : null;
         }
@@ -214,23 +240,48 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         /// </summary>
         private void ShowNextPopup(DocumentStatus from, Rectangle cell)
         {
-            var targets = new HashSet<int>(transitions.Where(t => t.FromStatusId == from.Id).Select(t => t.ToStatusId));
+            var current = transitions.Where(t => t.FromStatusId == from.Id).ToList();
+            var targets = current.Where(t => !t.IsSystem).Select(t => t.ToStatusId).ToHashSet();
+            var systemTargets = current.Where(t => t.IsSystem).Select(t => t.ToStatusId).ToHashSet();
+            var others = statuses.Where(s => s.Id != from.Id).OrderBy(s => s.Order).ToList();
 
             var menu = new ContextMenuStrip { ShowCheckMargin = true, ShowImageMargin = false };
-            foreach (DocumentStatus to in statuses.Where(s => s.Id != from.Id).OrderBy(s => s.Order))
+            var userItems = new List<ToolStripMenuItem>();
+            var systemItems = new List<ToolStripMenuItem>();
+            bool updating = false;
+
+            // Переход пользователя и системный переход в один статус взаимоисключающие
+            void Changed(ToolStripMenuItem item, List<ToolStripMenuItem> pair)
             {
-                var item = new ToolStripMenuItem(to.Name)
-                {
-                    CheckOnClick = true,
-                    Checked = targets.Contains(to.Id),
-                    Tag = to.Id
-                };
-                item.CheckedChanged += (s, e) =>
-                {
-                    var ids = menu.Items.OfType<ToolStripMenuItem>().Where(i => i.Checked).Select(i => (int)i.Tag!).ToList();
-                    TransitionsChangeRequested?.Invoke(this, new TransitionsChangedEventArgs(from.Id, ids));
-                };
+                if (updating) return;
+                updating = true;
+                if (item.Checked)
+                    foreach (var other in pair.Where(o => (int)o.Tag! == (int)item.Tag!)) other.Checked = false;
+                updating = false;
+
+                var user = userItems.Where(i => i.Checked).Select(i => (int)i.Tag!).ToList();
+                var system = systemItems.Where(i => i.Checked).Select(i => (int)i.Tag!).ToList();
+                TransitionsChangeRequested?.Invoke(this, new TransitionsChangedEventArgs(from.Id, user.Concat(system), system));
+            }
+
+            ToolStripMenuItem AddItem(DocumentStatus to, bool isChecked, List<ToolStripMenuItem> list, List<ToolStripMenuItem> pair)
+            {
+                var item = new ToolStripMenuItem(to.Name) { CheckOnClick = true, Checked = isChecked, Tag = to.Id };
+                item.CheckedChanged += (s, e) => Changed(item, pair);
+                list.Add(item);
                 menu.Items.Add(item);
+                return item;
+            }
+
+            foreach (DocumentStatus to in others)
+                AddItem(to, targets.Contains(to.Id), userItems, systemItems);
+
+            if (others.Count > 0)
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(new ToolStripLabel("Только система:") { Enabled = false });
+                foreach (DocumentStatus to in others)
+                    AddItem(to, systemTargets.Contains(to.Id), systemItems, userItems);
             }
 
             if (menu.Items.Count == 0)
@@ -252,11 +303,11 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         {
             var names = transitions
                 .Where(t => t.FromStatusId == fromStatusId)
-                .Join(statuses, t => t.ToStatusId, s => s.Id, (t, s) => s)
-                .OrderBy(s => s.Order)
-                .Select(s => s.Name)
+                .Join(statuses, t => t.ToStatusId, s => s.Id, (t, s) => (s.Order, Name: t.IsSystem ? s.Name + " (сист.)" : s.Name))
+                .OrderBy(x => x.Order)
+                .Select(x => x.Name)
                 .ToList();
-            return names.Count == 0 ? "— финальный" : string.Join(", ", names);
+            return names.Count == 0 ? "— нет переходов" : string.Join(", ", names);
         }
 
         /// <summary>Статус в строке грида; null — строка вне диапазона или не содержит данных (заголовок, итоги).</summary>

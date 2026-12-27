@@ -57,7 +57,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             var draft = new DocumentType
             {
                 Name = "Новый тип документа",
-                Parent = parent == null ? new Tree() : new Tree { Id = parent.Id, Name = parent.Name }
+                Parent = parent == null ? new Tree() : new Tree { Id = parent.Id, Name = parent.Name },
+                DocKind = parent?.DocKind ?? string.Empty      // подчинённый тип наследует вид родителя
             };
 
             // Если сервер вернул ошибку, форма открывается снова с введёнными данными

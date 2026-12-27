@@ -40,15 +40,15 @@ namespace GrpcWinForms.Objects.Statuses.Views
 
     public sealed class StatusCheckEventArgs : EventArgs
     {
-        public StatusCheckEventArgs(string code, bool isChecked) { Code = code; Checked = isChecked; }
-        public string Code { get; }
+        public StatusCheckEventArgs(int statusId, bool isChecked) { StatusId = statusId; Checked = isChecked; }
+        public int StatusId { get; }
         public bool Checked { get; }
     }
 
     public sealed class StatusDateEventArgs : EventArgs
     {
-        public StatusDateEventArgs(string code, DateTime? date) { Code = code; Date = date; }
-        public string Code { get; }
+        public StatusDateEventArgs(int statusId, DateTime? date) { StatusId = statusId; Date = date; }
+        public int StatusId { get; }
         public DateTime? Date { get; }
     }
 }

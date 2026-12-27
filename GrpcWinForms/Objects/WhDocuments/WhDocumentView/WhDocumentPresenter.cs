@@ -228,7 +228,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         }
 
         /// <summary>
-        /// «Откатить статус»: откат последнего перехода (WhDoc_RevertStatus). Связанные документы той же
+        /// «Откатить статус»: откат последнего перехода (Doc_RevertStatus). Связанные документы той же
         /// операции откатываются или удаляются на сервере; список получает события Updated / Deleted.
         /// </summary>
         private async void OnRevertStatusClicked(object? sender, EventArgs e)
@@ -246,7 +246,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             Utils.SetBusy(true, view);
             try
             {
-                var result = await WhDocumentsRepository.RevertStatusAsync(document.Id, document.Status?.Code ?? string.Empty);
+                var result = await WhDocumentsRepository.RevertStatusAsync(document.Id, document.Status?.Id ?? 0);
 
                 WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                 view.Document = loaded;

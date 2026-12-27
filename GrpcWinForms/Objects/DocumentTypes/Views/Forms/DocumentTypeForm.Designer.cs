@@ -50,6 +50,8 @@
             lForm = new Label();
             tbForm = new TextBox();
             chkIsContract = new C1.Win.Input.C1CheckBox();
+            lDocKind = new Label();
+            cbDocKind = new ComboBox();
             ((System.ComponentModel.ISupportInitialize)cbCurrency).BeginInit();
             ((System.ComponentModel.ISupportInitialize)chkDefault).BeginInit();
             ((System.ComponentModel.ISupportInitialize)btnAdditionalParameters).BeginInit();
@@ -217,8 +219,26 @@
             tbParent.Location = new Point(14, 160);
             tbParent.Name = "tbParent";
             tbParent.ReadOnly = true;
-            tbParent.Size = new Size(316, 23);
+            tbParent.Size = new Size(196, 23);
             tbParent.TabIndex = 4;
+            // 
+            // lDocKind
+            // 
+            lDocKind.AutoSize = true;
+            lDocKind.Location = new Point(216, 142);
+            lDocKind.Name = "lDocKind";
+            lDocKind.Size = new Size(88, 15);
+            lDocKind.TabIndex = 16;
+            lDocKind.Text = "Вид документа";
+            // 
+            // cbDocKind
+            // 
+            cbDocKind.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cbDocKind.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbDocKind.Location = new Point(216, 160);
+            cbDocKind.Name = "cbDocKind";
+            cbDocKind.Size = new Size(118, 23);
+            cbDocKind.TabIndex = 17;
             // 
             // cbCountryCurrency
             // 
@@ -271,6 +291,8 @@
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(344, 441);
+            Controls.Add(cbDocKind);
+            Controls.Add(lDocKind);
             Controls.Add(chkIsContract);
             Controls.Add(tbForm);
             Controls.Add(lForm);
@@ -328,5 +350,7 @@
         private Label lForm;
         private TextBox tbForm;
         private C1.Win.Input.C1CheckBox chkIsContract;
+        private Label lDocKind;
+        private ComboBox cbDocKind;
     }
 }

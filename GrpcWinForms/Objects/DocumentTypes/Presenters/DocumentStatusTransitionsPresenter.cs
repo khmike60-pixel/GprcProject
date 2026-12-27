@@ -4,7 +4,10 @@ using GrpcWinForms.Objects.DocumentTypes.Views;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Presenters
 {
-    /// <summary>Схема переходов типа документа. Каждое изменение сохраняется сразу.</summary>
+    /// <summary>
+    /// Схема переходов из формы типа или представления (view.DocumentTypeId). Каждое изменение
+    /// сохраняется сразу; системные переходы остаются системными.
+    /// </summary>
     public class DocumentStatusTransitionsPresenter
     {
         private readonly IDocumentStatusTransitionsView view;
@@ -47,7 +50,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
         {
             try
             {
-                List<DocumentStatusTransition> saved = await repository.SetTransitionsAsync(e.FromStatusId, e.ToStatusIds);
+                List<DocumentStatusTransition> saved = await repository.SetTransitionsAsync(
+                    view.DocumentTypeId, e.FromStatusId, e.ToStatusIds, e.SystemIdsToSave(transitions));
                 transitions.RemoveAll(t => t.FromStatusId == e.FromStatusId);
                 transitions.AddRange(saved);
                 view.ReplaceTransitionsFrom(e.FromStatusId, saved);

@@ -48,14 +48,14 @@ namespace GrpcWinForms.Objects.Statuses.Sources
 
         public Task<DocumentStatusInfo> LoadAsync() => WhDocumentsRepository.GetStatusAsync(document.Id, viewTypeId);
 
-        public async Task<DocumentStatusInfo> SetAsync(string expectedCode, string toCode, DateTime date, string reason)
+        public async Task<DocumentStatusInfo> SetAsync(int expectedStatusId, int toStatusId, DateTime date, string reason)
         {
             var request = new SetStatusRequest
             {
                 DocumentId = document.Id,
                 ViewTypeId = viewTypeId,
-                ExpectedCode = expectedCode ?? string.Empty,
-                ToCode = toCode,
+                ExpectedStatusId = expectedStatusId,
+                ToStatusId = toStatusId,
                 StatusDate = Timestamp.FromDateTime(DateTime.SpecifyKind(date, DateTimeKind.Local).ToUniversalTime()),
                 Reason = reason ?? string.Empty
             };

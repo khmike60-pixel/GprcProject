@@ -104,6 +104,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
                 headContractControl.SetControls(contract);
                 sumContractControl1.SetControls(contract);
+                ShowStatus();
 
                 if (contract.Initiator == null) contract.Initiator = new Manager { Name = "" };
                 if (contract.Executor == null) contract.Executor = new Manager { Name = "" };
@@ -551,13 +552,58 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
         #region События верхних кнопок
 
+        /// <summary>
+        /// Статус контракта — общая форма статусов документов (SetStatusForm) через общие методы
+        /// сервиса статусов. После перехода контракт перечитывается, список получает событие Updated.
+        /// </summary>
         private async void toolStripButtonState_Click(object sender, EventArgs e)
         {
-            // Старая схема состояний контракта (StateForm) удалена;
-            // смена статуса вернётся с общей схемой статусов документов
-            await Task.CompletedTask;
-            MessageBox.Show("Изменение статуса контракта временно недоступно: контракты переводятся на новую схему статусов.",
-                "Статус документа", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (contract == null || contract.Id <= 0)
+            {
+                MessageBox.Show("Сначала сохраните контракт.", "Статус документа", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string kind = string.IsNullOrWhiteSpace(contract.TypeContract?.Name) ? "Контракт" : contract.TypeContract.Name;
+            string number = string.IsNullOrWhiteSpace(contract.Number) ? $"№ {contract.Id}" : contract.Number;
+            string numberDate = contract.Date == null ? number : $"{number} от {contract.Date.ToDateTime().ToLocalTime():dd.MM.yyyy}";
+
+            bool changed = Statuses.Views.SetStatusForm.Edit(this,
+                new Statuses.Sources.DocumentStatusSource(contract.Id, kind, numberDate));
+            if (!changed) return;
+
+            try
+            {
+                Utils.SetBusy(true, this);
+                ContractResponse response = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Contract.GetContractFullAsync(new GetContractRequest { ContractId = contract.Id }).ResponseAsync);
+                if (response.Result.Status == Status.Ok && response.Contract != null)
+                {
+                    contract.Status = response.Contract.Status;
+                    contract.StatusDate = response.Contract.StatusDate;
+                    ShowStatus();
+                    ContractEventService.Instance.RaiseContractChanged(contract, ContractChangeType.Updated);
+                }
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, this);
+                MessageBox.Show("Ошибка при чтении контракта: " + ex.Message, "Статус документа");
+            }
+            finally
+            {
+                Utils.SetBusy(false, this);
+            }
+        }
+
+        /// <summary>Текущий статус контракта — в тексте кнопки статуса.</summary>
+        private void ShowStatus()
+        {
+            string name = contract?.Status?.Name;
+            toolStripButtonState.Text = string.IsNullOrWhiteSpace(name) ? "Изменить статус документа" : $"Статус: {name}";
+            toolStripButtonState.ToolTipText = contract?.StatusDate == null
+                ? "Изменить статус документа"
+                : $"Статус с {contract.StatusDate.ToDateTime().ToLocalTime():dd.MM.yyyy HH:mm}. Изменить статус документа";
         }
 
         private void toolStripButtonEdit_Click(object sender, EventArgs e)

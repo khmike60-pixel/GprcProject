@@ -39,11 +39,18 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             view.IsDefault = documentType.IsDefault;
             view.IsContract = documentType.IsContract;
 
-            // Признак «это Контракт» имеет смысл только для контрактов с формой
-            view.IsContractVisible = (documentType.Code ?? string.Empty).Contains("Contract")
+            // Вид документа задаётся у головного типа; подчинённые наследуют его (только чтение)
+            view.DocKind = documentType.DocKind ?? string.Empty;
+            bool isRoot = (documentType.Parent?.Id ?? 0) == 0;
+
+            // «это Контракт» — к документам типа можно привязывать заявки, счета-фактуры, акты;
+            // имеет смысл для контрактов с формой
+            view.IsContractVisible = ((documentType.DocKind ?? string.Empty) == "CONTRACT"
+                                      || (documentType.Code ?? string.Empty).Contains("Contract"))
                                      && !string.IsNullOrEmpty(documentType.Form);
 
             view.SetReadOnly(!view.EditMode);
+            view.DocKindEnabled = isRoot;
         }
 
         /// <summary>Проверяет введённые значения и переносит их в модель.</summary>
@@ -73,6 +80,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             documentType.CountryCurrencyId = Math.Max(1, view.CountryCurrencyIndex + 1);
             documentType.IsDefault = view.IsDefault;
             documentType.IsContract = view.IsContract;
+            documentType.DocKind = view.DocKind;    // сервер учитывает только у типа в корне
 
             view.DocumentType = documentType;
             view.CloseWithResult(System.Windows.Forms.DialogResult.OK);

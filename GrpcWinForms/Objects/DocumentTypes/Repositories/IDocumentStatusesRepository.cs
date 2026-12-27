@@ -1,4 +1,4 @@
-using GrpcCommonNet.Library.Common;
+﻿using GrpcCommonNet.Library.Common;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Repositories
 {
@@ -14,8 +14,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
         /// <returns>Созданный статус (как его вернул сервер)</returns>
         Task<DocumentStatus> CreateAsync(DocumentStatus status);
 
+        /// <summary>
+        /// Изменение названия статуса. viewTypeId — представление: название задаётся в нём
+        /// (пустое — как у типа); 0 — название у типа.
+        /// </summary>
         /// <returns>Изменённый статус (как его вернул сервер)</returns>
-        Task<DocumentStatus> UpdateAsync(DocumentStatus status);
+        Task<DocumentStatus> UpdateAsync(DocumentStatus status, int viewTypeId = 0);
 
         /// <summary>
         /// Единственный метод удаления (один статус — список из одного элемента).
@@ -23,11 +27,15 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
         /// </summary>
         Task<List<UndeletedItem>> DeleteAsync(IEnumerable<int> ids);
 
-        /// <summary>Переходы между статусами типа документа.</summary>
-        Task<List<DocumentStatusTransition>> GetTransitionsAsync(int documentTypeId);
+        /// <summary>Переходы, разрешённые из формы типа или представления.</summary>
+        Task<List<DocumentStatusTransition>> GetTransitionsAsync(int viewTypeId);
 
-        /// <summary>Заменяет все переходы из статуса; пустой список — статус финальный.</summary>
+        /// <summary>
+        /// Заменяет все переходы из статуса в форме типа или представления viewTypeId;
+        /// пустой список — переходов нет. systemStatusIds — переходы, которые выполняет только система.
+        /// </summary>
         /// <returns>Новые переходы из статуса (как их вернул сервер)</returns>
-        Task<List<DocumentStatusTransition>> SetTransitionsAsync(int fromStatusId, IEnumerable<int> toStatusIds);
+        Task<List<DocumentStatusTransition>> SetTransitionsAsync(int viewTypeId, int fromStatusId,
+            IEnumerable<int> toStatusIds, IEnumerable<int> systemStatusIds);
     }
 }

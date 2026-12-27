@@ -25,16 +25,17 @@ namespace GrpcWinForms.Objects.Statuses.Views
             Disposed += (s, e) => { toolTip.Dispose(); boldFont?.Dispose(); };
             chkSelected.CheckedChanged += (s, e) =>
             {
-                if (!binding) CheckChanged?.Invoke(this, new StatusCheckEventArgs(Code, chkSelected.Checked));
+                if (!binding) CheckChanged?.Invoke(this, new StatusCheckEventArgs(StatusId, chkSelected.Checked));
             };
             dtSelected.Validated += (s, e) =>
             {
                 if (!binding && !dtSelected.ReadOnly && !Equals(dtSelected.Value is DateTime d ? d : (DateTime?)null, boundDate))
-                    DateChanged?.Invoke(this, new StatusDateEventArgs(Code, dtSelected.Value is DateTime v ? v : null));
+                    DateChanged?.Invoke(this, new StatusDateEventArgs(StatusId, dtSelected.Value is DateTime v ? v : null));
             };
         }
 
-        public string Code { get; private set; } = string.Empty;
+        /// <summary>Статус строки (id статуса типа документа).</summary>
+        public int StatusId { get; private set; }
 
         public event EventHandler<StatusCheckEventArgs>? CheckChanged;
         public event EventHandler<StatusDateEventArgs>? DateChanged;
@@ -44,7 +45,7 @@ namespace GrpcWinForms.Objects.Statuses.Views
             binding = true;
             try
             {
-                Code = row.Code;
+                StatusId = row.Id;
                 lNameStatus.Text = row.Name;
                 lNameStatus.Value = row.Name;
                 boldFont ??= new Font(Font, FontStyle.Bold);
