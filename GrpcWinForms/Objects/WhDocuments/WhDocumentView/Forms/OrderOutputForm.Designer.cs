@@ -449,7 +449,7 @@
             lDateOperation.Name = "lDateOperation";
             lDateOperation.Size = new Size(98, 21);
             lDateOperation.TabIndex = 4;
-            lDateOperation.Text = "Дата операции:";
+            lDateOperation.Text = "Плановая дата:";
             // 
             // tbDateOperation
             // 

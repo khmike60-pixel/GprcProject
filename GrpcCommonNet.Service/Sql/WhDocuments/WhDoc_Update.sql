@@ -3,7 +3,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_Update`(
   IN p_mask               TEXT,
   IN p_number             VARCHAR(50),
   IN p_date               DATE,
-  IN p_date_operation     DATETIME,
+  IN p_date_plan          DATETIME,
   IN p_reserve_date_from  DATE,
   IN p_reserve_date_to    DATE,
   IN p_contragent_from_id INT,
@@ -23,7 +23,7 @@ begin
 -- ---------------------------------------------------------------------
 -- Изменение заголовка складского документа.
 --   p_mask — изменяемые поля через запятую, имена как в proto WhDocument:
---     number, date, date_operation, reserve_date_from, reserve_date_to,
+--     number, date, date_plan, reserve_date_from, reserve_date_to,
 --     contragent_from, contragent_to, via_contragent, location_from,
 --     location_to, is_own_transfer, contract, request, basis, currency,
 --     comment.
@@ -34,6 +34,8 @@ begin
 --     INPROCESS.
 --   * При смене склада места хранения строк, которые ему не принадлежат,
 --     очищаются.
+--   * Перемещение внутри склада (Order_Move): склад получателя = складу
+--     отправителя.
 --   * Даты брони: начало не позже окончания.
 --   * Заявка — документ типа 'Request_%'. Нет контракта, есть заявка —
 --     контракт из заявки.
@@ -78,8 +80,13 @@ begin
                             p_contragent_from_id, p_contragent_to_id, p_location_from_id, p_location_to_id,
                             p_currency_id, p_user_id, p_user_by);
 
+  UPDATE hubtrade.doc_registry r
+     SET r.LocationTo_Id = r.LocationFrom_Id
+   WHERE r.Doc_Id = p_id
+     AND hubtrade.WhDoc__BaseCode(r.DocumentType_Id) = 'Order_Move';
+
   UPDATE hubtrade.wh_documents d
-     SET d.WhDocument_DateOperation = IF(FIND_IN_SET('date_operation', v_mask),    p_date_operation,               d.WhDocument_DateOperation),
+     SET d.WhDocument_DatePlan      = IF(FIND_IN_SET('date_plan', v_mask),         p_date_plan,                    d.WhDocument_DatePlan),
          d.Reserve_Date_From        = IF(FIND_IN_SET('reserve_date_from', v_mask), p_reserve_date_from,            d.Reserve_Date_From),
          d.Reserve_Date_To          = IF(FIND_IN_SET('reserve_date_to', v_mask),   p_reserve_date_to,              d.Reserve_Date_To),
          d.ViaContragent_Id         = IF(FIND_IN_SET('via_contragent', v_mask),    NULLIF(p_via_contragent_id, 0), d.ViaContragent_Id),

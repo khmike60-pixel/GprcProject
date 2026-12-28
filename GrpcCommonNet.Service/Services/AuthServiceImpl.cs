@@ -27,7 +27,7 @@ public class AuthServiceImpl : AuthServices.AuthServicesBase
     public override async Task<AuthResponse> Auth(AuthRequest request, ServerCallContext context)
     {
         _logger.LogDebug($"Auth called: Login: {request.Username}, Application: {request.Application}");
-        string cryptPassword = GrpcCommonNet.Library.Unit.Crypt.getMd5Hash(request.Password.Trim() + request.Username.Trim().ToUpper());
+        string cryptPassword = GrpcCommonNet.Library.Unit.Crypt.GetPasswordHash(request.Password, request.Username);
 
         try
         {
@@ -38,7 +38,7 @@ public class AuthServiceImpl : AuthServices.AuthServicesBase
                 return new AuthResponse { Result = new Result { Status = Status.NotFound } };
             }
 
-            int qty_minutes_in_hour = request.ExpireMinutes == 0 ? 60 : request.ExpireMinutes;
+            int expireMinutes = request.ExpireMinutes <= 0 ? 60 : request.ExpireMinutes;
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Key));
 
@@ -56,7 +56,7 @@ public class AuthServiceImpl : AuthServices.AuthServicesBase
                 issuer: _jwt.Issuer,
                 audience: _jwt.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddHours(qty_minutes_in_hour / 60),
+                expires: DateTime.UtcNow.AddMinutes(expireMinutes),
                 signingCredentials: creds
             );
 
@@ -68,7 +68,7 @@ public class AuthServiceImpl : AuthServices.AuthServicesBase
                 {
                     AccessToken = new JwtSecurityTokenHandler().WriteToken(token),
                     TokenType = "Bearer",
-                    ExpiresIn = request.ExpireMinutes
+                    ExpiresIn = expireMinutes
                 }
             };
         }

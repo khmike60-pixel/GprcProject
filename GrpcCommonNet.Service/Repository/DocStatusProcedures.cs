@@ -122,7 +122,7 @@ namespace GrpcCommonNet.Service.Repository
                 to = await ReadBaseStatusIdAsync(conn, request.DocumentId, request.ToCode.Trim());
             }
 
-            using (var tx = await conn.BeginTransactionAsync())
+            using (var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted))
             {
                 try
                 {
@@ -163,7 +163,7 @@ namespace GrpcCommonNet.Service.Repository
             int expected = await ResolveExpectedAsync(conn, documentId, expectedStatusId, expectedCode);
             var updated = new List<int>();
             var deleted = new List<int>();
-            using var tx = await conn.BeginTransactionAsync();
+            using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted);
             try
             {
                 using var cmd = new MySqlCommand("hubtrade.Doc_RevertStatus", conn, tx);

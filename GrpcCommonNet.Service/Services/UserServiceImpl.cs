@@ -26,6 +26,8 @@ public class UserServiceImpl : UserServices.UserServicesBase
         try 
         {
             var user = await _repo.GetUserByIdAsync(request.Id, userData);
+            if (user == null)
+                return new UserResponse { Result = new Result() { Status = Status.NotFound, Message = "Пользователь не найден." } };
             return new UserResponse
             {
                 Result = new Result() { Status = Status.Ok },
@@ -116,22 +118,14 @@ public class UserServiceImpl : UserServices.UserServicesBase
         try
         {
             UserResponse response = new UserResponse();
-            User user = new User()
-            {
-                Id = request.Id,
-                Contragent = new Contragent() { Id = request.ContragentId },
-                UserAccess = request.UserAccess,
-                UserIsBlocked = request.UserIsBlocked,
-                UserLogin = request.UserLogin,
-                UserPassword = request.UserPassword,
-                UserSymbol = request.UserSymbol
-            };
-            User newUser = await _repo.UpdateUserAsync(user, userData);
-            response.User = newUser;
-            if (newUser.Id == 0) 
+            User? newUser = await _repo.UpdateUserAsync(request, userData);
+            if (newUser == null) 
                 response.Result = new Result { Status = Status.NotFound, Message = "Объект не найден." };
-            else 
+            else
+            {
+                response.User = newUser;
                 response.Result = new Result() { Status = Status.Ok };
+            }
             return response;
         }
         catch (Exception ex)

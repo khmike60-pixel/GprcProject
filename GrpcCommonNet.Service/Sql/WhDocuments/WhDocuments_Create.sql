@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS hubtrade.wh_documents (
   Status_Date              DATETIME     NULL     COMMENT 'Дата текущего статуса',
   WhDocument_Number        VARCHAR(50)  NULL     COMMENT 'Номер; пока вводится вручную',
   WhDocument_Date          DATE         NOT NULL COMMENT 'Дата документа',
-  WhDocument_DateOperation DATETIME     NULL     COMMENT 'Дата операции: у ордера — дата проведения, у заявки — желаемая дата отгрузки',
+  WhDocument_DatePlan DATETIME          NULL     COMMENT 'Плановая (желаемая) дата; дата проведения — дата статуса EXECUTED',
   Reserve_Date_From        DATE         NULL     COMMENT 'Бронь с (дата)',
   Reserve_Date_To          DATE         NULL     COMMENT 'Бронь по (дата включительно)',
   ContragentFrom_Id        INT          NULL     COMMENT 'Отправитель (global_db.m_subject)',

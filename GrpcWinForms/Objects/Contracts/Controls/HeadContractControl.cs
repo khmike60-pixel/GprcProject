@@ -123,8 +123,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms.Controls
             searchRequest.FieldMask =
                 new Google.Protobuf.WellKnownTypes.FieldMask() { Paths = { "id", "name", "taxno" } };
 
-            ListContragentResponse searchResponse = GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.Contragent.SearchListContragentAsync(searchRequest).ResponseAsync).GetAwaiter().GetResult();
+            ListContragentResponse searchResponse = GrpcRetry.Call(() =>
+                GrpcClients.GrpcClients.Contragent.SearchListContragent(searchRequest));
 
             BindingList<Company> _contragents = new BindingList<Company>();
             foreach (Contragent item in searchResponse.Contragents)

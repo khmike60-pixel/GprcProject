@@ -17,7 +17,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         /// </summary>
         public static readonly string[] HeaderMask =
         {
-            "number", "date", "date_operation", "reserve_date_from", "reserve_date_to",
+            "number", "date", "date_plan", "reserve_date_from", "reserve_date_to",
             "contragent_from", "contragent_to", "via_contragent", "location_from", "location_to", "comment"
         };
 

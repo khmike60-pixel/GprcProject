@@ -681,77 +681,51 @@ public class ContragentRepository
         }
     }
 
+    /// <summary>
+    /// Изменение общих данных контрагента (global_db.m_subject): наименование, ИНН юрлица или ПИНФЛ
+    /// физлица (Taxno), страна (locations), префикс. Страна и префикс меняются, только если переданы.
+    /// Тип контрагента не меняется. Данные юрлица и физлица (m_entity, m_person — записи с историей
+    /// по датам) здесь не меняются: если они переданы — ошибка. null — контрагент не найден.
+    /// </summary>
     public async Task<Contragent> UpdateAsync(Contragent contragent, UserData userData)
     {
+        if (contragent == null || contragent.Id <= 0)
+            throw new ArgumentException("Не указан контрагент");
+        if (contragent.Entity != null || contragent.Person != null)
+            throw new NotSupportedException("Изменение данных юридического или физического лица пока не поддерживается");
+
         try
         {
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
 
-            cmd.CommandText = $@"UPDATE global_db.m_subject SET
-                                    MCODE_SUBJ = @contragentName, 
-                                    TYPE_SUBJ = @contragentType, 
-                                    TIN_SUBJ = @contragentTaxno, 
-                                    PIN_SUBJ = @countryId, 
-                                    ID_M_COUNTRY = @countryId, 
-                                    PREFIX = @prefix
-                                WHERE ID_M_SUBJ = {contragent.Id};";
-
-            switch (contragent.Type)
+            var sets = new List<string>
             {
-                case ContragentType.Entity:
-                    cmd.CommandText = $@"
-                            INSERT INTO global_db.m_entity (
-                                MCODE_SUBJ = @contragentName, 
-                                TYPE_SUBJ = @contragentType, 
-                                TIN_SUBJ = @contragentTaxno, 
-                                PIN_SUBJ = @countryId, 
-                                ID_M_COUNTRY = @countryId, 
-                                PREFIX = @prefix
-                            WHERE ID_M_SUBJ = {contragent.Id};";
+                "MCODE_SUBJ = @contragentName",
+                "TIN_SUBJ = IF(TYPE_SUBJ = 0, @contragentTaxno, TIN_SUBJ)",
+                "PIN_SUBJ = IF(TYPE_SUBJ = 1, @contragentTaxno, PIN_SUBJ)"
+            };
+            if (contragent.HasCountryId) sets.Add("ID_M_GEOCOUNTRY = @countryId");
+            if (contragent.HasPrefix) sets.Add("Prefix = @prefix");
 
-                    break;
-                case ContragentType.Person:
-                    break;
-                default:
-                    break;
+            using (var cmd = conn.CreateCommand())
+            {
+                cmd.CommandText = "UPDATE global_db.m_subject SET " + string.Join(", ", sets) + " WHERE ID_M_SUBJ = @id;";
+                cmd.Parameters.AddWithValue("@id", contragent.Id);
+                cmd.Parameters.AddWithValue("@contragentName", contragent.Name);
+                cmd.Parameters.AddWithValue("@contragentTaxno", string.IsNullOrWhiteSpace(contragent.Taxno) ? DBNull.Value : contragent.Taxno.Trim());
+                cmd.Parameters.AddWithValue("@countryId", contragent.CountryId > 0 ? contragent.CountryId : DBNull.Value);
+                cmd.Parameters.AddWithValue("@prefix", contragent.Prefix);
+                await cmd.ExecuteNonQueryAsync();
             }
 
-            cmd.CommandText += $@"SELECT * FROM global_db.m_subject s
-                                WHERE ID_M_SUBJ = {contragent.Id};";
-
-
-            cmd.Parameters.AddWithValue("@contragentName", contragent.Name);
-            cmd.Parameters.AddWithValue("@contragentType", (int)contragent.Type);
-            cmd.Parameters.AddWithValue("@contragentTaxno", contragent.Taxno);
-            cmd.Parameters.AddWithValue("@countryId", contragent.CountryId);
-            cmd.Parameters.AddWithValue("@prefix", contragent.Prefix);
-            var rdr = await cmd.ExecuteReaderAsync();
-            if (await rdr.ReadAsync())
-            {
-                return new Contragent
-                {
-                    Id = rdr.IsDBNull(0) ? 0 : rdr.GetInt32(0),
-                    Name = rdr.IsDBNull(1) ? string.Empty : rdr.GetString(1),
-                    CountryId = rdr.IsDBNull(4) ? 0 : rdr.GetInt32(4),
-                    Prefix = rdr.IsDBNull(5) ? string.Empty : rdr.GetString(5)
-                };
-            }
-            else
-                return new Contragent { };
+            Contragent updated = await GetByIdAsync(contragent.Id, userData);
+            return updated == null || updated.Id == 0 ? null! : updated;
         }
         catch (Exception ex)
         {
-            throw new Exception("Ошибка в UpdateAsync: " + ex.Message);
+            throw new Exception("Ошибка в UpdateAsync: " + ex.Message, ex);
         }
-
-
-
-
-
-        // Implementation for updating an existing contragent in the database
-        throw new NotImplementedException();
     }
 
     public async Task<bool> DeleteAsync(long contragentId, UserData userData)

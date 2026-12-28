@@ -13,6 +13,9 @@ begin
 -- Обработчик смены статуса складского документа (вид WH).
 --   * Ордера (представления): Doc__SyncViews — выдача при DRAFT → CONFIRMED,
 --     снятие при возврате в DRAFT (и при откате в DRAFT).
+--   * Операции (wh_operations): WhDoc__Post — записываются в EXECUTED,
+--     удаляются при выходе из него; при проведении пользователем
+--     проверяется наличие.
 --   * Только при смене статуса пользователем (не при откате: связанные
 --     документы откатывает Doc_RevertStatus):
 --     - «Отгрузка на другой склад» в CONFIRMED (из DRAFT) — создаётся
@@ -20,7 +23,11 @@ begin
 --     - «Отгрузка на другой склад» из категории CONFIRMED в DRAFT /
 --       CANCELLED — ожидающая приемка → CANCELLED (системой);
 --     - «Прием с другого склада» в EXECUTED / REJECTED — отгрузка-основание
---       → тот же базовый статус (системой, с той же датой и причиной).
+--       → тот же базовый статус (системой, с той же датой и причиной), и её
+--       операции (без проверки наличия: товар уже отправлен);
+--     - «Отгрузка на другой склад» в CONFIRMED — проверяется наличие;
+--     - отгрузка в EXECUTED, созданная из брони (Basis_Id), — бронь целиком
+--       → CANCELLED (системой, с причиной). Дата — не раньше даты брони.
 -- Используется: Doc__OnStatus
 -- ---------------------------------------------------------------------
   DECLARE v_type_code VARCHAR(100);
@@ -31,16 +38,22 @@ begin
   DECLARE v_in_type   INT;
   DECLARE v_in_id     INT;
   DECLARE v_target    INT;
+  DECLARE v_basis_code VARCHAR(30);
+  DECLARE v_basis_date DATETIME;
+  DECLARE v_number    VARCHAR(255);
 
-  SELECT t.DocumentType_Code INTO v_type_code FROM hubtrade.documenttypes t WHERE t.DocumentType_Id = p_type_id;
+  SET v_type_code = hubtrade.WhDoc__BaseCode(p_type_id);
   SELECT s.DocumentStatus_Code INTO v_from_code FROM hubtrade.documentstatuses s WHERE s.DocumentStatus_Id = p_from_status;
   SELECT s.DocumentStatus_Code INTO v_to_code   FROM hubtrade.documentstatuses s WHERE s.DocumentStatus_Id = p_to_status;
 
   CALL hubtrade.Doc__SyncViews(p_doc_id, v_from_code, v_to_code, p_date, p_user_id, p_user_by);
 
+  CALL hubtrade.WhDoc__Post(p_doc_id, IF(IFNULL(p_is_revert, 0) = 0, 1, 0), p_user_id, p_user_by);
+
   IF IFNULL(p_is_revert, 0) = 0 THEN
     IF v_type_code = 'Order_TransferOut' THEN
       IF v_to_code = 'CONFIRMED' AND v_from_code = 'DRAFT' THEN
+        CALL hubtrade.WhDoc__CheckStock(p_doc_id, p_date, 0);
         CALL hubtrade.WhDoc__CreateTransferIn(p_doc_id, p_date, p_user_id, p_user_by, v_in_id);
       ELSEIF v_from_code = 'CONFIRMED' AND v_to_code IN ('DRAFT', 'CANCELLED') THEN
         SELECT t.DocumentType_Id INTO v_in_type
@@ -60,6 +73,21 @@ begin
         SELECT r.DocumentType_Id INTO v_basis_type FROM hubtrade.doc_registry r WHERE r.Doc_Id = v_basis_id;
         SET v_target = hubtrade.Doc__BaseStatusId(v_basis_type, v_to_code);
         CALL hubtrade.Doc__ApplyStatus(v_basis_id, v_basis_type, v_target, p_date, p_reason, 1, p_user_id, p_user_by);
+        CALL hubtrade.WhDoc__Post(v_basis_id, 0, p_user_id, p_user_by);
+      END IF;
+    ELSEIF v_type_code = 'Request_Shipment' AND v_to_code = 'EXECUTED' THEN
+      SELECT r.Basis_Id, r.Doc_Number INTO v_basis_id, v_number FROM hubtrade.doc_registry r WHERE r.Doc_Id = p_doc_id;
+      IF v_basis_id IS NOT NULL THEN
+        SELECT r.DocumentType_Id, s.DocumentStatus_Code, r.Status_Date INTO v_basis_type, v_basis_code, v_basis_date
+          FROM hubtrade.doc_registry r
+          JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
+         WHERE r.Doc_Id = v_basis_id;
+        IF v_basis_code = 'EXECUTED' AND hubtrade.WhDoc__BaseCode(v_basis_type) = 'Request_Reserve' THEN
+          CALL hubtrade.Doc__ApplyStatus(v_basis_id, v_basis_type, hubtrade.Doc__BaseStatusId(v_basis_type, 'CANCELLED'),
+                                         GREATEST(p_date, v_basis_date),
+                                         CONCAT('Отгружено по документу № ', IFNULL(v_number, p_doc_id)),
+                                         1, p_user_id, p_user_by);
+        END IF;
       END IF;
     END IF;
   END IF;

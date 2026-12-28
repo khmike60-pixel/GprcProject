@@ -96,7 +96,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.NumberText = (document.Number ?? string.Empty)
                 + (document.View != null && !string.IsNullOrEmpty(document.Number) ? OrderNumberSuffix : string.Empty);
             view.DocumentDate = ToLocal(document.Date) ?? (view.IsNew ? DateTime.Today : null);
-            view.OperationDate = ToLocal(document.DateOperation) ?? (view.IsNew ? DateTime.Now : null);
+            view.OperationDate = ToLocal(document.DatePlan) ?? (view.IsNew ? DateTime.Now : null);
             view.Sender = document.ContragentFrom;
             view.Recipient = document.ContragentTo;
 
@@ -479,7 +479,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             WhDocument document = view.Document.Clone();
             document.Number = view.NumberText.Trim();
             document.Date = ToTimestamp(view.DocumentDate);
-            document.DateOperation = ToTimestamp(view.OperationDate);
+            document.DatePlan = ToTimestamp(view.OperationDate);
             document.ContragentFrom = IsSet(view.Sender) ? view.Sender : null;
             document.ContragentTo = IsSet(view.Recipient) ? view.Recipient : null;
             if (view is ICommentView comment)

@@ -41,7 +41,7 @@ message WhDocument {
 	Common.DocumentType type = 2;
 	string number = 3;									// пока вводится вручную
 	google.protobuf.Timestamp date = 4;					// дата документа
-	google.protobuf.Timestamp date_operation = 5;		// у ордера — дата проведения, у заявки — желаемая дата отгрузки
+	google.protobuf.Timestamp date_plan = 5;		// плановая (желаемая) дата; дата проведения — дата статуса EXECUTED (status_date)
 	Common.Location location_from = 6;					// склад или место на складе отправителя
 	Common.Location location_to = 7;					// склад или место на складе получателя
 	Common.Contragent contragent_from = 8;				// Отправитель

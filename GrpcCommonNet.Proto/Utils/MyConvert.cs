@@ -15,25 +15,36 @@ namespace GrpcCommonNet.Proto.Utils
 {
     public static class MyConvert 
     {
+        // Преобразования выполняются только в decimal. Через double терялась копейка:
+        // 9292.63 * 100 = 929262.99..., после отбрасывания дробной части — 9292.62.
+
         public static Decimal ToDecimal(DecimalValue value)
         {
             if (value == null) return 0;
-            return (decimal)(value.Units / Math.Pow(10,value.Scale));
+            return value.Units / Pow10(value.Scale);
         }
 
+        /// <summary>Значение с округлением до scale знаков (половина — от нуля).</summary>
         public static DecimalValue ToDecimalValue(decimal? value, int scale = 2)
         {
             if (value == null) 
                 return new DecimalValue { Units = 0, Scale = scale };
-            return new DecimalValue{ Units = (long)((double)value * Math.Pow(10, scale)), Scale = scale };    
+            decimal units = Math.Round(value.Value * Pow10(scale), 0, MidpointRounding.AwayFromZero);
+            return new DecimalValue { Units = (long)units, Scale = scale };
         }
 
         public static DecimalValue ToDecimalValue(string? value, int scale = 2)
         {
             if (value == null || value == "") 
                 return new DecimalValue { Units = 0, Scale = scale };
-            decimal val = Convert.ToDecimal(value);    
-            return new DecimalValue{ Units = (long)((double)val * Math.Pow(10, scale)), Scale = scale };
+            return ToDecimalValue((decimal?)Convert.ToDecimal(value), scale);
+        }
+
+        private static decimal Pow10(int scale)
+        {
+            decimal result = 1m;
+            for (int i = 0; i < scale; i++) result *= 10m;
+            return result;
         }
 
         public static DecimalValue ToDecimalValueField(DbDataReader rdr, string fieldName, DataTable? schema = null)
@@ -49,7 +60,7 @@ namespace GrpcCommonNet.Proto.Utils
                 {
                     if (rdr.IsDBNull(i)) break;
                     int scale = Convert.ToInt32(row["NumericScale"].ToString());
-                    return new DecimalValue { Units = (long)(rdr.GetDouble(i) * Math.Pow(10, scale)), Scale = scale };
+                    return ToDecimalValue((decimal?)Convert.ToDecimal(rdr.GetValue(i)), scale);
                 }
             }
             return new DecimalValue { };

@@ -49,6 +49,13 @@ namespace GrpcCommonNet.Library.Unit
         }
 
         /// <summary>
+        /// Хеш пароля для refers.m_user.PW: MD5(пароль + ЛОГИН). Один и тот же при входе,
+        /// создании и изменении пользователя. Зависит от логина: при смене логина нужен новый пароль.
+        /// </summary>
+        public static string GetPasswordHash(string password, string login) =>
+            getMd5Hash(password.Trim() + login.Trim().ToUpper());
+
+        /// <summary>
         /// Функция шифрования массива байтов паролем (AES)
         /// </summary>
         /// <param name="data">Данные для зашифровывания</param>

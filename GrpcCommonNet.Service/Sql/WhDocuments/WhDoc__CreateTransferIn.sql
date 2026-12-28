@@ -48,9 +48,9 @@ begin
   VALUES (p_id, v_in_type, NULL, v_status, p_date, 1, NOW(), p_user_by, NULLIF(p_user_id, 0));
 
   INSERT INTO hubtrade.wh_documents
-         (WhDocument_Id, WhDocument_DateOperation, Reserve_Date_From, Reserve_Date_To,
+         (WhDocument_Id, WhDocument_DatePlan, Reserve_Date_From, Reserve_Date_To,
           ViaContragent_Id, IsOwnTransfer, Request_Id, WhDocument_Comment)
-  SELECT p_id, d.WhDocument_DateOperation, NULL, NULL,
+  SELECT p_id, d.WhDocument_DatePlan, NULL, NULL,
          d.ViaContragent_Id, d.IsOwnTransfer, NULL, d.WhDocument_Comment
     FROM hubtrade.wh_documents d
    WHERE d.WhDocument_Id = p_out_id;

@@ -862,7 +862,7 @@ public class ContractRepository
         if (HasColumn(rdr, "create_at") && HasColumn(rdr, "create_by") && HasColumn(rdr, "create_userid"))
             line.Audit = new AuditInfo()
             {
-                CreateAt = rdr["create_at"] == DBNull.Value ? DateTime.MinValue.ToUniversalTime().ToTimestamp() : Convert.ToDateTime(rdr["create_at"]).ToLocalTime().ToUniversalTime().ToTimestamp(),
+                CreateAt = rdr["create_at"] == DBNull.Value ? DateTime.MinValue.ToUniversalTime().ToTimestamp() : DateTime.SpecifyKind(Convert.ToDateTime(rdr["create_at"]), DateTimeKind.Local).ToUniversalTime().ToTimestamp(),
                 CreateBy = rdr["create_by"] == DBNull.Value ? "" : rdr["create_by"].ToString(),
                 CreateUserid = rdr["create_userid"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["create_userid"])
             };

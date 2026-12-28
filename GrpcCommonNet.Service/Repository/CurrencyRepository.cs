@@ -578,7 +578,7 @@ public class CurrencyRepository
             currencyRate.Date = Timestamp.FromDateTime(date.ToLocalTime().ToUniversalTime());
             
             decimal rate =  rdr["Rate"] == DBNull.Value ? 0 : Convert.ToDecimal(rdr["Rate"]);
-            DecimalValue rateDecimal = new DecimalValue { Units = (int)(rate * 100), Scale = 2 };
+            DecimalValue rateDecimal = GrpcCommonNet.Proto.Utils.MyConvert.ToDecimalValue(rate, 2);
             currencyRate.Rate = rateDecimal;
 
         }
@@ -596,7 +596,7 @@ public class CurrencyRepository
         DateTime date = Convert.ToDateTime(rdr["Date"]);
         rate.Date = Timestamp.FromDateTime(date.ToLocalTime().ToUniversalTime());
         decimal rateValue = Convert.ToDecimal(rdr["Rate"]);
-        rate.Rate_ = new DecimalValue { Units = (int)((double)rateValue * Math.Pow(10, scale)), Scale = scale };
+        rate.Rate_ = GrpcCommonNet.Proto.Utils.MyConvert.ToDecimalValue(rateValue, scale);
 
 
         return rate;

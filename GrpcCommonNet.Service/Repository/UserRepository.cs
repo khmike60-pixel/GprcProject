@@ -1,4 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.Unit;
 using GrpcCommonNet.Library.User;
 using GrpcCommonNet.Service.Models;
 using MySql.Data.MySqlClient;
@@ -20,29 +21,19 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         #region Методы работы с пользователем
-        public async Task<User> GetUserByIdAsync(int userId, UserData userData)
+        /// <summary>Пользователь по Id; null — не найден.</summary>
+        public async Task<User?> GetUserByIdAsync(int userId, UserData userData)
         {
             try
             {
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                string query = $@"SELECT u.UserId, u.UserAbbrev, u.ID_M_SUBJ, u.UserName, u.IsBlockUser, u.UserAccess,
-                                      s.MCODE_SUBJ         
-                                  FROM refers.m_user u 
-                                    left JOIN global_db.m_subject s ON u.ID_M_SUBJ = s.ID_M_SUBJ
-                                  WHERE UserId = @UserId";
-                using var cmd = new MySqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@UserId", userId);
-                using var rdr = await cmd.ExecuteReaderAsync();
-                User user = UserFill(rdr);
-
-                return user;
+                return await ReadUserAsync(conn, userId);
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в GetUserByIdAsync:\n", ex);
+                throw new Exception("Ошибка в GetUserByIdAsync: " + ex.Message, ex);
             }
-            ;
         }
 
         public async Task<List<User>> GetListAsync(UserFilterRequest request, UserData userData)
@@ -83,93 +74,106 @@ namespace GrpcCommonNet.Service.Repository
             ;
         }
 
+        /// <summary>Создание пользователя. Пароль приходит открытым текстом, в БД пишется хеш.</summary>
         public async Task<User> CreateUserAsync(User user, UserData userData)
         {
+            if (user.Id > 0) throw new ArgumentException("Неправильные данные пользователя");
+            if (string.IsNullOrWhiteSpace(user.UserLogin)) throw new ArgumentException("Укажите логин");
+            if (string.IsNullOrWhiteSpace(user.UserPassword)) throw new ArgumentException("Укажите пароль");
+
             try
             {
-                if (user.Id > 0) throw new Exception("Неправильные данные Пользователя:\n"); ;
-
                 using var conn = new MySqlConnection(_connectionString);
                 await conn.OpenAsync();
-                string query = $@"INSERT INTO refers.m_user 
-                                (UserAbbrev, ";
-                if (user.Contragent != null && user.Contragent.Id > 0) query += "ID_M_SUBJ, ";
-                query += @$"
-                                UserName, PW, IsBlockUser, UserAccess)
-                                VALUE (@Symbol, ";
-                if (user.Contragent != null && user.Contragent.Id > 0) query += "@ContragentId, ";
-                query += @$"
-                                @Login,  @Password, @IsBlocked, @Access);
 
-                            SELECT u.UserId UserId, u.UserAbbrev UserSymbol, u.UserName UserLogin, u.IsBlockUser UserIsBlocked,
-                                ifnull(vc.type,2) type, vc.ContragentId, vc.Short, vc.Name 
-                            FROM refers.m_user u 
-                                left JOIN global_db.v_contragents vc ON vc.ContragentId = u.ID_M_SUBJ 
-                            WHERE u.UserId = LAST_INSERT_ID();";
+                string login = user.UserLogin.Trim();
+                int contragentId = user.Contragent?.Id ?? 0;
 
-                using var cmd = new MySqlCommand(query, conn);
+                using var cmd = new MySqlCommand(@"
+                    INSERT INTO refers.m_user (UserAbbrev, ID_M_SUBJ, UserName, PW, IsBlockUser, UserAccess)
+                    VALUES (@Symbol, @ContragentId, @Login, @Password, @IsBlocked, @Access);", conn);
                 cmd.Parameters.AddWithValue("@Symbol", user.UserSymbol);
-
-                if (user.Contragent != null && user.Contragent.Id > 0) cmd.Parameters.AddWithValue("@ContragentId", user.Contragent.Id);
-                cmd.Parameters.AddWithValue("@Login", user.UserLogin);
-                cmd.Parameters.AddWithValue("@Password", user.UserPassword);
+                cmd.Parameters.AddWithValue("@ContragentId", contragentId > 0 ? contragentId : DBNull.Value);
+                cmd.Parameters.AddWithValue("@Login", login);
+                cmd.Parameters.AddWithValue("@Password", Crypt.GetPasswordHash(user.UserPassword, login));
                 cmd.Parameters.AddWithValue("@IsBlocked", user.UserIsBlocked);
                 cmd.Parameters.AddWithValue("@Access", user.UserAccess);
-                using var rdr = await cmd.ExecuteReaderAsync();
-                User newUser = new User();
-                if (await rdr.ReadAsync()) 
-                    user = UserFill(rdr);
-                return user;
+                await cmd.ExecuteNonQueryAsync();
+
+                return await ReadUserAsync(conn, (int)cmd.LastInsertedId)
+                    ?? throw new InvalidOperationException("Созданный пользователь не найден");
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка в CreateUserAsync: " + ex);
+                throw new Exception("Ошибка в CreateUserAsync: " + ex.Message, ex);
             }
         }
 
-        public async Task<User> UpdateUserAsync(User user, UserData userData)
+        /// <summary>
+        /// Изменение пользователя: меняются только переданные поля (optional в UpdateUserRequest).
+        /// Пустой пароль — пароль не меняется. Хеш пароля зависит от логина, поэтому при смене
+        /// логина нужен новый пароль. null — пользователь не найден.
+        /// </summary>
+        public async Task<User?> UpdateUserAsync(UpdateUserRequest request, UserData userData)
         {
-            try
-            {
-                if (user.Id == 0) throw new Exception("Неправильные данные Пользователя:\n");
+            if (request.Id <= 0) throw new ArgumentException("Не указан пользователь");
 
-                using var conn = new MySqlConnection(_connectionString);
-                await conn.OpenAsync();
-                string query = $@"UPDATE refers.m_user 
-                                SET 
-                                    UserAbbrev = @Symbol, ";
-                if (user.Contragent != null && user.Contragent.Id > 0) query += "ID_M_SUBJ = @ContragentId, ";
-                query += $@"
-                                    UserName = @Login, 
-                                    PW  = @Password, 
-                                    IsBlockUser  = @IsBlocked, 
-                                    UserAccess  = @Access
-                                WHERE UserId = @Id;
-                           
-                            SELECT u.UserId UserId, u.UserAbbrev UserSymbol, u.UserName UserLogin, u.IsBlockUser UserIsBlocked,
-                                ifnull(vc.type,2) type, vc.ContragentId, vc.Short, vc.Name 
-                            FROM refers.m_user u 
-                                left JOIN global_db.v_contragents vc ON vc.ContragentId = u.ID_M_SUBJ 
-                            WHERE u.UserId = @Id;";
+            using var conn = new MySqlConnection(_connectionString);
+            await conn.OpenAsync();
 
-                using var cmd = new MySqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@Id", user.Id);
-                cmd.Parameters.AddWithValue("@Symbol", user.UserSymbol);
-                if (user.Contragent != null && user.Contragent.Id > 0) cmd.Parameters.AddWithValue("@ContragentId", user.Contragent.Id);
-                cmd.Parameters.AddWithValue("@Login", user.UserLogin);
-                cmd.Parameters.AddWithValue("@Password", user.UserPassword);
-                cmd.Parameters.AddWithValue("@IsBlocked", user.UserIsBlocked);
-                cmd.Parameters.AddWithValue("@Access", user.UserAccess);
-                using var rdr = await cmd.ExecuteReaderAsync();
-                User newUser = new User();
-                if (await rdr.ReadAsync())
-                    newUser = UserFill(rdr);
-                return newUser;
-            }
-            catch (Exception ex)
+            User? current = await ReadUserAsync(conn, request.Id);
+            if (current == null) return null;
+
+            string login = current.UserLogin.Trim();
+            bool hasPassword = !string.IsNullOrWhiteSpace(request.UserPassword);
+
+            var sets = new List<string>();
+            using var cmd = conn.CreateCommand();
+
+            if (request.HasUserLogin)
             {
-                throw new Exception("Ошибка в UpdateUser: " + ex);
+                string newLogin = request.UserLogin.Trim();
+                if (newLogin == "") throw new ArgumentException("Укажите логин");
+                if (newLogin.ToUpper() != login.ToUpper() && !hasPassword)
+                    throw new ArgumentException("При смене логина укажите пароль: без него пользователь не сможет войти");
+                login = newLogin;
+                sets.Add("UserName = @Login");
+                cmd.Parameters.AddWithValue("@Login", login);
             }
+            if (hasPassword)
+            {
+                sets.Add("PW = @Password");
+                cmd.Parameters.AddWithValue("@Password", Crypt.GetPasswordHash(request.UserPassword, login));
+            }
+            if (request.HasUserSymbol)
+            {
+                sets.Add("UserAbbrev = @Symbol");
+                cmd.Parameters.AddWithValue("@Symbol", request.UserSymbol);
+            }
+            if (request.ContragentId > 0)
+            {
+                sets.Add("ID_M_SUBJ = @ContragentId");
+                cmd.Parameters.AddWithValue("@ContragentId", request.ContragentId);
+            }
+            if (request.HasUserIsBlocked)
+            {
+                sets.Add("IsBlockUser = @IsBlocked");
+                cmd.Parameters.AddWithValue("@IsBlocked", request.UserIsBlocked);
+            }
+            if (request.HasUserAccess)
+            {
+                sets.Add("UserAccess = @Access");
+                cmd.Parameters.AddWithValue("@Access", request.UserAccess);
+            }
+
+            if (sets.Count > 0)
+            {
+                cmd.CommandText = "UPDATE refers.m_user SET " + string.Join(", ", sets) + " WHERE UserId = @Id;";
+                cmd.Parameters.AddWithValue("@Id", request.Id);
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            return await ReadUserAsync(conn, request.Id);
         }
 
         public async Task<bool> DeleteUserAsync(long userId,UserData userData)
@@ -223,6 +227,19 @@ namespace GrpcCommonNet.Service.Repository
         #endregion
 
         #region Внутренние  методы
+        private async Task<User?> ReadUserAsync(MySqlConnection conn, int userId)
+        {
+            using var cmd = new MySqlCommand(@"
+                SELECT u.UserId UserId, u.UserAbbrev UserSymbol, u.UserName UserLogin, u.IsBlockUser UserIsBlocked,
+                       ifnull(vc.type,2) type, vc.ContragentId, vc.Short, vc.Name
+                  FROM refers.m_user u
+                  LEFT JOIN global_db.v_contragents vc ON vc.ContragentId = u.ID_M_SUBJ
+                 WHERE u.UserId = @UserId", conn);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            return await rdr.ReadAsync() ? UserFill(rdr) : null;
+        }
+
         private User UserFill(DbDataReader rdr)
         {
             User user = new User();

@@ -18,6 +18,8 @@ begin
 --     Связанный документ, ушедший дальше, запрещает откат.
 --   * Обработчик вида документа вызывается для самого документа с
 --     признаком «откат» (ордер при возврате в DRAFT удаляется).
+--   * Операции связанных складских документов приводятся в соответствие с
+--     их статусом (WhDoc__Post), самого документа — в обработчике.
 --   * Своей транзакции нет.
 -- Результат: изменённые документы — Doc_Id, Action ('U' — изменён,
 -- 'D' — удалён); первая строка — сам документ.
@@ -38,6 +40,7 @@ begin
   DECLARE l_from     INT;
   DECLARE l_at       DATETIME;
   DECLARE l_sys      TINYINT;
+  DECLARE v_link     INT;
   DECLARE cur CURSOR FOR
     SELECT l.Doc_Id, l.Doc_Number, h.History_Id, h.From_Status_Id, h.create_at, h.Is_System
       FROM hubtrade.doc_registry l
@@ -117,6 +120,14 @@ begin
     JOIN tmp_doc_revert t ON t.Doc_Id = v.Doc_Id AND t.Action = 'U' AND t.Doc_Id <> p_doc_id
     JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = t.From_Status_Id
    WHERE s.DocumentStatus_Code = 'DRAFT';
+
+  -- операции связанных документов — по их новому статусу
+  SELECT MIN(t.Doc_Id) INTO v_link FROM tmp_doc_revert t WHERE t.Action = 'U' AND t.Doc_Id <> p_doc_id;
+  WHILE v_link IS NOT NULL DO
+    CALL hubtrade.WhDoc__Post(v_link, 0, p_user_id, p_user_by);
+    SELECT MIN(t.Doc_Id) INTO v_link FROM tmp_doc_revert t
+     WHERE t.Action = 'U' AND t.Doc_Id <> p_doc_id AND t.Doc_Id > v_link;
+  END WHILE;
 
   SELECT r.Status_Date INTO v_new_date FROM hubtrade.doc_registry r WHERE r.Doc_Id = p_doc_id;
   CALL hubtrade.Doc__OnStatus(p_doc_id, v_cur, v_from, v_new_date, NULL, 1, p_user_id, p_user_by);

@@ -28,7 +28,7 @@ namespace GrpcCommonNet.Service.Repository
         // Поля заголовка, которые меняет WhDoc_Update (имена как в proto WhDocument)
         private static readonly HashSet<string> HeaderFields = new()
         {
-            "number", "date", "date_operation", "reserve_date_from", "reserve_date_to", "contragent_from", "contragent_to", "via_contragent",
+            "number", "date", "date_plan", "reserve_date_from", "reserve_date_to", "contragent_from", "contragent_to", "via_contragent",
             "location_from", "location_to", "is_own_transfer", "contract", "request",
             "basis", "currency", "comment"
         };
@@ -655,7 +655,7 @@ namespace GrpcCommonNet.Service.Repository
             var p = cmd.Parameters;
             p.AddWithValue("p_number", DbNullIfEmpty(d.Number));
             p.AddWithValue("p_date", d.Date == null ? DBNull.Value : ToLocalDate(d.Date));
-            p.AddWithValue("p_date_operation", d.DateOperation == null ? DBNull.Value : ToLocalDateTime(d.DateOperation));
+            p.AddWithValue("p_date_plan", d.DatePlan == null ? DBNull.Value : ToLocalDateTime(d.DatePlan));
             p.AddWithValue("p_reserve_date_from", d.ReserveDateFrom == null ? DBNull.Value : ToLocalDate(d.ReserveDateFrom));
             p.AddWithValue("p_reserve_date_to", d.ReserveDateTo == null ? DBNull.Value : ToLocalDate(d.ReserveDateTo));
             p.AddWithValue("p_contragent_from_id", DbNullIfZero(d.ContragentFrom?.Id ?? 0));
@@ -725,7 +725,7 @@ namespace GrpcCommonNet.Service.Repository
 
         private const string HeaderSelect = @"
             SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
-                   d.WhDocument_Date, d.WhDocument_DateOperation, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
+                   d.WhDocument_Date, d.WhDocument_DatePlan, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
                    hubtrade.Doc__StatusName(CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END, d.DocumentStatus_Id) AS Status_Name,
@@ -848,7 +848,7 @@ namespace GrpcCommonNet.Service.Repository
                 Id = GetInt(rdr, "WhDocument_Id"),
                 Number = GetString(rdr, "WhDocument_Number"),
                 Date = GetTimestamp(rdr, "WhDocument_Date"),
-                DateOperation = GetTimestamp(rdr, "WhDocument_DateOperation"),
+                DatePlan = GetTimestamp(rdr, "WhDocument_DatePlan"),
                 ReserveDateFrom = GetTimestamp(rdr, "Reserve_Date_From"),
                 ReserveDateTo = GetTimestamp(rdr, "Reserve_Date_To"),
                 IsOwnTransfer = GetInt(rdr, "IsOwnTransfer") != 0,
