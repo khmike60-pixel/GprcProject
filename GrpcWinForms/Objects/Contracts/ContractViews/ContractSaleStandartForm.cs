@@ -174,7 +174,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                 }
 
                 lines = new BindingList<Line>(contract.Lines);
-                smartGridLines1.DataSource = lines;
+                smartGridLines1.BindList(lines);
 
             }
             catch (Exception ex)
@@ -341,7 +341,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         private void smartGridLines1_OwnerDrawCell(object sender, C1.Win.FlexGrid.OwnerDrawCellEventArgs e)
         {
             int row = e.Row;
-            Line line = smartGridLines1.Rows[row].DataSource as Line;
+            Line line = smartGridLines1.ItemAt<Line>(row);
 
             if (!Validate(line))
             {
@@ -359,7 +359,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         {
             try
             {
-                Line line = smartGridLines1.Rows[e.Row].DataSource as Line;
+                Line line = smartGridLines1.ItemAt<Line>(e.Row);
 
                 // Получаем базовый шрифт
                 var baseFont = smartGridLines1.Styles.Normal.Font ?? smartGridLines1.Font ?? SystemFonts.DefaultFont;
@@ -385,7 +385,8 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
         private void smartGridLines_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            Line line = (Line)smartGridLines1.Rows[e.Row].DataSource;
+            Line line = smartGridLines1.ItemAt<Line>(e.Row);
+            if (line == null) return;
             switch (smartGridLines1.Cols[e.Col].Name)
             {
                 case "colUnitShort":
@@ -430,26 +431,27 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         {
             try
             {
-                int row = e.Row;
+                Line line = smartGridLines1.ItemAt<Line>(e.Row);
+                if (line == null) return;
                 switch (smartGridLines1.Cols[e.Col].Name)
                 {
                     case "colQty":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].Qty = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.Qty = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                     case "colPrice":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].Price = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.Price = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                     case "colAmount":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].Amount = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.Amount = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                     case "colVatPrc":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].VatPrc = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.VatPrc = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                     case "colSumVat":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].SumVat = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.SumVat = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                     case "colSum":
-                        lines[e.Row - smartGridLines1.Rows.Fixed].Sum = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
+                        line.Sum = MyConvert.ToDecimalValue(Convert.ToDecimal(e.Value));
                         break;
                 }
             }
@@ -464,7 +466,8 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         {
             int row = smartGridLines1.Row;
 
-            Line line = smartGridLines1.Rows[e.Row].DataSource as Line;
+            Line line = smartGridLines1.ItemAt<Line>(e.Row);
+            if (line == null) return;
             UpdateContractLineRequest request = new UpdateContractLineRequest()
             { Line = line, FieldMask = new FieldMask { Paths = { } } };
             try
@@ -511,8 +514,8 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
                 if (response.Result.Status == Status.Ok)
                 {
-                    int updatedRow = e.Row - smartGridLines1.Rows.Fixed;
-                    lines[updatedRow] = response.Line;
+                    int index = GridBinding.IndexOfItem(lines, line);     // при сортировке не равен номеру строки
+                    if (index >= 0) lines[index] = response.Line;
                 }
 
                 // Получаем обновленный контракт с сервера, чтобы обновить сумму контракта
@@ -543,7 +546,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             if (ViewMode == ViewMode.View) return;
             int row = smartGridLines1.Row;
             if (row < smartGridLines1.Rows.Fixed || row >= smartGridLines1.Rows.Count) return;
-            Line line = smartGridLines1.Rows[row].DataSource as Line;
+            Line line = smartGridLines1.ItemAt<Line>(row);
 
 
         }
@@ -687,7 +690,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         {
             int row = smartGridLines1.Row;
             if (row < smartGridLines1.Rows.Fixed || row >= smartGridLines1.Rows.Count) return;
-            //Line line = smartGridLines1.Rows[row].DataSource as Line;
+            //Line line = smartGridLines1.ItemAt<Line>(row);
 
             List<int> selectedList = new List<int>();
             if (smartGridLines1.SelectedRows == null || smartGridLines1.SelectedRows.Count == 0)
@@ -701,7 +704,8 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
             foreach (int index in selectedList)
             {
-                Line line = smartGridLines1.Rows[index].DataSource as Line;
+                Line line = smartGridLines1.ItemAt<Line>(index);
+                if (line == null) continue;
                 switch (line.Operation)
                 {
                     case "новая":

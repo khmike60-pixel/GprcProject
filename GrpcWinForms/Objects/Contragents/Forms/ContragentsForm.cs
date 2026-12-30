@@ -67,7 +67,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
 
                 BindingList<Contragent> contragents = new BindingList<Contragent>(response.Contragents);
-                smartGrid1.DataSource = contragents;
+                smartGrid1.BindList(contragents);
 
                 toolStrip1.Enabled = panel1.Enabled = true;
                 Utils.SetBusy(false, sender);
@@ -96,7 +96,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
             if (smartGrid1.RowSel <= smartGrid1.Rows.Fixed - 1) return;
             
 
-            Contragent contragent = (Contragent)smartGrid1.Rows[smartGrid1.RowSel].DataSource;
+            Contragent contragent = smartGrid1.ItemAt<Contragent>(smartGrid1.RowSel);
             if(contragent == null) return;
             if (row == smartGrid1.Row) return;
             else row = smartGrid1.Row;
@@ -214,7 +214,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
         private void smartGrid_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            Contragent contragent = (Contragent)smartGrid1.Rows[e.Row].DataSource;
+            Contragent contragent = smartGrid1.ItemAt<Contragent>(e.Row);
             if (e.Row < smartGrid1.Rows.Fixed || e.Row >= smartGrid1.Rows.Count || contragent == null)
                 return;
             switch (smartGrid1.Cols[e.Col].Name)
@@ -241,7 +241,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
             if (!ModeEdit) return;
-            SelectedContragent = smartGrid1.Rows[smartGrid1.Row].DataSource as Contragent;
+            SelectedContragent = smartGrid1.ItemAt<Contragent>(smartGrid1.Row);
             this.DialogResult = DialogResult.OK;
             this.Close();
         }

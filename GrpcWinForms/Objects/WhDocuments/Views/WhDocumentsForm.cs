@@ -6,6 +6,7 @@ using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Presenters;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls;
 using GrpcWinForms.Objects.Statuses.Sources;
 using GrpcWinForms.Objects.Statuses.Views;
 
@@ -42,16 +43,15 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             set
             {
                 _documents = value ?? new BindingList<WhDocumentRow>();
-                gridStockOperation.DataSource = _documents;
+                gridStockOperation.BindList(_documents);
                 CurrentDocumentChanged?.Invoke(this, EventArgs.Empty);
             }
         }
 
         /// <summary>Строки текущего документа в нижней панели.</summary>
-        public BindingList<WhDocumentLineRow> Lines
-        {
-            set => smartGrid1.DataSource = value ?? new BindingList<WhDocumentLineRow>();
-        }
+        public void ShowLines(IEnumerable<WhDocumentLine> lines) => linesGrid.SetLines(lines);
+
+        public LinePlaceMode LinePlaces { set => linesGrid.PlaceMode = value; }
 
         #endregion
 
@@ -128,16 +128,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             cddContragentTo.GetDataSourceFuncAsync = WhDocumentView.Repositories.WhDocumentRepository.LoadCompany;
 
             // Колонки грида привязываются к свойствам WhDocumentRow по имени
-            string[] names = { "", "Id", "Status", "Number", "Date", "Type",
+            string[] names = { "", "Id", "Status", "StatusDate", "Number", "Date", "Type",
                                "ContragentFrom", "LocationFrom", "ContragentTo", "LocationTo", "Income", "Outcome" };
             for (int c = 1; c < names.Length && c < gridStockOperation.Cols.Count; c++)
                 gridStockOperation.Cols[c].Name = names[c];
 
-            // Строки документа (нижняя панель): колонки привязываются к свойствам WhDocumentLineRow
-            string[] lineNames = { "", "Name", "Ikpu", "Unit", "Quantity", "Price", "Amount", "VatPrc", "SumVat", "Sum" };
-            for (int c = 1; c < lineNames.Length && c < smartGrid1.Cols.Count; c++)
-                smartGrid1.Cols[c].Name = lineNames[c];
-            smartGrid1.AllowEditing = false;
+            linesGrid.ReadOnly = true;                  // нижняя панель — только просмотр
 
             gridStockOperation.AfterRowColChange += (s, e) =>
             {
@@ -150,14 +146,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             {
                 if (e.Row < gridStockOperation.Rows.Fixed || e.Row >= gridStockOperation.Rows.Count) return;
                 if (e.Col < 0 || gridStockOperation.Cols[e.Col].Name != "Status") return;
-                if (gridStockOperation.Rows[e.Row].DataSource is not WhDocumentRow row) return;
+                if (gridStockOperation.ItemAt<WhDocumentRow>(e.Row) is not { } row) return;
                 gridStockOperation.ToolTip.SetToolTip(gridStockOperation, string.IsNullOrEmpty(row.StatusName) ? null : row.StatusName);
             };
         }
 
         private async void WhDocumentsForm_Load(object sender, EventArgs e)
         {
-            Utils.SetBusy(true, this);
+            IDisposable busy = Utils.Busy(this);
             try
             {
                 // Фильтрация по типу документа
@@ -187,7 +183,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             }
             finally
             {
-                Utils.SetBusy(false, this);
+                busy.Dispose();
             }
 
             _presenter.LoadWhDocuments();
@@ -203,7 +199,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             {
                 int row = gridStockOperation.Row;
                 if (row < gridStockOperation.Rows.Fixed || row >= gridStockOperation.Rows.Count) return null;
-                return gridStockOperation.Rows[row].DataSource as WhDocumentRow;
+                return gridStockOperation.ItemAt<WhDocumentRow>(row);
             }
         }
 
@@ -218,13 +214,13 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
             // Следующая строка данных не из rows, иначе предыдущая (строки футеров без DataSource пропускаются)
             for (int r = start + 1; r < count; r++)
-                if (gridStockOperation.Rows[r].DataSource is WhDocumentRow next && !rows.Contains(next))
+                if (gridStockOperation.ItemAt<WhDocumentRow>(r) is { } next && !rows.Contains(next))
                 {
                     gridStockOperation.Row = r;
                     return true;
                 }
             for (int r = start - 1; r >= fixedRows; r--)
-                if (gridStockOperation.Rows[r].DataSource is WhDocumentRow previous && !rows.Contains(previous))
+                if (gridStockOperation.ItemAt<WhDocumentRow>(r) is { } previous && !rows.Contains(previous))
                 {
                     gridStockOperation.Row = r;
                     return true;
@@ -241,7 +237,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 foreach (int row in gridStockOperation.SelectedRows)
                 {
                     if (row < gridStockOperation.Rows.Fixed || row >= gridStockOperation.Rows.Count) continue;
-                    if (gridStockOperation.Rows[row].DataSource is WhDocumentRow r) result.Add(r.Document);
+                    if (gridStockOperation.ItemAt<WhDocumentRow>(row) is { } r) result.Add(r.Document);
                 }
                 return result;
             }

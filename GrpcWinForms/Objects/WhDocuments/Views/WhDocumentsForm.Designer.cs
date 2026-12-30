@@ -32,13 +32,6 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(WhDocumentsForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition3 = new C1.Win.FlexGrid.AggregateDefinition();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition4 = new C1.Win.FlexGrid.AggregateDefinition();
-            SmartLib.StringItem stringItem1 = new SmartLib.StringItem();
-            SmartLib.StringItem stringItem2 = new SmartLib.StringItem();
             C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition5 = new C1.Win.FlexGrid.AggregateDefinition();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition6 = new C1.Win.FlexGrid.AggregateDefinition();
@@ -50,7 +43,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             panel2 = new Panel();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
-            smartGrid1 = new SmartLib.SmartGrid(components);
+            linesGrid = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             toolStrip2 = new ToolStrip();
             c1SplitterPanel1 = new C1.Win.SplitContainer.C1SplitterPanel();
             gridStockOperation = new SmartLib.SmartGrid(components);
@@ -82,7 +75,6 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             c1SplitterPanel2.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)smartGrid1).BeginInit();
             c1SplitterPanel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridStockOperation).BeginInit();
             toolStrip1.SuspendLayout();
@@ -128,7 +120,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             // c1SplitterPanel2
             // 
             c1SplitterPanel2.Collapsible = true;
-            c1SplitterPanel2.Controls.Add(smartGrid1);
+            c1SplitterPanel2.Controls.Add(linesGrid);
             c1SplitterPanel2.Controls.Add(toolStrip2);
             c1SplitterPanel2.Dock = C1.Win.SplitContainer.PanelDockStyle.Bottom;
             c1SplitterPanel2.Height = 298;
@@ -138,47 +130,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Text = "Товары";
             // 
-            // smartGrid1
+            // linesGrid
             // 
-            smartGrid1.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
-            smartGrid1.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
-            smartGrid1.AllowNodeMove = false;
-            smartGrid1.AutoGenerateColumns = false;
-            smartGrid1.ColumnInfo = resources.GetString("smartGrid1.ColumnInfo");
-            smartGrid1.Dock = DockStyle.Fill;
-            smartGrid1.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 2;
-            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Sum;
-            aggregateDefinition2.Column = 6;
-            aggregateDefinition3.Aggregate = C1.Win.FlexGrid.AggregateEnum.Sum;
-            aggregateDefinition3.Column = 8;
-            aggregateDefinition4.Aggregate = C1.Win.FlexGrid.AggregateEnum.Sum;
-            aggregateDefinition4.Column = 9;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            footerDescription1.Aggregates.Add(aggregateDefinition2);
-            footerDescription1.Aggregates.Add(aggregateDefinition3);
-            footerDescription1.Aggregates.Add(aggregateDefinition4);
-            smartGrid1.Footers.Descriptions.Add(footerDescription1);
-            smartGrid1.Footers.Fixed = true;
-            stringItem1.Name = "Head1";
-            stringItem1.Value = "....; Наименование; ИКПУ; Ед.изм.; Кол-во; Цена; Сумма; НДС; НДС; Сумма с НДС;";
-            stringItem2.Name = "Head2";
-            stringItem2.Value = "....; Наименование; ИКПУ; Ед.изм.; Кол-во; Цена; Сумма; %; Сумма; Сумма с НДС;";
-            smartGrid1.Headers.Add(stringItem1);
-            smartGrid1.Headers.Add(stringItem2);
-            smartGrid1.IdName = null;
-            smartGrid1.Location = new Point(0, 25);
-            smartGrid1.Name = "smartGrid1";
-            smartGrid1.Rows.Count = 5;
-            smartGrid1.Rows.Fixed = 2;
-            smartGrid1.SelectedRows = (List<int>)resources.GetObject("smartGrid1.SelectedRows");
-            smartGrid1.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            smartGrid1.Size = new Size(1101, 245);
-            smartGrid1.SortingType = SmartLib.SortingType.Descending;
-            smartGrid1.StyleInfo = resources.GetString("smartGrid1.StyleInfo");
-            smartGrid1.TabIndex = 1;
+            linesGrid.Dock = DockStyle.Fill;
+            linesGrid.Location = new Point(0, 25);
+            linesGrid.Name = "linesGrid";
+            linesGrid.ShowToolbar = false;
+            linesGrid.Size = new Size(1101, 245);
+            linesGrid.TabIndex = 1;
             // 
             // toolStrip2
             // 
@@ -211,20 +170,20 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             gridStockOperation.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
             aggregateDefinition5.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
             aggregateDefinition5.Caption = "Всего: ";
-            aggregateDefinition5.Column = 3;
+            aggregateDefinition5.Column = 4;
             aggregateDefinition6.Aggregate = C1.Win.FlexGrid.AggregateEnum.Sum;
-            aggregateDefinition6.Column = 10;
+            aggregateDefinition6.Column = 11;
             aggregateDefinition7.Aggregate = C1.Win.FlexGrid.AggregateEnum.Sum;
-            aggregateDefinition7.Column = 11;
+            aggregateDefinition7.Column = 12;
             footerDescription2.Aggregates.Add(aggregateDefinition5);
             footerDescription2.Aggregates.Add(aggregateDefinition6);
             footerDescription2.Aggregates.Add(aggregateDefinition7);
             gridStockOperation.Footers.Descriptions.Add(footerDescription2);
             gridStockOperation.Footers.Fixed = true;
             stringItem3.Name = "Head2";
-            stringItem3.Value = "...;Id;Статус;Номер;Дата;Тип;Грузоотправитель;Грузоотправитель;Грузополучатель;Грузополучатель;Сумма;Сумма;";
+            stringItem3.Value = "...;Id;Статус;Дата статуса;Номер;Дата;Тип;Грузоотправитель;Грузоотправитель;Грузополучатель;Грузополучатель;Сумма;Сумма;";
             stringItem4.Name = "Head1";
-            stringItem4.Value = "...;Id;Статус;Номер;Дата;Тип;Контрагент;Склад;Контрагент;Склад;Приход;Расход;";
+            stringItem4.Value = "...;Id;Статус;Дата статуса;Номер;Дата;Тип;Контрагент;Склад;Контрагент;Склад;Приход;Расход;";
             gridStockOperation.Headers.Add(stringItem3);
             gridStockOperation.Headers.Add(stringItem4);
             gridStockOperation.IdName = null;
@@ -505,7 +464,6 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             c1SplitContainer1.ResumeLayout(false);
             c1SplitterPanel2.ResumeLayout(false);
             c1SplitterPanel2.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)smartGrid1).EndInit();
             c1SplitterPanel1.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)gridStockOperation).EndInit();
             toolStrip1.ResumeLayout(false);
@@ -559,7 +517,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel1;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel2;
-        private SmartLib.SmartGrid smartGrid1;
+        private GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid linesGrid;
         private ToolStrip toolStrip2;
         private C1.Win.Command.C1CommandHolder c1CommandHolder1;
     }

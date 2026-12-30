@@ -75,7 +75,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             {
                 grid.SelectedRows?.Clear();
                 statuses = value;
-                grid.DataSource = statuses;
+                grid.BindList(statuses);
             }
         }
 
@@ -314,7 +314,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         private DocumentStatus? ItemAt(int row)
         {
             if (row < grid.Rows.Fixed || row >= grid.Rows.Count) return null;
-            return grid.Rows[row].DataSource as DocumentStatus;
+            return grid.ItemAt<DocumentStatus>(row);
         }
     }
 }

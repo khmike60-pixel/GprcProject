@@ -11,7 +11,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`Doc__Register`(
   IN  p_loc_to_id   INT,
   IN  p_currency_id INT,
   IN  p_status_id   INT,             -- NULL/0 — базовый DRAFT типа
-  IN  p_status_date DATETIME,        -- NULL — сейчас
+  IN  p_status_date DATETIME,        -- NULL — сейчас; у черновика — всегда дата документа
   IN  p_is_system   TINYINT,         -- 1 — документ создаёт система
   IN  p_user_id     INT,
   IN  p_user_by     VARCHAR(50),
@@ -22,6 +22,7 @@ begin
 --   * Тип: существует, не представление, вид = p_kind, указана форма
 --     (DocumentType_Form) — иначе документы типа не создаются.
 --   * Статус: статус этого типа; NULL — базовый DRAFT.
+--   * Дата статуса категории DRAFT = дате документа.
 --   * Ссылки — Doc__CheckLinks. 0 в ссылках считается NULL.
 --   * Своей транзакции нет.
 -- Используется: WhDoc_Create, WhDoc__CreateTransferIn, Contract_Create
@@ -59,6 +60,11 @@ begin
   END IF;
   IF v_status IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У типа документа нет базового статуса DRAFT';
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM hubtrade.documentstatuses s
+              WHERE s.DocumentStatus_Id = v_status AND s.DocumentStatus_Code = 'DRAFT') THEN
+    SET v_date = p_date;
   END IF;
 
   CALL hubtrade.Doc__CheckLinks(NULL, NULLIF(p_contract_id, 0), NULLIF(p_basis_id, 0));

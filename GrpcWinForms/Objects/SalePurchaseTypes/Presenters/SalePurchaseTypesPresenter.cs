@@ -112,15 +112,9 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Presenters
 
         public async Task OnClick_DeleteAsync(List<int> selectedRows)
         {
-            List<int> deleteIds= new List<int>();   
-            int fixedRows = _view.GridTypes.Rows.Fixed;
-            selectedRows.Sort();
-
-            foreach (int row in selectedRows)
-            {
-                SalePurchaseType type = _view.GridTypes.Rows[row - fixedRows + 1].DataSource as SalePurchaseType;
-                deleteIds.Add(type.Id ?? 0);
-            }
+            List<SalePurchaseType> marked = _view.GridTypes.MarkedItems<SalePurchaseType>();
+            if (marked.Count == 0) return;
+            List<int> deleteIds = marked.Select(type => type.Id ?? 0).ToList();
 
             DeleteSalePurchaseTypeRequest request = new DeleteSalePurchaseTypeRequest();
             request.Ids.AddRange(deleteIds);
@@ -132,19 +126,10 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Presenters
             List<int> undeletedIds = new List<int>();
             undeletedIds.AddRange(response.UndeletedIds);
 
-            for (int i = selectedRows.Count - 1; i >= 0; i--)
-            {
-                SalePurchaseType type = _view.GridTypes.Rows[i].DataSource as SalePurchaseType;
-                for (int j = 0; j < undeletedIds.Count; j++)
-                {
-                    if (undeletedIds[j] != type.Id)
-                    {
-                        _view.GridTypes.Rows.Remove(i);
-                        _view.GridTypes.SelectedRows.Remove(i);
-                        break;
-                    }
-                }
-            }
+            // Удаляем из списка только удалённые на сервере; остальные остаются помеченными
+            foreach (SalePurchaseType type in marked)
+                if (!undeletedIds.Contains(type.Id ?? 0))
+                    _view.SalePurchaseTypes.Remove(type);
             return;
         }
 

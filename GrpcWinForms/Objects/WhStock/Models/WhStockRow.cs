@@ -12,13 +12,28 @@
         /// <summary>Узел каталога — прямой родитель товара.</summary>
         public int ParentId { get; set; }
 
-        /// <summary>Наличие.</summary>
+        /// <summary>Наличие на начало периода.</summary>
+        public decimal BeginStockQty { get; set; }
+
+        /// <summary>Занято на начало периода. null — у места хранения.</summary>
+        public decimal? BeginReservedQty { get; set; }
+
+        /// <summary>Свободно на начало периода. null — у места хранения.</summary>
+        public decimal? BeginFreeQty => BeginStockQty - BeginReservedQty;
+
+        /// <summary>Приход за период.</summary>
+        public decimal IncomeQty { get; set; }
+
+        /// <summary>Расход за период.</summary>
+        public decimal OutcomeQty { get; set; }
+
+        /// <summary>Наличие на конец периода.</summary>
         public decimal StockQty { get; set; }
 
-        /// <summary>Занято: действующие брони и непринятые отгрузки на другой склад. null — у места хранения.</summary>
+        /// <summary>Занято на конец периода: действующие брони и непринятые отгрузки на другой склад. null — у места хранения.</summary>
         public decimal? ReservedQty { get; set; }
 
-        /// <summary>Свободно: наличие минус занятое. null — у места хранения.</summary>
+        /// <summary>Свободно на конец периода: наличие минус занятое. null — у места хранения.</summary>
         public decimal? FreeQty => StockQty - ReservedQty;
     }
 }

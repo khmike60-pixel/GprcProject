@@ -38,9 +38,9 @@ namespace GrpcWinForms.Objects.Contragents.Components
             {
 
 
-                int rowIndex = smart1.Row;
-                int bindingIndex = smart1.Row - smart1.Rows.Fixed;
-                contragentSelected = _contragents[bindingIndex];
+                Company? selected = smart1.ItemAt<Company>(smart1.Row);
+                if (selected == null) return;
+                contragentSelected = selected;
 
                 C1DropDownControl parent = (C1DropDownControl)((C1.Win.Input.DropDownForm)this.Parent).DropDownOwner;
 

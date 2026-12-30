@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -16,42 +17,6 @@ namespace GrpcWinForms.Models
 {
     public static class Utils
     {
-        /// <summary>
-        /// Функция возвращает список "неудаленных" строк в gride.
-        /// Используется при удалении записей по Ids.
-        /// grid - сам grid
-        /// data - список изображаемых данных в grid
-        /// undeletedList - список не удаленных идентификаторов в данных (по умолчанию "Id")
-        /// markedList - список помеченных строк в grid с учетом заголовков
-        /// fieldNameId - наименование колонки идентификатора в гриде. По умолчанию "Id"
-        /// </summary>
-        /// <returns></returns>
-        public static List<int> UndeleteList<T>(C1FlexGrid grid, System.ComponentModel.BindingList<T> data, List<int> undeletedlist, List<int> markedList, string fieldNameId = "Id")
-        {
-            List<int> _listGrid = new List<int>();
-
-            _listGrid.AddRange(markedList); _listGrid.Sort(); // Делаем копию списка помеченных строки в гриде и сортируем
-
-            for (int j = _listGrid.Count - 1; j >= 0; j--)
-            {
-                int index_grid = _listGrid[j];  // Номер помеченной строки в гриде
-
-                int id = Convert.ToInt32(grid.Rows[index_grid][fieldNameId]);  // Значение иденификатора в колонке грида
-                if (undeletedlist.IndexOf(id) == -1) // Если в списке неудаленных отсутствует, то
-                {
-                    int countData = grid.Rows.Count - grid.Rows.Fixed - grid.Footers.Descriptions.Count; // кол-во строк данных в гриде
-                    int index_data = index_grid - grid.Rows.Fixed; // номер строки в данных (без заколовков)
-                    if (index_data >= 0 && index_data < countData)
-                    {
-                        data.RemoveAt(index_data); // Удаляет элемент из данных
-                        _listGrid.RemoveAt(j);    // Удаляктся элемент из помеченых
-
-                    }
-                }
-            }
-            return _listGrid;
-        }
-
         /// <summary>
         /// Динамически создает экземпляр формы контракта по ее текстовому типу.
         /// </summary>
@@ -110,30 +75,106 @@ namespace GrpcWinForms.Models
         }
 
         /// <summary>
-        /// Изменение форму курсора взависимости от параметра busy
+        /// Изменение формы курсора в зависимости от параметра busy.
+        /// Если запросы могут идти одновременно или прерываться, используйте Busy: он не оставит курсор занятым.
         /// </summary>
         /// <param name="busy">
-        /// true - форма в режиме занаята. Не забудьте закрыть иные контролы. 
-        /// false - форма открыта. Не забудьте закрыть иные контролы.</param>
+        /// true - форма в режиме занята. Не забудьте закрыть иные контролы. 
+        /// false - форма открыта. Не забудьте открыть иные контролы.</param>
         /// <param name="sender">Укажите форму, которая меняет курсор. Обычно это текущая форма (this).</param>
         public static void SetBusy(bool busy, object sender)
         {
-            switch (sender)
-            {
-                case Form form:
-                    form.Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
-                    break;
-                case SmartGrid grid:
-                    grid.Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
-                    break;
-                case ToolStripButton btn:
-                    SetBusy(busy, btn.GetCurrentParent().Parent);
-                    break;
-                case Control control:
-                    SetBusy(busy, control.Parent);
-                    break;
+            if (BusyTarget(sender) is not { } target) return;
+            busyStates.GetOrCreateValue(target).Flag = busy;
+            ShowBusy(target);
+        }
 
+        /// <summary>
+        /// Занятость на время одного запроса: using (Utils.Busy(view)) { ... }. Курсор освобождается, когда
+        /// завершились все начатые запросы; повторный Dispose ничего не меняет.
+        /// </summary>
+        public static IDisposable Busy(object sender) => new BusyScope(BusyTarget(sender));
+
+        private static readonly ConditionalWeakTable<Control, BusyState> busyStates = new();
+
+        /// <summary>Занятость формы или грида.</summary>
+        private sealed class BusyState
+        {
+            public bool Flag;               // SetBusy
+            public int Scopes;              // незавершённые Busy
+            public bool Guarded;            // для грида: курсор под наблюдением
+            public bool IsBusy => Flag || Scopes > 0;
+        }
+
+        private sealed class BusyScope : IDisposable
+        {
+            private Control? target;
+
+            public BusyScope(Control? target)
+            {
+                this.target = target;
+                if (target == null) return;
+                busyStates.GetOrCreateValue(target).Scopes++;
+                ShowBusy(target);
             }
+
+            public void Dispose()
+            {
+                if (target == null) return;
+                Control released = target;
+                target = null;
+                busyStates.GetOrCreateValue(released).Scopes--;
+                ShowBusy(released);
+            }
+        }
+
+        /// <summary>Чей курсор меняется: сам грид, иначе форма, на которой находится элемент.</summary>
+        private static Control? BusyTarget(object? sender) => sender switch
+        {
+            SmartGrid grid => grid,
+            ToolStripItem item => BusyTarget(item.GetCurrentParent()),
+            System.Windows.Forms.Form form => form,
+            Control control => BusyTarget(control.Parent),
+            _ => null
+        };
+
+        private static bool IsBusy(Control? control) =>
+            control != null && busyStates.TryGetValue(control, out BusyState? state) && state.IsBusy;
+
+        private static void ShowBusy(Control target)
+        {
+            GuardGrids(target);
+            target.Cursor = IsBusy(target) ? Cursors.WaitCursor : Cursors.Default;
+            ReleaseGrids(target);
+        }
+
+        /// <summary>
+        /// У границы колонки грид C1 запоминает текущий курсор и позже возвращает его. Если в этот момент форма
+        /// была занята, он вернёт курсор ожидания, и тот останется над гридом. Такой курсор снимаем.
+        /// </summary>
+        private static void GuardGrids(Control control)
+        {
+            if (control is SmartGrid grid)
+            {
+                BusyState state = busyStates.GetOrCreateValue(grid);
+                if (state.Guarded) return;
+                state.Guarded = true;
+                grid.CursorChanged += (s, e) => ReleaseCursor(grid);
+                return;
+            }
+            foreach (Control child in control.Controls) GuardGrids(child);
+        }
+
+        private static void ReleaseGrids(Control control)
+        {
+            if (control is SmartGrid grid) ReleaseCursor(grid);
+            else foreach (Control child in control.Controls) ReleaseGrids(child);
+        }
+
+        private static void ReleaseCursor(SmartGrid grid)
+        {
+            if (grid.Cursor == Cursors.WaitCursor && !IsBusy(grid) && !IsBusy(grid.FindForm()))
+                grid.Cursor = Cursors.Default;
         }
 
     }

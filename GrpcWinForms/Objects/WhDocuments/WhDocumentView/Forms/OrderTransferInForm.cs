@@ -38,8 +38,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnRevertStatus.Click += (s, e) => RevertStatusClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
-            foreach (Control control in new Control[] { tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment })
-                control.TextChanged += (s, e) => HeaderChanged?.Invoke(this, EventArgs.Empty);
+            HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
+                tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
         }
 
         #region IWhDocumentEditView
@@ -52,14 +52,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public DateTime? DocumentDate
         {
-            get => tbDate.Value is DateTime d ? d.Date : null;
+            get => HeaderFields.DateOf(tbDate)?.Date;
             set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
         /// <summary>Дата проведения (дата и время).</summary>
         public DateTime? OperationDate
         {
-            get => tbDateOperation.Value is DateTime d ? d : null;
+            get => HeaderFields.DateOf(tbDateOperation);
             set => tbDateOperation.Value = value.HasValue ? value.Value : DBNull.Value;
         }
 

@@ -145,7 +145,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                 if (smartGridContracts1.Rows[smartGridContracts1.Row].Node == null)
                 {
                     lines = new BindingList<Line>();
-                    smartGridLines1.DataSource = lines;
+                    smartGridLines1.BindList(lines);
                     return;
                 }
                 */
@@ -165,7 +165,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
                     lines = new BindingList<Line>(response.Lines);
                 }
-                smartGridLines1.DataSource = lines;
+                smartGridLines1.BindList(lines);
                 //loaderLines.HideLoader();
                 Utils.SetBusy(false, smartGridLines1);
 
@@ -250,7 +250,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
             int row = smartGridContracts1.Row;
 
             TreeContract rowNode = smartGridContracts1.Rows[row].Node.Key as TreeContract;
-            //Contract contract = (Contract)smartGridContracts1.Rows[row].DataSource;
+            //Contract contract = smartGridContracts1.ItemAt<Contract>(row);
 
             // Запрет редактирования подписанного контракта вернётся с новой схемой статусов
             Contract _contract = new Contract()
@@ -429,7 +429,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         private void smartGridLines_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            Line line = (Line)smartGridLines1.Rows[e.Row].DataSource;
+            Line line = smartGridLines1.ItemAt<Line>(e.Row);
+            if (line == null) return;
             switch (smartGridLines1.Cols[e.Col].Name)
             {
                 case "colUnitShort":

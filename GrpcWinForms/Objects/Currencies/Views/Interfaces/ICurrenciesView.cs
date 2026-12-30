@@ -19,6 +19,12 @@ namespace GrpcWinForms.Objects.Currencies.Views.Interfaces
 
         // Положение/выделение в гриде
         int RowSel { get; }
+
+        // Индекс текущей записи в Currencies (при сортировке не равен номеру строки); -1 — не выбрана
+        int CurrentIndex { get; }
+
+        // Записи помеченных строк
+        IList<Currency> CheckedCurrencies { get; }
         IList<int> SelectedRows { get; set; }
 
         // Вспомогательные операции, которые View умеет выполнять

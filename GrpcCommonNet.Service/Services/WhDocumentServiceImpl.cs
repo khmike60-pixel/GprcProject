@@ -161,7 +161,7 @@ namespace GrpcCommonNet.Service.Services
             LogCall(nameof(ListWhStock), request, context);
             try
             {
-                var (items, hasReserved) = await _repo.ListStockAsync(request.LocationId, request.NameCode, request.OnlyPresent, request.Date);
+                var (items, hasReserved) = await _repo.ListStockAsync(request.LocationId, request.NameCode, request.OnlyPresent, request.DateFrom, request.DateTo);
                 var response = new ListWhStockResponse { Result = new Result { Status = Status.Ok }, HasReserved = hasReserved };
                 response.Items.AddRange(items);
                 return response;

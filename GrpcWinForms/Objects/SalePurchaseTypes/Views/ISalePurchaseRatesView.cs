@@ -29,6 +29,5 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Views
         void ShowError(string message);
         void ShowRates(BindingList<RateRow> rates);
         SmartGrid Grid { get; }
-        BindingSource RatesBindingSource { get; }
     }
 }

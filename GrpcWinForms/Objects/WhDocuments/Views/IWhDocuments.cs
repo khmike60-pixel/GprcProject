@@ -1,5 +1,6 @@
 ﻿using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.WhDocuments.Models;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls;
 using SmartLib;
 using System.ComponentModel;
 
@@ -13,8 +14,11 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         /// <summary>Строки списка (документ и вычисляемые колонки).</summary>
         BindingList<WhDocumentRow> Documents { get; set; }
 
-        /// <summary>Строки текущего документа (нижняя панель «Товары»).</summary>
-        BindingList<WhDocumentLineRow> Lines { set; }
+        /// <summary>Строки текущего документа (нижняя панель «Товары» — тот же грид, что в форме документа).</summary>
+        void ShowLines(IEnumerable<WhDocumentLine> lines);
+
+        /// <summary>Колонка места хранения в нижней панели: место отбора, приёмки или никакой.</summary>
+        LinePlaceMode LinePlaces { set; }
 
         /// <summary>Текущая строка списка; null — нет.</summary>
         WhDocumentRow? CurrentRow { get; }

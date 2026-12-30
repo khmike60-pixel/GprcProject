@@ -1,5 +1,6 @@
 ﻿using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.TreeNodeDrag;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
@@ -110,6 +111,43 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             FillRow(row, item);
         }
 
+        public void UpdateMoved(TreeDocumentType item)
+        {
+            Node? node = gridDocumentTypes.Rows.Cast<Row>()
+                .Where(r => r.IsNode)
+                .Select(r => r.Node)
+                .FirstOrDefault(n => n?.Key is TreeDocumentType t && t.Id == item.Id);
+            if (node?.Key is not TreeDocumentType old) return;
+
+            string oldNames = old.ParentNames ?? string.Empty;
+            string oldIds = old.ParentIds ?? string.Empty;
+
+            gridDocumentTypes.BeginUpdate();
+            try
+            {
+                gridDocumentTypes.CheckChilds(node, n =>        // сам узел и все подчинённые
+                {
+                    if (n.Key is not TreeDocumentType type) return;
+
+                    type.ParentNames = ReplacePrefix(type.ParentNames, oldNames, item.ParentNames);
+                    type.ParentIds = ReplacePrefix(type.ParentIds, oldIds, item.ParentIds);
+                    type.DocKind = item.DocKind;
+                    gridDocumentTypes.Rows[n.Row.Index]["ParentNames"] = type.ParentNames;
+                });
+                old.ParentId = item.ParentId;
+                old.Parent = item.Parent;
+            }
+            finally
+            {
+                gridDocumentTypes.EndUpdate();
+            }
+        }
+
+        private static string ReplacePrefix(string? path, string oldPrefix, string newPrefix) =>
+            path != null && path.StartsWith(oldPrefix, StringComparison.Ordinal)
+                ? newPrefix + path[oldPrefix.Length..]
+                : path ?? string.Empty;
+
         public void RemoveItems(IEnumerable<int> ids)
         {
             var idSet = new HashSet<int>(ids);
@@ -180,6 +218,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         {
             Utils.SetBusy(true, sender);
             toolStrip1.Enabled = false;
+            if (!DialogMode) _ = new TreeNodeDrag(gridDocumentTypes);     // при выборе типа дерево не меняется
             ViewLoaded?.Invoke(this, EventArgs.Empty);
             toolStrip1.Enabled = true;
             Utils.SetBusy(false, sender);
@@ -211,8 +250,21 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             StatusesRequested?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>
+        /// Узел отпущен над другим узлом: перенос — после подтверждения. «...» — перенос в корень.
+        /// </summary>
         private void smartGridDocumentTypes_BeforeNodeMove(Node currentNode, Node parentNode, ref bool allowMove)
         {
+            allowMove = false;
+            if (currentNode?.Key is not TreeDocumentType item || item.Id == 0) return;
+            if (parentNode?.Key is not TreeDocumentType target) return;
+            if (gridDocumentTypes.IsSubroot(currentNode, parentNode)) return;     // в собственную ветку нельзя
+
+            string text = target.Id == 0
+                ? $"Перенести «{item.Name}» в корень дерева?"
+                : $"Перенести «{item.Name}» в «{target.Name}»?";
+            if (currentNode.Children > 0) text += Environment.NewLine + "Подчинённые типы переносятся вместе с ним.";
+            allowMove = Confirm(text, "Перенос типа документа");
         }
 
         /// <summary>
@@ -224,6 +276,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
             int newParentId = parentNode?.Key is TreeDocumentType parent ? parent.Id : 0;
             item.ParentId = newParentId;
+
+            parentNode!.Expanded = true;                         // перенесённый узел остаётся на виду и текущим
+            gridDocumentTypes.Row = currentNode.Row.Index;
 
             NodeMoved?.Invoke(this, new DocumentTypeMovedEventArgs(item.Id, newParentId));
         }

@@ -32,7 +32,7 @@ namespace GrpcWinForms.Objects.Banks.Forms
             set
             {
                 banks = value ?? new BindingList<Bank>();
-                gridBanks.DataSource = banks;
+                gridBanks.BindList(banks);
             }
         }
 
@@ -53,7 +53,7 @@ namespace GrpcWinForms.Objects.Banks.Forms
         public Bank GetBankAtRow(int row)
         {
             if (row < gridBanks.Rows.Fixed || row >= gridBanks.Rows.Count) return null;
-            return gridBanks.Rows[row].DataSource as Bank;
+            return gridBanks.ItemAt<Bank>(row);
         }
 
         public int GetIdAtRow(int row)
@@ -69,23 +69,25 @@ namespace GrpcWinForms.Objects.Banks.Forms
 
         public void SetRow(int row) => gridBanks.Row = row;
 
+        /// <summary>Индекс в списке по номеру строки данных грида (при сортировке они не совпадают).</summary>
+        private int ListIndex(int index) => gridBanks.IndexOfRow(banks, index + gridBanks.Rows.Fixed);
+
         public void InsertBankAt(int index, Bank bank)
         {
-            if (index < 0) index = 0;
-            if (index > banks.Count) index = banks.Count;
-            banks.Insert(index, bank);
+            int at = ListIndex(index);
+            banks.Insert(at < 0 ? 0 : at, bank);
         }
 
         public void ReplaceBankAt(int index, Bank bank)
         {
-            if (index < 0 || index >= banks.Count) return;
-            banks[index] = bank;
+            int at = ListIndex(index);
+            if (at >= 0) banks[at] = bank;
         }
 
         public void RemoveAt(int index)
         {
-            if (index < 0 || index >= banks.Count) return;
-            banks.RemoveAt(index);
+            int at = ListIndex(index);
+            if (at >= 0) banks.RemoveAt(at);
         }
 
         public void RemoveBanksByIds(IList<int> ids)
@@ -130,7 +132,7 @@ namespace GrpcWinForms.Objects.Banks.Forms
 
         private void smartGrid_GetUnboundValue(object sender, UnboundValueEventArgs e)
         {
-            Bank _bank = gridBanks.Rows[e.Row].DataSource as Bank;
+            Bank _bank = gridBanks.ItemAt<Bank>(e.Row);
             if (e.Row < gridBanks.Rows.Fixed || e.Row >= gridBanks.Rows.Count || _bank == null)
                 return;
             switch (gridBanks.Cols[e.Col].Name)

@@ -13,8 +13,8 @@ namespace GrpcWinForms.Objects.WhStock.Views
 {
     /// <summary>
     /// Остатки товаров — по образцу каталога («Номенклатура»): слева дерево каталога, справа товары
-    /// текущего узла и вложенных с наличием, бронью и свободным количеством.
-    /// Отбор: дата (на конец дня; сегодня — на текущий момент), склад или место хранения, наименование, «Только с остатком» (в дереве остаются узлы
+    /// текущего узла и вложенных: наличие, бронь и свободное количество на начало и конец периода, приход и расход.
+    /// Отбор: период (дни включительно; операции позже текущего момента не учитываются), склад или место хранения, наименование, «Только с остатком» (в дереве остаются узлы
     /// с найденными товарами). Обновляется сама, когда ордер изменил остатки (WhStockEventService). Остатки читаются одним запросом; переход по дереву сервер не вызывает.
     /// </summary>
     public partial class WhStockForm : Form
@@ -26,8 +26,9 @@ namespace GrpcWinForms.Objects.WhStock.Views
         private bool placesReady;                                    // дерево складов построено
         private string appliedName = string.Empty;                   // наименование, по которому сделан отбор
         private int placeId;                                         // выбранный склад или место; 0 — все
-        private DateTime stockDate = DateTime.Today;                 // дата, на которую показаны остатки
-        private bool dateIsToday = true;                             // выбрано «сегодня»: после полуночи дата сдвигается сама
+        private DateTime dateFrom = new(DateTime.Today.Year, DateTime.Today.Month, 1);   // период, за который показаны остатки
+        private DateTime dateTo = DateTime.Today;
+        private bool endsToday = true;                               // период по сегодня: после полуночи конец сдвигается сам
         private int stockRequest;                                    // номер последнего запроса: старые ответы отбрасываются
         private bool treeUpdating;                                   // дерево перестраивается: список обновим один раз в конце
 
@@ -46,17 +47,9 @@ namespace GrpcWinForms.Objects.WhStock.Views
                 e.SuppressKeyPress = true;
                 await LoadStockAsync();
             };
-            tbDate.Value = stockDate;
-            // Дата из календаря — сразу, набранная вручную — по Enter или при выходе из поля.
-            // BeginInvoke: Value обновляется после события текста
-            tbDate.TextChanged += (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(ApplyDate)); };
-            tbDate.Leave += (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(ApplyDate)); };
-            tbDate.KeyDown += (s, e) =>
-            {
-                if (e.KeyCode != Keys.Enter) return;
-                e.SuppressKeyPress = true;
-                tbPlace.Focus();                 // выход из поля: дата принимается
-            };
+            periodBox.Period.SetPeriod(dateFrom, dateTo);
+            // Начало и конец меняются по очереди: BeginInvoke — чтобы применить их вместе
+            periodBox.TextChanged += (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(ApplyPeriod)); };
             checkOnlyPresent.CheckedChanged += async (s, e) => await LoadStockAsync();
             tbPlace.TreeView.SelectionChanged += async (s, e) =>
             {
@@ -150,10 +143,10 @@ namespace GrpcWinForms.Objects.WhStock.Views
         private async Task LoadStockAsync(bool keepName = false)
         {
             if (!keepName) appliedName = txtName.Text?.Trim() ?? string.Empty;
-            if (dateIsToday && stockDate != DateTime.Today)        // форма открыта со вчерашнего дня
+            if (endsToday && dateTo != DateTime.Today)             // форма открыта со вчерашнего дня
             {
-                stockDate = DateTime.Today;
-                tbDate.Value = stockDate;
+                dateTo = DateTime.Today;
+                periodBox.Period.SetPeriod(dateFrom, dateTo);
             }
 
             int request = ++stockRequest;
@@ -161,7 +154,7 @@ namespace GrpcWinForms.Objects.WhStock.Views
             try
             {
                 List<WhStockRow> loaded = await WhStockRepository.ListAsync(
-                    stockDate, placeId, appliedName, checkOnlyPresent.Checked);
+                    dateFrom, dateTo, placeId, appliedName, checkOnlyPresent.Checked);
                 if (request != stockRequest || IsDisposed) return;       // уже запущен другой запрос
 
                 rows = loaded;
@@ -185,17 +178,17 @@ namespace GrpcWinForms.Objects.WhStock.Views
             MessageBox.Show(this, text + ex.Message, Caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
-        /// <summary>Применяет дату из поля, если она изменилась. Пустая и будущая дата — сегодня.</summary>
-        private async void ApplyDate()
+        /// <summary>Применяет период из поля, если он изменился.</summary>
+        private async void ApplyPeriod()
         {
             if (IsDisposed) return;
-            DateTime date = tbDate.Value is DateTime d ? d.Date : DateTime.Today;
-            if (date > DateTime.Today) date = DateTime.Today;
-            if (date == stockDate) return;
+            DateTime from = periodBox.Period.From.Date, to = periodBox.Period.To.Date;
+            if (from > to) (from, to) = (to, from);
+            if (from == dateFrom && to == dateTo) return;
 
-            stockDate = date;
-            dateIsToday = date == DateTime.Today;
-            if (!(tbDate.Value is DateTime shown && shown.Date == date)) tbDate.Value = date;
+            dateFrom = from;
+            dateTo = to;
+            endsToday = to == DateTime.Today;
             await LoadStockAsync();
         }
 
@@ -321,8 +314,7 @@ namespace GrpcWinForms.Objects.WhStock.Views
                 shown = rows.Where(r => nodes.Contains(r.ParentId)).ToList();
             }
 
-            gridProducts.SelectedRows?.Clear();
-            gridProducts.DataSource = new C1DataCollectionBindingList(new C1DataCollection<WhStockRow>(shown));
+            gridProducts.BindList(shown);
             if (productId > 0) SelectProduct(productId);
         }
 

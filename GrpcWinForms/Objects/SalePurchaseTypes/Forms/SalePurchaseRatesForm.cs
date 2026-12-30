@@ -37,7 +37,6 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
 
         public int SalePurchaseTypeId { get; } = 1;
 
-        public BindingSource RatesBindingSource { get; } = new BindingSource();
         public SmartGrid Grid => gridRates;
 
         #endregion
@@ -50,8 +49,6 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
             
             _presenter = _presenter = new SalePurchaseRatesPresenter(this);
 
-            // Привязка binding source
-            gridRates.DataSource = RatesBindingSource;
             periodBox.Period.SetPeriod(DateTime.Now.AddDays(-90), DateTime.Now);
 
             // Подписываем событие загрузки формы
@@ -70,7 +67,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
                 foreach (int r in gridRates.SelectedRows)
                 {
                     if (r < gridRates.Rows.Fixed) continue;
-                    var item = gridRates.Rows[r].DataSource as RateRow;
+                    var item = gridRates.ItemAt<RateRow>(r);
                     if (item?.Id != null) ids.Add(item.Id);
                 }
                 if (OnDeleteAsync != null) await OnDeleteAsync(ids, CancellationToken.None);
@@ -80,7 +77,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
             {
                 var item = new RateRow();
                 if (gridRates.Row > gridRates.Rows.Fixed) 
-                    item = gridRates.Rows[gridRates.Row].DataSource as RateRow;
+                    item = gridRates.ItemAt<RateRow>(gridRates.Row);
                 if (item == null) return;
                 if (OnAppendAsync != null) await OnAppendAsync(item, CancellationToken.None);
             };
@@ -96,7 +93,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
             try
             {
                 if (e.Row < gridRates.Rows.Fixed) return;
-                var item = gridRates.Rows[e.Row].DataSource as RateRow;
+                var item = gridRates.ItemAt<RateRow>(e.Row);
                 if (item == null) return;
 
                 // При inline-редактировании передаём модель в презентер, который сам решит create/update
@@ -127,7 +124,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
         public void ShowRates(BindingList<RateRow> rates)
         {
             if (InvokeRequired) Invoke(new Action(() => ShowRates(rates)));
-            else RatesBindingSource.DataSource = rates;
+            else gridRates.BindList(rates);
         }
     }
 }

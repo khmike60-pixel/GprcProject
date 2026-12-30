@@ -37,7 +37,7 @@ namespace GrpcWinForms.Objects.Contracts.Controls
             if (row < smartGridHistory1.Rows.Fixed || row > smartGridHistory1.Rows.Count - smartGridHistory1.Footers.Descriptions.Count)
                 return;
 
-            Contract viewContract = smartGridHistory1.Rows[row].DataSource as Contract;
+            Contract viewContract = smartGridHistory1.ItemAt<Contract>(row);
 
             ViewContract view = new ViewContract(viewContract);
             view.Show();
@@ -48,8 +48,8 @@ namespace GrpcWinForms.Objects.Contracts.Controls
         {
             var col = smartGridHistory1.Cols[e.Col];
 
-            Contract _contract = smartGridHistory1.Rows[e.Row].DataSource as Contract;
-            //if (contract == null) return;
+            Contract _contract = smartGridHistory1.ItemAt<Contract>(e.Row);
+            if (_contract == null) return;
             switch (smartGridHistory1.Cols[e.Col].Name)
             {
                 case "colNumber":

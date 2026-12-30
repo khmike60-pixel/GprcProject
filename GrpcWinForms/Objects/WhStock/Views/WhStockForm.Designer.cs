@@ -30,10 +30,12 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(WhStockForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription3 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition3 = new C1.Win.FlexGrid.AggregateDefinition();
             C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
             C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
+            SmartLib.StringItem stringItem1 = new SmartLib.StringItem();
+            SmartLib.StringItem stringItem2 = new SmartLib.StringItem();
+            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
             panel2 = new Panel();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
@@ -52,7 +54,7 @@
             lName = new Label();
             txtName = new TextBox();
             lDate = new Label();
-            tbDate = new C1.Win.Calendar.C1DateEdit();
+            periodBox = new SmartLib.PeriodBox(components);
             lPlace = new Label();
             tbPlace = new GrpcWinForms.Controls.TreeBox.TreeBox(components);
             panel2.SuspendLayout();
@@ -65,7 +67,7 @@
             ((System.ComponentModel.ISupportInitialize)smartGrid1).BeginInit();
             toolStrip1.SuspendLayout();
             panel1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)tbDate).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)periodBox).BeginInit();
             ((System.ComponentModel.ISupportInitialize)tbPlace).BeginInit();
             SuspendLayout();
             // 
@@ -98,12 +100,12 @@
             c1SplitterPanel2.Controls.Add(gridProducts);
             c1SplitterPanel2.Controls.Add(tsProduct);
             c1SplitterPanel2.Dock = C1.Win.SplitContainer.PanelDockStyle.Right;
-            c1SplitterPanel2.Location = new Point(309, 0);
+            c1SplitterPanel2.Location = new Point(339, 0);
             c1SplitterPanel2.Name = "c1SplitterPanel2";
-            c1SplitterPanel2.Size = new Size(679, 414);
+            c1SplitterPanel2.Size = new Size(749, 414);
             c1SplitterPanel2.SizeRatio = 70D;
             c1SplitterPanel2.TabIndex = 1;
-            c1SplitterPanel2.Width = 690;
+            c1SplitterPanel2.Width = 760;
             // 
             // gridProducts
             // 
@@ -115,19 +117,26 @@
             gridProducts.ColumnInfo = resources.GetString("gridProducts.ColumnInfo");
             gridProducts.Dock = DockStyle.Fill;
             gridProducts.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition3.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition3.Caption = "Всего: ";
-            aggregateDefinition3.Column = 1;
-            footerDescription3.Aggregates.Add(aggregateDefinition3);
-            gridProducts.Footers.Descriptions.Add(footerDescription3);
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Всего: ";
+            aggregateDefinition1.Column = 1;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            gridProducts.Footers.Descriptions.Add(footerDescription1);
             gridProducts.Footers.Fixed = true;
+            stringItem1.Name = "Head1";
+            stringItem1.Value = "...;Краткое наименование;Вн. код;Артикул;Ед.изм.;На начало периода;На начало периода;На начало периода;Обороты;Обороты;На конец периода;На конец периода;На конец периода;";
+            stringItem2.Name = "Head2";
+            stringItem2.Value = "...;Краткое наименование;Вн. код;Артикул;Ед.изм.;Остаток;Бронь;Свободный остаток;Приход;Расход;Остаток;Бронь;Свободный остаток;";
+            gridProducts.Headers.Add(stringItem1);
+            gridProducts.Headers.Add(stringItem2);
             gridProducts.IdName = null;
             gridProducts.Location = new Point(0, 31);
             gridProducts.Name = "gridProducts";
             gridProducts.Rows.Count = 51;
+            gridProducts.Rows.Fixed = 2;
             gridProducts.SelectedRows = (List<int>)resources.GetObject("gridProducts.SelectedRows");
             gridProducts.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            gridProducts.Size = new Size(679, 383);
+            gridProducts.Size = new Size(749, 383);
             gridProducts.SortingType = SmartLib.SortingType.Descending;
             gridProducts.StyleInfo = resources.GetString("gridProducts.StyleInfo");
             gridProducts.TabIndex = 0;
@@ -138,7 +147,7 @@
             tsProduct.Items.AddRange(new ToolStripItem[] { btnProductRefresh, btnTreeStruct });
             tsProduct.Location = new Point(0, 0);
             tsProduct.Name = "tsProduct";
-            tsProduct.Size = new Size(679, 31);
+            tsProduct.Size = new Size(749, 31);
             tsProduct.TabIndex = 1;
             tsProduct.Text = "toolStrip2";
             // 
@@ -171,10 +180,10 @@
             c1SplitterPanel1.KeepRelativeSize = false;
             c1SplitterPanel1.Location = new Point(0, 0);
             c1SplitterPanel1.Name = "c1SplitterPanel1";
-            c1SplitterPanel1.Size = new Size(296, 414);
+            c1SplitterPanel1.Size = new Size(326, 414);
             c1SplitterPanel1.SizeRatio = 30D;
             c1SplitterPanel1.TabIndex = 0;
-            c1SplitterPanel1.Width = 296;
+            c1SplitterPanel1.Width = 326;
             // 
             // smartGrid1
             // 
@@ -185,11 +194,11 @@
             smartGrid1.ColumnInfo = resources.GetString("smartGrid1.ColumnInfo");
             smartGrid1.Dock = DockStyle.Fill;
             smartGrid1.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 2;
-            footerDescription1.Aggregates.Add(aggregateDefinition1);
-            smartGrid1.Footers.Descriptions.Add(footerDescription1);
+            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition2.Caption = "Всего: ";
+            aggregateDefinition2.Column = 2;
+            footerDescription2.Aggregates.Add(aggregateDefinition2);
+            smartGrid1.Footers.Descriptions.Add(footerDescription2);
             smartGrid1.Footers.Fixed = true;
             smartGrid1.IdName = null;
             smartGrid1.Location = new Point(0, 31);
@@ -197,7 +206,7 @@
             smartGrid1.Rows.Count = 51;
             smartGrid1.SelectedRows = (List<int>)resources.GetObject("smartGrid1.SelectedRows");
             smartGrid1.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            smartGrid1.Size = new Size(296, 383);
+            smartGrid1.Size = new Size(326, 383);
             smartGrid1.SortingType = SmartLib.SortingType.Descending;
             smartGrid1.StyleInfo = resources.GetString("smartGrid1.StyleInfo");
             smartGrid1.TabIndex = 3;
@@ -209,7 +218,7 @@
             toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonRefresh, toolStripButtonLevels, toolStripButtonPath });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
-            toolStrip1.Size = new Size(296, 31);
+            toolStrip1.Size = new Size(326, 31);
             toolStrip1.TabIndex = 0;
             toolStrip1.Text = "toolStrip1";
             // 
@@ -250,7 +259,7 @@
             panel1.Controls.Add(lName);
             panel1.Controls.Add(txtName);
             panel1.Controls.Add(lDate);
-            panel1.Controls.Add(tbDate);
+            panel1.Controls.Add(periodBox);
             panel1.Controls.Add(lPlace);
             panel1.Controls.Add(tbPlace);
             panel1.Dock = DockStyle.Top;
@@ -267,7 +276,7 @@
             checkOnlyPresent.CheckState = CheckState.Checked;
             checkOnlyPresent.Location = new Point(866, 8);
             checkOnlyPresent.Name = "checkOnlyPresent";
-            checkOnlyPresent.Size = new Size(131, 19);
+            checkOnlyPresent.Size = new Size(128, 19);
             checkOnlyPresent.TabIndex = 6;
             checkOnlyPresent.Text = "Только с остатком";
             checkOnlyPresent.UseVisualStyleBackColor = true;
@@ -275,7 +284,7 @@
             // lName
             // 
             lName.AutoSize = true;
-            lName.Location = new Point(476, 10);
+            lName.Location = new Point(546, 10);
             lName.Name = "lName";
             lName.Size = new Size(93, 15);
             lName.TabIndex = 4;
@@ -283,10 +292,10 @@
             // 
             // txtName
             // 
-            txtName.Location = new Point(575, 6);
+            txtName.Location = new Point(645, 6);
             txtName.Name = "txtName";
             txtName.PlaceholderText = "Наименование краткое или полное";
-            txtName.Size = new Size(272, 23);
+            txtName.Size = new Size(202, 23);
             txtName.TabIndex = 5;
             // 
             // lDate
@@ -294,29 +303,21 @@
             lDate.AutoSize = true;
             lDate.Location = new Point(20, 10);
             lDate.Name = "lDate";
-            lDate.Size = new Size(52, 15);
+            lDate.Size = new Size(51, 15);
             lDate.TabIndex = 0;
-            lDate.Text = "На дату:";
+            lDate.Text = "Период:";
             // 
-            // tbDate
+            // periodBox
             // 
-            tbDate.ButtonsSettings.UpDownButton.Visible = false;
-            tbDate.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
-            tbDate.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
-            tbDate.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            tbDate.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            tbDate.FormatType = C1.Win.Input.FormatType.ShortDate;
-            tbDate.Location = new Point(78, 6);
-            tbDate.Name = "tbDate";
-            tbDate.Size = new Size(100, 23);
-            tbDate.TabIndex = 1;
+            periodBox.Location = new Point(78, 6);
+            periodBox.Name = "periodBox";
+            periodBox.Size = new Size(170, 23);
+            periodBox.TabIndex = 1;
             // 
             // lPlace
             // 
             lPlace.AutoSize = true;
-            lPlace.Location = new Point(196, 10);
+            lPlace.Location = new Point(266, 10);
             lPlace.Name = "lPlace";
             lPlace.Size = new Size(43, 15);
             lPlace.TabIndex = 2;
@@ -324,7 +325,7 @@
             // 
             // tbPlace
             // 
-            tbPlace.Location = new Point(246, 6);
+            tbPlace.Location = new Point(316, 6);
             tbPlace.Name = "tbPlace";
             tbPlace.Placeholder = "Все склады";
             tbPlace.Size = new Size(210, 23);
@@ -354,10 +355,10 @@
             ((System.ComponentModel.ISupportInitialize)smartGrid1).EndInit();
             toolStrip1.ResumeLayout(false);
             toolStrip1.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)tbDate).EndInit();
-            ((System.ComponentModel.ISupportInitialize)tbPlace).EndInit();
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)periodBox).EndInit();
+            ((System.ComponentModel.ISupportInitialize)tbPlace).EndInit();
             ResumeLayout(false);
         }
 
@@ -371,7 +372,7 @@
         private Label lName;
         private TextBox txtName;
         private Label lDate;
-        private C1.Win.Calendar.C1DateEdit tbDate;
+        private SmartLib.PeriodBox periodBox;
         private Label lPlace;
         private GrpcWinForms.Controls.TreeBox.TreeBox tbPlace;
         private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;

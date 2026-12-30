@@ -18,6 +18,7 @@ begin
 -- изменении (update_*; ставится и при пустой маске).
 --   * Проверки состояния документа (например, «только в DRAFT») делает
 --     процедура типа до вызова.
+--   * Дата документа — это и дата статуса «Черновик» (Doc__SyncDraftDate).
 --   * Ссылки — Doc__CheckLinks. 0 в ссылках считается NULL.
 --   * Своей транзакции нет.
 -- Используется: WhDoc_Update, Contract_Update
@@ -45,4 +46,8 @@ begin
          r.update_by     = p_user_by,
          r.update_userid = NULLIF(p_user_id, 0)
    WHERE r.Doc_Id = p_doc_id;
+
+  IF FIND_IN_SET('date', v_mask) THEN
+    CALL hubtrade.Doc__SyncDraftDate(p_doc_id);
+  END IF;
 END

@@ -27,6 +27,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
     ///   * Статусы впереди (переходы в статус с большим порядком) доступны: отметка — переход в этот статус.
     ///   * Одна операция — один переход: после выбора остальные статусы недоступны; вернуть отметку —
     ///     отказаться от перехода. Дата нового статуса редактируется (по умолчанию — сейчас).
+    ///   * Дата черновика всегда равна дате документа и не редактируется (так же ставит её сервер).
     /// </summary>
     public sealed class StatusFormModel
     {
@@ -34,6 +35,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
         private readonly Dictionary<int, StatusHistoryItem> path = new();
         private readonly HashSet<int> forward;
         private readonly DocumentStatus? back;
+        private readonly DateTime? draftDate;        // дата черновика (= дата документа)
         private readonly string userSymbol;
         private readonly Func<DateTime> now;
 
@@ -64,6 +66,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
             // Путь: история с последнего перехода в черновик (или с начала)
             List<StatusHistoryItem> history = info.History.ToList();
             int start = history.FindLastIndex(h => h.To?.Code == "DRAFT");
+            draftDate = start < 0 ? null : history[start].StatusDate?.ToDateTime().ToLocalTime();
             foreach (StatusHistoryItem h in history.Skip(Math.Max(start, 0)))
                 if (h.To != null) path[h.To.Id] = h;
         }
@@ -115,6 +118,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
         /// </summary>
         public void SetSelectedDate(DateTime date)
         {
+            if (SelectedIsDraft) return;
             DateTime day = date.Date;
             if (day == now().Date) SelectedDate = now();
             else if (CurrentDate.HasValue && day == CurrentDate.Value.Date) SelectedDate = CurrentDate.Value;
@@ -137,16 +141,22 @@ namespace GrpcWinForms.Objects.Statuses.Models
         private void Select(int statusId)
         {
             Selected = statusId;
-            SelectedDate = now();
+            SelectedDate = SelectedIsDraft && draftDate.HasValue ? draftDate.Value : now();
         }
+
+        /// <summary>Выбран черновик: его дата — дата документа.</summary>
+        private bool SelectedIsDraft => Selected != null && statuses.FirstOrDefault(s => s.Id == Selected)?.Code == "DRAFT";
 
         /// <summary>Проверка перед записью; null — можно записывать.</summary>
         public string? Validate(string reason)
         {
             if (Selected == null) return "Отметьте новый статус документа или снимите отметку текущего.";
+            if (SelectedIsDraft) return null;
             if (SelectedDate > now()) return "Дата статуса не может быть позже текущего момента.";
             if (CurrentDate.HasValue && SelectedDate < CurrentDate.Value)
-                return $"Дата статуса не может быть раньше даты текущего статуса ({CurrentDate:dd.MM.yyyy HH:mm}).";
+                return CurrentCode == "DRAFT"
+                    ? $"Дата статуса не может быть раньше даты документа ({CurrentDate:dd.MM.yyyy})."
+                    : $"Дата статуса не может быть раньше даты текущего статуса ({CurrentDate:dd.MM.yyyy HH:mm}).";
             if (ReasonRequired && string.IsNullOrWhiteSpace(reason)) return "Укажите причину отклонения.";
             return null;
         }
@@ -193,7 +203,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
                 enabled,
                 isTarget ? userSymbol : showHistory ? h!.Audit?.CreateBy ?? string.Empty : string.Empty,
                 isTarget ? SelectedDate : showHistory ? h!.StatusDate?.ToDateTime().ToLocalTime() : null,
-                isTarget,
+                isTarget && s.Code != "DRAFT",
                 showHistory ? h!.Audit?.CreateAt?.ToDateTime().ToLocalTime() : null,
                 hint);
         }).ToList();

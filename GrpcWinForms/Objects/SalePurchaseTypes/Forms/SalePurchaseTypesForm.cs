@@ -30,11 +30,11 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
 
         private BindingList<SalePurchaseType> _types = [];
         BindingList<SalePurchaseType> ISalePurchaseTypesView.SalePurchaseTypes
-        { get => _types; set { _types = value; gridSalePurchaseTypes.DataSource = _types; } }
+        { get => _types; set { _types = value; gridSalePurchaseTypes.BindList(_types); } }
 
         private BindingList<CurrencyUsing> _currencies = [];
         BindingList<CurrencyUsing> ISalePurchaseTypesView.Currencies
-        { get => _currencies; set { _currencies = value; gridSalePurchaseCurrencies.DataSource = _currencies; } }
+        { get => _currencies; set { _currencies = value; gridSalePurchaseCurrencies.BindList(_currencies); } }
 
         public SmartGrid GridTypes { get => gridSalePurchaseTypes; set => gridSalePurchaseTypes = value; }
         public SmartGrid GridCurrencies { get => gridSalePurchaseCurrencies; set => gridSalePurchaseCurrencies = value; }
@@ -69,8 +69,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
         #region Основные методы
         private async void SalePurchaseTypesForm_Load(object sender, EventArgs e)
         {
-            _types = await _presenter.RefreshSalePurchaseTypesAsync();
-            gridSalePurchaseTypes.DataSource = _types;
+            await _presenter.RefreshSalePurchaseTypesAsync();        // список привязывается в SalePurchaseTypes
         }
 
         private async void gridSalePurchaseTypes_RowColChange(object sender, EventArgs e)
@@ -79,15 +78,16 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
             if (row < gridSalePurchaseTypes.Rows.Fixed) return;
             if (row != _row) { _row = row; }
 
-            SalePurchaseType _type = gridSalePurchaseTypes.Rows[row].DataSource as SalePurchaseType;
-            _currencies = await _presenter.RefreshSalePurchaseCurrenciesAsync(_type);
-            gridSalePurchaseCurrencies.DataSource = _currencies;
+            SalePurchaseType _type = gridSalePurchaseTypes.ItemAt<SalePurchaseType>(row);
+            if (_type == null) return;
+            await _presenter.RefreshSalePurchaseCurrenciesAsync(_type);   // список привязывается в Currencies
         }
 
         private void gridSalePurchaseTypes_GetUnboundValue(object sender, UnboundValueEventArgs e)
         {
             string field = gridSalePurchaseTypes.Cols[e.Col].Name;
-            SalePurchaseType type = gridSalePurchaseTypes.Rows[e.Row].DataSource as SalePurchaseType;
+            SalePurchaseType type = gridSalePurchaseTypes.ItemAt<SalePurchaseType>(e.Row);
+            if (type == null) return;
             try
             {
                 switch (field)
@@ -129,7 +129,7 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Forms
         {
             SalePurchaseType item = new SalePurchaseType();
             if (gridSalePurchaseTypes.Row >= gridSalePurchaseTypes.Rows.Fixed)
-                item = gridSalePurchaseTypes.Rows[gridSalePurchaseTypes.Row].DataSource as SalePurchaseType;
+                item = gridSalePurchaseTypes.ItemAt<SalePurchaseType>(gridSalePurchaseTypes.Row);
             if (item == null) return;
             if (OnAppendTypesAsync != null) await OnAppendTypesAsync(item, CancellationToken.None);
 

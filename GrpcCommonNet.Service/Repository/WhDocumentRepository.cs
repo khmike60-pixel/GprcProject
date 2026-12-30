@@ -406,11 +406,14 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
-        /// Остатки по товарам на момент date (null — сейчас): наличие и занятое (WhStock_Get, все склады складываются) с данными товара.
-        /// locationId — склад или место (0 — все склады); у места занятое не определено (HasReserved = false).
-        /// onlyPresent — только товары, у которых есть остаток или бронь, иначе весь каталог (без услуг).
+        /// Остатки по товарам за период: наличие и занятое на начало и конец (WhStock_Get, все склады складываются),
+        /// приход и расход (WhStock_Turnover) с данными товара.
+        /// dateFrom — начало периода включительно (null — с начала учёта); dateTo — конец (null или позже текущего — сейчас).
+        /// onlyPresent — только товары с остатком, занятым или движением за период, иначе весь каталог.
+        /// HasReserved = false — выбрано место хранения: занятое считается только по складу.
         /// </summary>
-        public async Task<(List<WhStockItem> Items, bool HasReserved)> ListStockAsync(int locationId, string? nameCode, bool onlyPresent, Timestamp? date)
+        public async Task<(List<WhStockItem> Items, bool HasReserved)> ListStockAsync(int locationId, string? nameCode, bool onlyPresent,
+            Timestamp? dateFrom, Timestamp? dateTo)
         {
             try
             {
@@ -429,24 +432,37 @@ namespace GrpcCommonNet.Service.Repository
                     hasReserved = Convert.ToInt32(type) < 3;
                 }
 
-                var stock = new Dictionary<int, (decimal Stock, decimal Reserved)>();
-                using (var cmd = new MySqlCommand("hubtrade.WhStock_Get", conn))
+                // Один момент конца периода для остатка и оборотов — по часам сервера БД
+                DateTime to;
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT LEAST(CAST(IFNULL(@To, NOW()) AS DATETIME), NOW())";
+                    cmd.Parameters.AddWithValue("@To", dateTo == null ? DBNull.Value : ToLocalDateTime(dateTo));
+                    to = Convert.ToDateTime(await cmd.ExecuteScalarAsync());
+                }
+
+                // Остаток на начало — на последнюю секунду перед периодом; без начала периода он нулевой
+                var begin = new Dictionary<int, (decimal Stock, decimal Reserved)>();
+                if (dateFrom != null) begin = await ReadStockAsync(conn, locationId, ToLocalDateTime(dateFrom).AddSeconds(-1));
+                var end = await ReadStockAsync(conn, locationId, to);
+
+                var turnover = new Dictionary<int, (decimal Income, decimal Outcome)>();
+                using (var cmd = new MySqlCommand("hubtrade.WhStock_Turnover", conn))
                 {
                     cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("p_location_id", locationId);
-                    cmd.Parameters.AddWithValue("p_good_id", 0);
-                    cmd.Parameters.AddWithValue("p_datetime", date == null ? DBNull.Value : ToLocalDateTime(date));
-                    using var rdr = await cmd.ExecuteReaderAsync();       // результат 1 — по складам; второй (по местам) не нужен
+                    cmd.Parameters.AddWithValue("p_from", dateFrom == null ? DBNull.Value : ToLocalDateTime(dateFrom));
+                    cmd.Parameters.AddWithValue("p_to", to);
+                    using var rdr = await cmd.ExecuteReaderAsync();
                     while (await rdr.ReadAsync())
-                    {
-                        int id = GetInt(rdr, "MGoodGroupId");
-                        stock.TryGetValue(id, out var sum);
-                        stock[id] = (sum.Stock + GetDecimal(rdr, "Stock_Qty"), sum.Reserved + GetDecimal(rdr, "Reserved_Qty"));
-                    }
+                        turnover[GetInt(rdr, "MGoodGroupId")] = (GetDecimal(rdr, "Income_Qty"), GetDecimal(rdr, "Outcome_Qty"));
                 }
 
                 var items = new List<WhStockItem>();
-                List<int> present = stock.Where(s => s.Value.Stock != 0 || s.Value.Reserved != 0).Select(s => s.Key).ToList();
+                List<int> present = begin.Concat(end)
+                    .Where(s => s.Value.Stock != 0 || s.Value.Reserved != 0).Select(s => s.Key)
+                    .Union(turnover.Keys)
+                    .ToList();
                 if (onlyPresent && present.Count == 0) return (items, hasReserved);
 
                 string filter = present.Count == 0 ? "FALSE" : $"P.MGoodGroupId IN ({string.Join(",", present)})";
@@ -473,10 +489,20 @@ namespace GrpcCommonNet.Service.Repository
                             Unit = GetString(rdr, "Unit_Name"),
                             ParentId = GetInt(rdr, "ParentId")
                         };
-                        if (stock.TryGetValue(item.ProductId, out var qty))
+                        if (begin.TryGetValue(item.ProductId, out var first))
                         {
-                            if (qty.Stock != 0) item.StockQty = MyConvert.ToDecimalValue(qty.Stock, 2);
-                            if (qty.Reserved != 0) item.ReservedQty = MyConvert.ToDecimalValue(qty.Reserved, 2);
+                            if (first.Stock != 0) item.BeginStockQty = MyConvert.ToDecimalValue(first.Stock, 2);
+                            if (first.Reserved != 0) item.BeginReservedQty = MyConvert.ToDecimalValue(first.Reserved, 2);
+                        }
+                        if (turnover.TryGetValue(item.ProductId, out var moved))
+                        {
+                            if (moved.Income != 0) item.IncomeQty = MyConvert.ToDecimalValue(moved.Income, 2);
+                            if (moved.Outcome != 0) item.OutcomeQty = MyConvert.ToDecimalValue(moved.Outcome, 2);
+                        }
+                        if (end.TryGetValue(item.ProductId, out var last))
+                        {
+                            if (last.Stock != 0) item.StockQty = MyConvert.ToDecimalValue(last.Stock, 2);
+                            if (last.Reserved != 0) item.ReservedQty = MyConvert.ToDecimalValue(last.Reserved, 2);
                         }
                         items.Add(item);
                     }
@@ -488,6 +514,25 @@ namespace GrpcCommonNet.Service.Repository
                 _logger.LogError(ex, "Error in ListStockAsync: " + ex.Message);
                 throw;
             }
+        }
+
+        /// <summary>Наличие и занятое по товарам на момент (WhStock_Get, склады складываются).</summary>
+        private static async Task<Dictionary<int, (decimal Stock, decimal Reserved)>> ReadStockAsync(
+            MySqlConnection conn, int locationId, DateTime moment)
+        {
+            var stock = new Dictionary<int, (decimal Stock, decimal Reserved)>();
+            using var cmd = new MySqlCommand("hubtrade.WhStock_Get", conn) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_location_id", locationId);
+            cmd.Parameters.AddWithValue("p_good_id", 0);
+            cmd.Parameters.AddWithValue("p_datetime", moment);
+            using var rdr = await cmd.ExecuteReaderAsync();       // результат 1 — по складам; второй (по местам) не нужен
+            while (await rdr.ReadAsync())
+            {
+                int id = GetInt(rdr, "MGoodGroupId");
+                stock.TryGetValue(id, out var sum);
+                stock[id] = (sum.Stock + GetDecimal(rdr, "Stock_Qty"), sum.Reserved + GetDecimal(rdr, "Reserved_Qty"));
+            }
+            return stock;
         }
 
         /// <summary>

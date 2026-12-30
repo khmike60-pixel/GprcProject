@@ -77,7 +77,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 Rate newRate = await CurrencyRepository.CreateRateAsync(curRate);
                 if (newRate != null)
                 {
-                    int insertIndex = Math.Max(0, _view.RowCol);
+                    int insertIndex = Math.Max(0, GridBinding.IndexOfItem(_view.Rates, curRate));
                     _view.Rates.Insert(insertIndex, newRate);
                 }
                 else
@@ -97,8 +97,11 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 _view.SetBusy(true);
 
                 Rate newRate = await CurrencyRepository.UpdateRateAsync(rate);
-                if(newRate != null) 
-                    _view.Rates[_view.Row-1] = newRate;
+                if (newRate != null)
+                {
+                    int index = GridBinding.IndexOfItem(_view.Rates, rate);
+                    if (index >= 0) _view.Rates[index] = newRate;
+                }
                 else
                     _view.ShowMessage("Ошибка при редактировании строки", "Ошибка");
             }
@@ -115,31 +118,21 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
             {
                 _view.SetBusy(true);
 
-                List<int> ids = new List<int>();
-                foreach (Rate rate in _view.SelectedRates)
-                    ids.Add(rate.RateId);
+                List<Rate> marked = _view.SelectedRates;
+                List<int> ids = marked.ConvertAll(r => r.RateId);
 
-                List<int> undeletedIds = new List<int>();
-                undeletedIds = await CurrencyRepository.DeleteRatesAsync(ids);
+                List<int> undeletedIds = await CurrencyRepository.DeleteRatesAsync(ids);
 
-                _view.SelectedRows.Sort();
-
-                // Удаляем из BindingList только те записи, которые были успешно удалены
-                List<int> newSelectedRows = new List<int>();
-                for (int i = _view.SelectedRows.Count - 1; i >= 0; i--)
+                // Удаляем из списка только успешно удалённые; остальные остаются помеченными
+                foreach (Rate rate in marked)
                 {
-                    int index = _view.SelectedRows[i];
-                    int rateId = _view.GetRateId(index);
-                    if (!undeletedIds.Contains(rateId))
-                    {
+                    int index = GridBinding.IndexOfItem(_view.Rates, rate);
+                    if (index >= 0 && !undeletedIds.Contains(rate.RateId))
                         _view.Rates.RemoveAt(index);
-                    }
-                    else { newSelectedRows.Add(index); }
                 }
 
                 if (undeletedIds.Count > 0)
                 {
-                    _view.SelectedRows = newSelectedRows;
                     _view.ShowMessage("Данные, которые не удалось удалить, остались помеченными.", "Информация");
                 }
             }

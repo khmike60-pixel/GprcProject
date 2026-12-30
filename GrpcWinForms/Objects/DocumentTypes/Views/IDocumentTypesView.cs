@@ -31,6 +31,11 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         /// <summary>Заменяет данные текущего узла.</summary>
         void ReplaceCurrent(TreeDocumentType item);
 
+        /// <summary>
+        /// Обновляет перенесённый узел по данным сервера, а у подчинённых ему — путь и вид документа.
+        /// </summary>
+        void UpdateMoved(TreeDocumentType item);
+
         /// <summary>Убирает узлы из дерева без перезагрузки.</summary>
         void RemoveItems(IEnumerable<int> ids);
 

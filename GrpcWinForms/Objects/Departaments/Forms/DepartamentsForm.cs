@@ -32,40 +32,45 @@ namespace GrpcWinForms.Objects.Departaments.Forms
             set
             {
                 departments = value;
-                gridDepartments.DataSource = departments;
+                gridDepartments.BindList(departments);
             }
         }
 
         public Department SelectedItem
         {
-            get => selectedItem;
+            // В справочнике — текущая строка, в режиме выбора — выбранная двойным щелчком
+            get => DialogMode ? selectedItem : gridDepartments.ItemAt<Department>(gridDepartments.Row);
             set => selectedItem = value;
         }
 
         public int RowSel => gridDepartments.RowSel;
         public IList<int> SelectedRows => gridDepartments.SelectedRows;
 
+        public IList<Department> CheckedDepartments => gridDepartments.MarkedItems<Department>();
+
+        /// <summary>Индекс в списке по номеру строки данных грида (при сортировке они не совпадают).</summary>
+        private int ListIndex(int index) => gridDepartments.IndexOfRow(departments, index + gridDepartments.Rows.Fixed);
+
         public void InsertDepartmentAt(int index, Department department)
         {
             if (departments == null) departments = new BindingList<Department>();
-            if (index < 0) index = 0;
-            if (index > departments.Count) index = departments.Count;
-            departments.Insert(index, department);
+            int at = ListIndex(index);
+            departments.Insert(at < 0 ? 0 : at, department);
             gridDepartments.Row = gridDepartments.RowSel;
         }
 
         public void RemoveDepartmentAt(int index)
         {
             if (departments == null) return;
-            if (index >= 0 && index < departments.Count)
-                departments.RemoveAt(index);
+            int at = ListIndex(index);
+            if (at >= 0) departments.RemoveAt(at);
         }
 
         public void ReplaceDepartmentAt(int index, Department department)
         {
             if (departments == null) return;
-            if (index >= 0 && index < departments.Count)
-                departments[index] = department;
+            int at = ListIndex(index);
+            if (at >= 0) departments[at] = department;
         }
 
         public void BeginUpdate() => gridDepartments.BeginUpdate();
@@ -114,7 +119,7 @@ namespace GrpcWinForms.Objects.Departaments.Forms
             // определяем выбранную запись
             int row = gridDepartments.Row;
             if (row >= gridDepartments.Rows.Fixed)
-                selectedItem = gridDepartments.Rows[row].DataSource as Department;
+                selectedItem = gridDepartments.ItemAt<Department>(row);
 
             _presenter.OnGridDoubleClick();
         }

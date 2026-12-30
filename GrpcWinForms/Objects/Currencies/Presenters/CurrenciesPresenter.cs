@@ -55,7 +55,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                         // Вставляем в существующий BindingList, если он есть
                         if (_view.Currencies != null)
                         {
-                            int insertIndex = Math.Max(0, _view.RowSel - 1);
+                            int insertIndex = Math.Max(0, _view.CurrentIndex);
                             _view.Currencies.Insert(insertIndex, currency);
                         }
                         else
@@ -75,9 +75,10 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
 
         public async Task EditAsync()
         {
-            if (_view.Currencies == null || _view.RowSel < 1) return;
+            int index = _view.CurrentIndex;
+            if (_view.Currencies == null || index < 0) return;
 
-            var existing = _view.Currencies[_view.RowSel - 1];
+            var existing = _view.Currencies[index];
             using (var form = new GrpcWinForms.Objects.Currencies.Views.CurrencyForm())
             {
                 form.IsNew = false;
@@ -88,7 +89,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                     try
                     {
                         _view.SetBusy(true);
-                        _view.Currencies[_view.RowSel - 1] =
+                        _view.Currencies[index] =
                             await CurrencyRepository.UpdateCurrencyAsync(form.Currency);
 
 
@@ -121,14 +122,17 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 _view.SetBusy(true);
                 if (_view.SelectedRows == null || _view.SelectedRows.Count == 0)
                 {
+                    int index = _view.CurrentIndex;
+                    if (index < 0) return;
+
                     var dr = MessageBox.Show("Удалить текущую строку данных?", "Удаление", MessageBoxButtons.OKCancel);
                     if (dr != DialogResult.OK) return;
 
-                    int id = Convert.ToInt32(_view.Currencies[_view.RowSel - 1].Id);
+                    int id = Convert.ToInt32(_view.Currencies[index].Id);
                     bool deletedOk = await CurrencyRepository.DeleteCurrencyAsync(id);
                     if (deletedOk)
                     {
-                        _view.Currencies.RemoveAt(_view.RowSel - 1);
+                        _view.Currencies.RemoveAt(index);
                     }
                     else
                     {
@@ -140,34 +144,18 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                     var dr = MessageBox.Show($"Вы отметили {_view.SelectedRows.Count} строк.\nУдалить отмеченные строки?", "Удаление", MessageBoxButtons.OKCancel);
                     if (dr != DialogResult.OK) return;
 
-                    var ids = new List<int>();
-                    var indxs = new List<int>();
-                    foreach (var idx in _view.SelectedRows)
-                    {
-                        ids.Add(Convert.ToInt32(_view.Currencies[idx - 1].Id));
-                        indxs.Add(idx - 1);
-                    }
-                    indxs.Sort();
+                    List<Currency> marked = new(_view.CheckedCurrencies);
+                    List<int> ids = marked.ConvertAll(c => Convert.ToInt32(c.Id));
 
                     List<int> undeletedIds = await CurrencyRepository.DeleteCurrenciesAsync(ids);
 
-                    // Удаляем из BindingList только те, которые были успешно удалены
-                    List<int> idx_undeleted = new();
-                    for (int i = indxs.Count - 1; i >= 0; i--)
-                    {
-                        int index = indxs[i];
-                        int id = Convert.ToInt32(_view.Currencies[index].Id);
-                        if (!undeletedIds.Contains(id))
-                        {
-                            _view.Currencies.RemoveAt(index);
-                            //_view.SelectedRows.Remove(index + 1);
-                        }
-                        else idx_undeleted.Add(index);
-                    }
+                    // Удаляем из списка только успешно удалённые; остальные остаются помеченными
+                    foreach (Currency currency in marked)
+                        if (!undeletedIds.Contains(Convert.ToInt32(currency.Id)))
+                            _view.Currencies.Remove(currency);
 
                     if (undeletedIds.Count > 0)
                     {
-                        _view.SelectedRows = idx_undeleted;
                         _view.ShowMessage("Данные, которые не удалось удалить, остались помеченными.", "Информация");
                     }
 
@@ -183,9 +171,10 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
         public void OnItemDoubleClicked()
         {
             if (!_view.DialogMode) return;
-            if (_view.RowSel < 1) return;
+            int index = _view.CurrentIndex;
+            if (index < 0) return;
 
-            var selected = _view.Currencies[_view.RowSel - 1];
+            var selected = _view.Currencies[index];
             _view.CloseWithResult(selected);
         }
     }

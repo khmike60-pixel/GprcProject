@@ -53,7 +53,7 @@ namespace GrpcWinForms.Objects.Contragents.Components
                     {
                         SmartLib.SmartGrid grid = ((CompanyDropDownForm)Control).smart1;
 
-                        grid.DataSource = UpdateGridData(this.Text ?? string.Empty);
+                        grid.BindList(UpdateGridData(this.Text ?? string.Empty));
                     }
                     catch
                     {
@@ -119,7 +119,7 @@ namespace GrpcWinForms.Objects.Contragents.Components
                     return null;
 
                 dropDownForm.Contragents = result;
-                dropDownForm.smart1.DataSource = result;
+                dropDownForm.smart1.BindList(result);
                 return result;
             }
             catch (Exception ex)
@@ -173,7 +173,7 @@ namespace GrpcWinForms.Objects.Contragents.Components
             }
 
             SmartLib.SmartGrid grid = ((CompanyDropDownForm)Control).smart1;
-            grid.DataSource = UpdateGridData(Text);
+            grid.BindList(UpdateGridData(Text));
         }
 
 

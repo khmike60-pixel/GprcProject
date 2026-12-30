@@ -40,7 +40,7 @@ namespace GrpcWinForms.Objects.Currencies.Views
             set
             {
                 currencyRates = value;
-                gridCurrencies.DataSource = currencyRates;
+                gridCurrencies.BindList(currencyRates);
             }
         }
         public BindingList<Rate> Rates
@@ -49,7 +49,7 @@ namespace GrpcWinForms.Objects.Currencies.Views
             set
             {
                 rates = value;
-                gridRates.DataSource = rates;
+                gridRates.BindList(rates);
             }
         }
         public int RowCol => gridRates.Row - gridRates.Rows.Fixed;
@@ -59,13 +59,7 @@ namespace GrpcWinForms.Objects.Currencies.Views
         {
             get
             {
-                List<Rate> rates = new List<Rate>();
-                foreach (var row in gridRates.SelectedRows)
-                {
-                    Rate item = gridRates.Rows[row].DataSource as Rate;
-                    rates.Add(item);
-                }
-                return rates;
+                return gridRates.MarkedItems<Rate>();
             }
         }
         public List<int> SelectedRows
@@ -78,20 +72,20 @@ namespace GrpcWinForms.Objects.Currencies.Views
         public CurrencyRate GetSelectedCurrencyRate()
         {
             if (gridCurrencies.Row < gridCurrencies.Rows.Fixed) return null;
-            return gridCurrencies.Rows[gridCurrencies.Row].DataSource as CurrencyRate;
+            return gridCurrencies.ItemAt<CurrencyRate>(gridCurrencies.Row);
         }
 
         public Rate GetSelectedRate()
         {
             if (gridRates.Row < gridCurrencies.Rows.Fixed) return null;
-            return gridRates.Rows[gridRates.Row].DataSource as Rate;
+            return gridRates.ItemAt<Rate>(gridRates.Row);
         }
 
         public int GetRateId(int index)
         {
             if (index < gridRates.Rows.Fixed) return 0;
-            Rate rate = gridRates.Rows[index].DataSource as Rate;
-            return rate.RateId;
+            Rate rate = gridRates.ItemAt<Rate>(index);
+            return rate?.RateId ?? 0;
         }
 
         public void SetBusy(bool busy)
@@ -117,7 +111,8 @@ namespace GrpcWinForms.Objects.Currencies.Views
 
         private void gridCurrencies_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            CurrencyRate currencyRate = (CurrencyRate)(gridCurrencies.Rows[e.Row].DataSource);
+            CurrencyRate currencyRate = gridCurrencies.ItemAt<CurrencyRate>(e.Row);
+            if (currencyRate == null) return;
             switch (gridCurrencies.Cols[e.Col].Name)
             {
                 case "DecimalRate":
@@ -144,7 +139,8 @@ namespace GrpcWinForms.Objects.Currencies.Views
         private void gridRates_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
 
-            Rate rate = (Rate)(gridRates.Rows[e.Row].DataSource);
+            Rate rate = gridRates.ItemAt<Rate>(e.Row);
+            if (rate == null) return;
             switch (gridRates.Cols[e.Col].Name)
             {
                 case "Rate":
@@ -186,7 +182,8 @@ namespace GrpcWinForms.Objects.Currencies.Views
 
         private void gridRates_LeaveEdit(object sender, C1.Win.FlexGrid.RowColEventArgs e)
         {
-            Rate rate = gridRates.Rows[e.Row].DataSource as Rate;
+            Rate rate = gridRates.ItemAt<Rate>(e.Row);
+            if (rate == null) return;
             switch (gridRates.Cols[e.Col].Name)
             {
                 case "DateRate":

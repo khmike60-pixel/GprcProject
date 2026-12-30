@@ -79,7 +79,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
 
                 BindingList<Contragent> contragents = new BindingList<Contragent>(response.Contragents);
-                smartGrid1.DataSource = contragents;
+                smartGrid1.BindList(contragents);
                 loaderContragent.HideLoader();
             }
             catch (Exception ex)
@@ -106,7 +106,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
             {
                 int row = smartGrid1.Row; 
                 if (row < smartGrid1.Rows.Fixed) return;
-                selectedItem = smartGrid1.Rows[row].DataSource as Contragent;
+                selectedItem = smartGrid1.ItemAt<Contragent>(row);
 
                 this.DialogResult = DialogResult.OK;
                 this.Close();

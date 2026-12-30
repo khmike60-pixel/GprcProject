@@ -38,7 +38,7 @@ namespace GrpcWinForms.Objects.Employees.Forms
                     GrpcClients.GrpcClients.Employee.ListEmployeeAsync(request).ResponseAsync);
 
                 employees = new BindingList<Employee>(response.Employees);
-                smartGrid.DataSource = employees;
+                smartGrid.BindList(employees);
             }
             catch (Exception ex)
             {
@@ -54,8 +54,8 @@ namespace GrpcWinForms.Objects.Employees.Forms
         private void smartGrid_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
             int row = e.Row;
-            Employee emp = smartGrid.Rows[row].DataSource as Employee;
-            if (e.Row < smartGrid.Rows.Fixed || e.Row >= smartGrid.Rows.Count)
+            Employee emp = smartGrid.ItemAt<Employee>(row);
+            if (emp == null)
                 return;
             switch (smartGrid.Cols[e.Col].Name)
             {
@@ -77,7 +77,7 @@ namespace GrpcWinForms.Objects.Employees.Forms
         {
             if (!DialogMode) return;
             int row = smartGrid.Row;
-            Employee employee = smartGrid.Rows[row].DataSource as Employee;
+            Employee employee = smartGrid.ItemAt<Employee>(row);
             DialogResult = DialogResult.OK;
             Close();
 

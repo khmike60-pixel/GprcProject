@@ -70,7 +70,8 @@ begin
          WHERE r.Basis_Id = p_doc_id AND r.DocumentType_Id = v_in_type AND s.DocumentStatus_Code = 'CONFIRMED';
         IF v_in_id IS NOT NULL THEN
           CALL hubtrade.Doc__ApplyStatus(v_in_id, v_in_type, hubtrade.Doc__BaseStatusId(v_in_type, 'CANCELLED'),
-                                         p_date, NULL, 1, p_user_id, p_user_by);
+                                         IF(v_to_code = 'DRAFT', NOW(), p_date),     -- дата черновика — дата документа
+                                         NULL, 1, p_user_id, p_user_by);
         END IF;
       END IF;
     ELSEIF v_type_code = 'Order_TransferIn' AND v_to_code IN ('EXECUTED', 'REJECTED') THEN

@@ -36,11 +36,11 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
         public PermissionManager.PermissionManager PermissionManager { get; private set; }
 
         /// <summary> Вернет true если текущая позиция таблице ролей находится на валидной записи. </summary>
-        private bool _isRoleModelSelected => RolesGrid.DataSource != null && RolesGrid.Row > 0;
+        private bool _isRoleModelSelected => _currentRoleModel != null;
 
         /// <summary> Возвращает текущую выбранную модель роли из таблицы ролей, или null в противном случае. </summary>
         private RoleModel _currentRoleModel =>
-            _isRoleModelSelected ? RolesGrid.Rows[RolesGrid.Row].Node.Key as RoleModel : null;
+            RolesGrid.ItemAt<RoleModel>(RolesGrid.Row);
 
         /// <summary> Возвращает ID модели выбранной роли, или -1 в противном случае. </summary>
         public int CurrentRoleModelId
@@ -100,7 +100,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
         public void RefreshRolesData(IEnumerable<RoleModel> data, RoleModel selectedModel = null)
         {
             RolesGrid.BeginUpdate();
-            RolesGrid.DataSource = data;
+            RolesGrid.BindList(data);
             RolesGrid.EndUpdate();
 
             //if (selectedModel != null)
@@ -135,7 +135,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
         private void DeleteRole_Click(object sender, EventArgs e)
         {
             if (_isRoleModelSelected)
-                OnDeleteRole?.Invoke(GetModelRow(RolesGrid, RolesGrid.Row));
+                OnDeleteRole?.Invoke(_currentRoleModel);
         }
 
         private void RefreshRoles_Click(object sender, EventArgs e) =>
@@ -146,6 +146,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
 
         private void ApproveRole_Click(object sender, EventArgs e)
         {
+            if (!_isRoleModelSelected) return;
             var newRole = _currentRoleModel;
             newRole.IsApproved = !_currentRoleModel.IsApproved;
             OnEditRole?.Invoke(newRole);
@@ -153,6 +154,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
 
         private void CheckRole_Click(object sender, EventArgs e)
         {
+            if (!_isRoleModelSelected) return;
             if (_currentRoleModel.IsApproved)
             {
                 MessageBox.Show("Роль уже утверждена!", "Ошибка редактирования", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -176,7 +178,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             // It also fires while painting cells, in order to support drawing the editor's drop-down buttons.
             // The C1FlexGridBase.StartEdit event fires only when the grid is about to enter edit mode.
 
-            if (_currentRoleModel.IsApproved || _currentRoleModel.IsChecked)
+            if (_currentRoleModel is { } role && (role.IsApproved || role.IsChecked))
             {
                 MessageBox.Show("Роль проверена или утверждена!", "Ошибка редактирования",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -186,7 +188,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
 
         private void RolesGrid_AfterEdit(object sender, RowColEventArgs e)
         {
-            OnEditRole?.Invoke(_currentRoleModel);
+            if (_isRoleModelSelected) OnEditRole?.Invoke(_currentRoleModel);
         }
 
         private void RolesGrid_DoubleClick(object sender, EventArgs e)
@@ -207,7 +209,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             // It also fires while painting cells, in order to support drawing the editor's drop-down buttons.
             // The C1FlexGridBase.StartEdit event fires only when the grid is about to enter edit mode.
 
-            if (_currentRoleModel.IsApproved || _currentRoleModel.IsChecked)
+            if (_currentRoleModel is { } role && (role.IsApproved || role.IsChecked))
             {
                 MessageBox.Show("Роль проверена или утверждена!", "Ошибка редактирования",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -244,11 +246,5 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             OnEditRoleRight?.Invoke(CurrentRoleModelId, currentModel, rightValue);
         }
         #endregion
-
-        private RoleModel GetModelRow(SmartGrid grid, int row)
-        {
-            return grid.Rows[row].Node.Key as RoleModel;
-        }
-
     }
 }

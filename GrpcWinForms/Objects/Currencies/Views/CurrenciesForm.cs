@@ -31,8 +31,10 @@ namespace GrpcWinForms.Objects.Currencies.Views
         // ICurrenciesView implementation
         public bool IncludeInvisible => checkIncludeInvisible.Checked;
         public string CurrencyAbbrev => textAbbrev.Text;
-        BindingList<Currency> ICurrenciesView.Currencies { get => currencies; set { currencies = value; gridCurrencies.DataSource = currencies; } }
+        BindingList<Currency> ICurrenciesView.Currencies { get => currencies; set { currencies = value; gridCurrencies.BindList(currencies); } }
         public int RowSel => gridCurrencies.RowSel;
+        public int CurrentIndex => gridCurrencies.IndexOfRow(currencies, gridCurrencies.RowSel);
+        public IList<Currency> CheckedCurrencies => gridCurrencies.MarkedItems<Currency>();
         public IList<int> SelectedRows
         {
             get

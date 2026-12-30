@@ -514,17 +514,9 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             if (mode != LinePlaceMode.None) LoadPlaces(warehouseId);
         }
 
-        /// <summary>
-        /// Место в строках: отбора — в ордерах отгрузки, списания и отгрузки на другой склад,
-        /// приёмки — в ордерах приёма, оприходования и приёма с другого склада; в заявках, брони и акте — нет.
-        /// </summary>
+        /// <summary>Место в строках по виду документа (у ордера — по представлению).</summary>
         private static LinePlaceMode PlaceModeOf(WhDocument document) =>
-            (document.View ?? document.Type)?.Code switch
-            {
-                "Order_Output" or "Order_WriteOff" or "Order_TransferOut" => LinePlaceMode.From,
-                "Order_Input" or "Order_Surplus" or "Order_TransferIn" => LinePlaceMode.To,
-                _ => LinePlaceMode.None
-            };
+            LinePlaceModes.Of((document.View ?? document.Type)?.Code);
 
         /// <summary>До исполнения: черновик, подтверждён, исполняется.</summary>
         private static bool IsBeforeExecution(WhDocument document) =>

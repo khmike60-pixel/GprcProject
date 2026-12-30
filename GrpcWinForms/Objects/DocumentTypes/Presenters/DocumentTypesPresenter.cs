@@ -155,13 +155,14 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
         }
 
         /// <summary>
-        /// Узел уже перенесён в гриде. Если сервер отказал, показываем причину и перечитываем дерево.
+        /// Узел уже перенесён в гриде; после сохранения обновляются пути ветки. Если сервер отказал, показываем причину и перечитываем дерево.
         /// </summary>
         private async Task MoveAsync(int id, int newParentId)
         {
             try
             {
-                await repository.MoveAsync(id, newParentId);
+                DocumentType moved = await repository.MoveAsync(id, newParentId);
+                view.UpdateMoved(TreeDocumentType.From(moved));
             }
             catch (Exception ex)
             {

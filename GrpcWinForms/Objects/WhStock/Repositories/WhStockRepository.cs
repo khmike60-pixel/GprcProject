@@ -15,16 +15,21 @@ namespace GrpcWinForms.Objects.WhStock.Repositories
     public static class WhStockRepository
     {
         /// <summary>
-        /// Остатки на конец дня date; null или сегодня — сейчас.
+        /// Остатки на начало и конец периода и обороты за него; дни from и to входят в период.
+        /// Операции позже текущего момента сервер не учитывает.
         /// locationId — склад или место с вложенными (0 — все склады);
-        /// onlyPresent — только товары с остатком или бронью, иначе весь каталог.
+        /// onlyPresent — только товары с остатком, бронью или движением за период, иначе весь каталог.
         /// </summary>
-        public static async Task<List<WhStockRow>> ListAsync(DateTime? date, int locationId, string name, bool onlyPresent)
+        public static async Task<List<WhStockRow>> ListAsync(DateTime from, DateTime to, int locationId, string name, bool onlyPresent)
         {
-            var request = new ListWhStockRequest { LocationId = locationId, NameCode = name, OnlyPresent = onlyPresent };
-            if (date is DateTime day && day.Date < DateTime.Today)
-                request.Date = Timestamp.FromDateTime(
-                    DateTime.SpecifyKind(day.Date.AddDays(1).AddSeconds(-1), DateTimeKind.Local).ToUniversalTime());
+            var request = new ListWhStockRequest
+            {
+                LocationId = locationId,
+                NameCode = name,
+                OnlyPresent = onlyPresent,
+                DateFrom = ToTimestamp(from.Date),
+                DateTo = ToTimestamp(to.Date.AddDays(1).AddSeconds(-1))
+            };
             ListWhStockResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.WhDocument.ListWhStockAsync(request).ResponseAsync);
             Check(response.Result, "сервер не вернул остатки");
@@ -37,6 +42,10 @@ namespace GrpcWinForms.Objects.WhStock.Repositories
                 ProducerCode = i.ProducerCode,
                 UnitName = i.Unit,
                 ParentId = i.ParentId,
+                BeginStockQty = MyConvert.ToDecimal(i.BeginStockQty),
+                BeginReservedQty = response.HasReserved ? MyConvert.ToDecimal(i.BeginReservedQty) : null,
+                IncomeQty = MyConvert.ToDecimal(i.IncomeQty),
+                OutcomeQty = MyConvert.ToDecimal(i.OutcomeQty),
                 StockQty = MyConvert.ToDecimal(i.StockQty),
                 ReservedQty = response.HasReserved ? MyConvert.ToDecimal(i.ReservedQty) : null
             }).ToList();
@@ -84,6 +93,9 @@ namespace GrpcWinForms.Objects.WhStock.Repositories
                 Name = l.Name
             }).ToList();
         }
+
+        private static Timestamp ToTimestamp(DateTime local) =>
+            Timestamp.FromDateTime(DateTime.SpecifyKind(local, DateTimeKind.Local).ToUniversalTime());
 
         private static void Check(Result? result, string defaultMessage)
         {

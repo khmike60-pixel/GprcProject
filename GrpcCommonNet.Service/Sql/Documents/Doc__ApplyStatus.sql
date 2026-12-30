@@ -15,6 +15,8 @@ begin
 --   * Переход должен быть в documentstatus_transitions для представления;
 --     системный (Is_System = 1) — только при p_is_system = 1.
 --   * Дата: не позже текущего момента и не раньше даты текущего статуса.
+--     У категории DRAFT дата всегда равна дате документа, p_date не
+--     учитывается и эти проверки не действуют.
 --   * Категория REJECTED от пользователя — причина обязательна.
 --   * Пишет статус в реестр и строку истории. Своей транзакции нет.
 -- Используется: Doc_SetStatus, обработчики (WhDoc__OnStatus)
@@ -24,12 +26,18 @@ begin
   DECLARE v_view_base INT;
   DECLARE v_from      INT;
   DECLARE v_from_date DATETIME;
+  DECLARE v_from_code VARCHAR(30);
   DECLARE v_to_code   VARCHAR(30);
+  DECLARE v_doc_date  DATE;
   DECLARE v_date      DATETIME DEFAULT IFNULL(p_date, NOW());
   DECLARE v_msg       VARCHAR(255);
 
-  SELECT r.DocumentType_Id, r.DocumentStatus_Id, r.Status_Date INTO v_type, v_from, v_from_date
-    FROM hubtrade.doc_registry r WHERE r.Doc_Id = p_doc_id FOR UPDATE;
+  SELECT r.DocumentType_Id, r.DocumentStatus_Id, r.Status_Date, r.Doc_Date, s.DocumentStatus_Code
+    INTO v_type, v_from, v_from_date, v_doc_date, v_from_code
+    FROM hubtrade.doc_registry r
+    JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
+   WHERE r.Doc_Id = p_doc_id
+     FOR UPDATE;
   IF v_type IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Документ не найден';
   END IF;
@@ -64,11 +72,14 @@ begin
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
 
-  IF v_date > NOW() THEN
+  IF v_to_code = 'DRAFT' THEN
+    SET v_date = v_doc_date;
+  ELSEIF v_date > NOW() THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Дата статуса позже текущего момента';
-  END IF;
-  IF v_date < v_from_date THEN
-    SET v_msg = CONCAT('Дата статуса раньше даты текущего статуса (', DATE_FORMAT(v_from_date, '%d.%m.%Y %H:%i'), ')');
+  ELSEIF v_date < v_from_date THEN
+    SET v_msg = IF(v_from_code = 'DRAFT',
+                   CONCAT('Дата статуса раньше даты документа (', DATE_FORMAT(v_from_date, '%d.%m.%Y'), ')'),
+                   CONCAT('Дата статуса раньше даты текущего статуса (', DATE_FORMAT(v_from_date, '%d.%m.%Y %H:%i'), ')'));
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
   END IF;
   IF v_to_code = 'REJECTED' AND IFNULL(p_is_system, 0) = 0 AND IFNULL(TRIM(p_reason), '') = '' THEN

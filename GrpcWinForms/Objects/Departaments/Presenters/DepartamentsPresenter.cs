@@ -174,15 +174,8 @@ namespace GrpcWinForms.Objects.Departaments.Presenters
                 else
                 {
                     // Удаление множества
-                    var ids = _view.SelectedRows.Select(i => i).ToList();
-                    var idList = new List<int>();
-                    foreach (var r in ids)
-                    {
-                        // предполагаем, что индекс строки соответствует индексу в списке (как раньше)
-                        // если нет — логика может быть скорректирована
-                        if (r - 1 >= 0 && r - 1 < _departments.Count)
-                            idList.Add(_departments[r - 1].Id);
-                    }
+                    List<Department> marked = _view.CheckedDepartments.ToList();
+                    List<int> idList = marked.Select(d => d.Id).ToList();
 
                     var request = new DeleteIdsDepartmentRequest();
                     request.Ids.AddRange(idList);
@@ -190,12 +183,11 @@ namespace GrpcWinForms.Objects.Departaments.Presenters
                     var response = await GrpcRetry.CallAsync(() =>
                         GrpcClients.GrpcClients.Department.DeleteIdsDepartmentAsync(request).ResponseAsync);
 
-                    var undelIds = response.UndeletedIds.Select(i => Convert.ToInt32(i)).ToList();
-
+                    // Удаляем из списка только удалённые на сервере; остальные остаются помеченными
                     _view.BeginUpdate();
-                    // Восстанавливаем список, удаляем те, что удалось
-                    var remaining = _departments.Where(d => !response.UndeletedIds.Contains(d.Id)).ToList();
-                    _view.Departments = new BindingList<Department>(remaining);
+                    foreach (Department department in marked)
+                        if (!response.UndeletedIds.Contains(department.Id))
+                            _departments.Remove(department);
                     _view.EndUpdate();
 
                     if (response.Result.Status != Status.Ok)

@@ -27,7 +27,7 @@ namespace GrpcWinForms.Objects.Applications
             get
             {
                 if (smartGrid1.RowSel >= smartGrid1.Rows.Fixed)
-                    return (Application)smartGrid1.Rows[smartGrid1.Row].DataSource;
+                    return smartGrid1.ItemAt<Application>(smartGrid1.Row);
                 else
                     return null;
             }
@@ -41,7 +41,7 @@ namespace GrpcWinForms.Objects.Applications
                 var list = new List<Application>();
                 foreach (int i in smartGrid1.SelectedRows)
                 {
-                    list.Add((Application)smartGrid1.Rows[i].DataSource);
+                    list.Add(smartGrid1.ItemAt<Application>(i));
                 }
                 return list;
             }
@@ -56,7 +56,7 @@ namespace GrpcWinForms.Objects.Applications
             set
             {
                 applications = value ?? new BindingList<Application>();
-                smartGrid1.DataSource = applications;
+                smartGrid1.BindList(applications);
             }
         }
 
@@ -93,7 +93,7 @@ namespace GrpcWinForms.Objects.Applications
         public Application GetApplicationAtRow(int row)
         {
             if (row < smartGrid1.Rows.Fixed || row >= smartGrid1.Rows.Count) return null;
-            return smartGrid1.Rows[row].DataSource as Application;
+            return smartGrid1.ItemAt<Application>(row);
         }
 
         public int GetIdAtRow(int row)
@@ -109,37 +109,33 @@ namespace GrpcWinForms.Objects.Applications
 
         public void SetRow(int row) => smartGrid1.Row = row;
 
+        /// <summary>Индекс в списке по номеру строки данных грида (при сортировке они не совпадают).</summary>
+        private int ListIndex(int index) => smartGrid1.IndexOfRow(applications, index + smartGrid1.Rows.Fixed);
+
         public void InsertApplicationAt(int index, Application app)
         {
-            if (index < 0) index = 0;
-            if (index > applications.Count) index = applications.Count;
-            applications.Insert(index, app);
+            int at = ListIndex(index);
+            applications.Insert(at < 0 ? 0 : at, app);
         }
 
         public void ReplaceApplicationAt(int index, Application app)
         {
-            if (index < 0 || index >= applications.Count) return;
-            applications[index] = app;
+            int at = ListIndex(index);
+            if (at >= 0) applications[at] = app;
         }
 
         public void RemoveAt(int index)
         {
-            if (index < 0 || index >= applications.Count) return;
-            applications.RemoveAt(index);
+            int at = ListIndex(index);
+            if (at >= 0) applications.RemoveAt(at);
         }
 
         public void RemoveApplicationsByIds(IList<int> ids)
         {
             if (ids == null || ids.Count == 0) return;
             var toRemove = applications.Where(a => ids.Contains(a.Id)).ToList();
-            var ndxRemove = toRemove.Select(a => applications.IndexOf(a)).Where(idx => idx >= 0).ToList();
-            ndxRemove.Sort();
-            for(int i = ndxRemove.Count - 1; i >= 0; i--)
-                ndxRemove.RemoveAt(i);
             foreach (var item in toRemove)
-                applications.Remove(item);
-            smartGrid1.SelectedRows.Clear();
-            smartGrid1.SelectedRows.AddRange(ndxRemove);
+                applications.Remove(item);           // неудалённые остаются помеченными
         }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(text, caption);

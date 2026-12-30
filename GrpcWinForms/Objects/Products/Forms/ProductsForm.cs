@@ -232,8 +232,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
                 if (request != productsRequest) return;
 
-                gridProducts.SelectedRows?.Clear();
-                gridProducts.DataSource = new C1DataCollectionBindingList(new C1DataCollection<Product>(products));
+                gridProducts.BindList(products);
 
                 // После перехода к узлу товара — снова встать на этот товар
                 if (pendingProductId > 0)

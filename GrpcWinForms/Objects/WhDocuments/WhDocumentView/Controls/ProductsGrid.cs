@@ -13,6 +13,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
     /// строки, перечитанные из БД (SetLines).
     /// «Новая строка» — выбор товаров из каталога (можно несколько помеченных сразу);
     /// наименование, кол-во, цена и % НДС правятся в ячейках, суммы пересчитываются.
+    /// Он же — нижняя панель списка документов: только просмотр, без кнопок (ShowToolbar = false).
     /// </summary>
     public partial class ProductsGrid : UserControl
     {
@@ -21,6 +22,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         private object? valueBeforeEdit;
         private LinePlaceMode placeMode;
         private bool placesEditable;
+        private bool showToolbar = true;
         private List<Location> places = new();             // места хранения склада для выбора в колонке места
 
         /// <summary>Колонки мест хранения (привязаны к WhDocumentLineRow.PlaceFromId / PlaceToId).</summary>
@@ -80,6 +82,18 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             }
         }
 
+        /// <summary>Показывать кнопки над гридом (в списке документов они не нужны).</summary>
+        [DefaultValue(true)]
+        public bool ShowToolbar
+        {
+            get => showToolbar;
+            set
+            {
+                showToolbar = value;
+                toolStrip1.Visible = value;
+            }
+        }
+
         public ProductsGrid()
         {
             InitializeComponent();
@@ -104,7 +118,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             AddPlaceColumn(PlaceFromColumn, "Место отбора");
             AddPlaceColumn(PlaceToColumn, "Место приёмки");
 
-            grid.DataSource = rows;
+            grid.BindList(rows);
             grid.StartEdit += (s, e) => valueBeforeEdit = grid[e.Row, e.Col];
             grid.ValidateEdit += Grid_ValidateEdit;
             grid.AfterEdit += Grid_AfterEdit;
@@ -118,20 +132,23 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
         #region Данные
 
-        /// <summary>Показывает строки (копии); текущая строка и колонка по возможности сохраняются.</summary>
+        /// <summary>Показывает строки (копии); текущая строка и колонка по возможности сохраняются. Порядок — по номеру строки.</summary>
         public void SetLines(IEnumerable<WhDocumentLine>? lines)
         {
             int row = grid.Row, col = grid.Col;
+            int lineId = CurrentRow?.Line.Id ?? 0;
             rows = new BindingList<WhDocumentLineRow>(
                 (lines ?? Enumerable.Empty<WhDocumentLine>())
                     .OrderBy(l => l.Order)
                     .Select(l => new WhDocumentLineRow(l.Clone()))
                     .ToList());
-            grid.DataSource = rows;
-            grid.SelectedRows?.Clear();
+            grid.BindList(rows);
             UpdatePlaceMaps();                                  // места строк могут быть вне загруженного списка
 
             if (rows.Count == 0) return;
+            // Порядок строк мог быть другим (сортировка): ищем прежнюю строку по id, иначе — то же место
+            int sameLine = lineId > 0 ? grid.RowOf(rows.FirstOrDefault(r => r.Line.Id == lineId)) : -1;
+            if (sameLine >= 0) row = sameLine;
             row = Math.Clamp(row, grid.Rows.Fixed, grid.Rows.Fixed + rows.Count - 1);
             col = Math.Clamp(col, grid.Cols.Fixed, grid.Cols.Count - 1);
             grid.Select(row, col);
@@ -201,7 +218,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             var marked = new List<WhDocumentLineRow>();
             if (grid.SelectedRows != null)
                 foreach (int r in grid.SelectedRows)
-                    if (r >= grid.Rows.Fixed && r < grid.Rows.Count && grid.Rows[r].DataSource is WhDocumentLineRow row)
+                    if (r >= grid.Rows.Fixed && r < grid.Rows.Count && grid.ItemAt<WhDocumentLineRow>(r) is { } row)
                         marked.Add(row);
             if (marked.Count == 0 && CurrentRow != null) marked.Add(CurrentRow);
             if (marked.Count == 0) { ShowError("Выберите или пометьте строки."); return; }
@@ -221,7 +238,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
         private void Grid_AfterEdit(object? sender, RowColEventArgs e)
         {
-            if (e.Row < grid.Rows.Fixed || grid.Rows[e.Row].DataSource is not WhDocumentLineRow row) return;
+            if (e.Row < grid.Rows.Fixed || grid.ItemAt<WhDocumentLineRow>(e.Row) is not { } row) return;
             if (Equals(valueBeforeEdit, grid[e.Row, e.Col])) return;           // значение не изменилось
 
             string[]? fields = grid.Cols[e.Col].Name switch
@@ -268,7 +285,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
         private WhDocumentLineRow? CurrentRow =>
             grid.Row >= grid.Rows.Fixed && grid.Row < grid.Rows.Count
-                ? grid.Rows[grid.Row].DataSource as WhDocumentLineRow
+                ? grid.ItemAt<WhDocumentLineRow>(grid.Row)
                 : null;
 
         /// <summary>Число в текущей культуре; разделитель дроби — точка или запятая.</summary>
@@ -357,6 +374,22 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         From,
         /// <summary>Место приёмки (склад-получатель).</summary>
         To
+    }
+
+    /// <summary>Место хранения в строках по виду документа — одно правило для формы документа и для списка.</summary>
+    public static class LinePlaceModes
+    {
+        /// <summary>
+        /// Место отбора — в ордерах отгрузки, списания и отгрузки на другой склад, приёмки — в ордерах приёма,
+        /// оприходования и приёма с другого склада; в заявках, брони и акте — нет.
+        /// </summary>
+        /// <param name="typeCode">Код представления (ордера), а если его нет — типа документа.</param>
+        public static LinePlaceMode Of(string? typeCode) => typeCode switch
+        {
+            "Order_Output" or "Order_WriteOff" or "Order_TransferOut" => LinePlaceMode.From,
+            "Order_Input" or "Order_Surplus" or "Order_TransferIn" => LinePlaceMode.To,
+            _ => LinePlaceMode.None
+        };
     }
 
     /// <summary>Строки документа для события грида (новые строки или строки к удалению).</summary>

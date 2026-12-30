@@ -36,7 +36,7 @@ namespace GrpcWinForms.Objects.Users.Forms
             {
                 smartGrid.SelectedRows?.Clear();
                 users = value;
-                smartGrid.DataSource = users;
+                smartGrid.BindList(users);
             }
         }
 
@@ -46,7 +46,7 @@ namespace GrpcWinForms.Objects.Users.Forms
             {
                 int row = smartGrid.Row;
                 if (row < smartGrid.Rows.Fixed || row >= smartGrid.Rows.Count) return null;
-                return smartGrid.Rows[row].DataSource as User;
+                return smartGrid.ItemAt<User>(row);
             }
         }
 
@@ -54,16 +54,7 @@ namespace GrpcWinForms.Objects.Users.Forms
         {
             get
             {
-                var result = new List<User>();
-                if (smartGrid.SelectedRows == null) return result;
-
-                foreach (int row in smartGrid.SelectedRows)
-                {
-                    if (row < smartGrid.Rows.Fixed || row >= smartGrid.Rows.Count) continue;
-                    if (smartGrid.Rows[row].DataSource is User user)
-                        result.Add(user);
-                }
-                return result;
+                return smartGrid.MarkedItems<User>();
             }
         }
 
@@ -127,7 +118,7 @@ namespace GrpcWinForms.Objects.Users.Forms
 
             if (DialogMode)
             {
-                selectedItem = smartGrid.Rows[row].DataSource as User;
+                selectedItem = smartGrid.ItemAt<User>(row);
                 ItemDoubleClicked?.Invoke(this, EventArgs.Empty);
             }
             else
@@ -138,7 +129,7 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         private void smartGrid_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            if (smartGrid.Rows[e.Row].DataSource is not User user) return;
+            if (smartGrid.ItemAt<User>(e.Row) is not { } user) return;
 
             switch (smartGrid.Cols[e.Col].Name)
             {

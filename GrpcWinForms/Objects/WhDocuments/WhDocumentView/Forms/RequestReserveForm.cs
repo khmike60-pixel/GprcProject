@@ -52,8 +52,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnRevertStatus.Click += (s, e) => RevertStatusClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
-            foreach (Control control in new Control[] { tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment })
-                control.TextChanged += (s, e) => HeaderChanged?.Invoke(this, EventArgs.Empty);
+            HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
+                tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
 
         }
 
@@ -67,7 +67,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public DateTime? DocumentDate
         {
-            get => tbDate.Value is DateTime d ? d.Date : null;
+            get => HeaderFields.DateOf(tbDate)?.Date;
             set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
@@ -88,13 +88,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public DateTime? ReserveDateFrom
         {
-            get => dtReserveDateFrom.Value is DateTime d ? d.Date : null;
+            get => HeaderFields.DateOf(dtReserveDateFrom)?.Date;
             set => dtReserveDateFrom.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
         public DateTime? ReserveDateTo
         {
-            get => dtReserveDateTo.Value is DateTime d ? d.Date : null;
+            get => HeaderFields.DateOf(dtReserveDateTo)?.Date;
             set => dtReserveDateTo.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 

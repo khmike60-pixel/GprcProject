@@ -42,7 +42,7 @@ namespace GrpcWinForms.Objects.Units.Forms
         public void SetUnitsSource(BindingList<Unit> units)
         {
             this.units = units;
-            smartGrid.DataSource = units;
+            smartGrid.BindList(units);
         }
 
         public void ShowMessage(string message) => MessageBox.Show(message);
@@ -58,9 +58,13 @@ namespace GrpcWinForms.Objects.Units.Forms
         public void BeginGridUpdate() => smartGrid.BeginUpdate();
         public void EndGridUpdate() => smartGrid.EndUpdate();
         public void SetSelectedRows(IList<int> rows) => smartGrid.SelectedRows = rows is List<int> list ? list : new List<int>(rows);
-        public void RemoveAt(int index) => units.RemoveAt(index);
-        public void InsertAt(int index, Unit unit) => units.Insert(index, unit);
-        public void UpdateAt(int index, Unit unit) => units[index] = unit;
+        // index — индекс в списке units (не номер строки грида: при сортировке они не совпадают)
+        public void RemoveAt(int index) { if (index >= 0 && index < units.Count) units.RemoveAt(index); }
+        public void InsertAt(int index, Unit unit) => units.Insert(Math.Clamp(index, 0, units.Count), unit);
+        public void UpdateAt(int index, Unit unit) { if (index >= 0 && index < units.Count) units[index] = unit; }
+
+        /// <summary>Индекс в списке записи текущей строки; -1 — строка не выбрана.</summary>
+        private int CurrentIndex => smartGrid.IndexOfRow(units, smartGrid.RowSel);
 
         private void toolStripButtonRefresh_Click(object sender, EventArgs e)
         {
@@ -75,7 +79,7 @@ namespace GrpcWinForms.Objects.Units.Forms
 
                 if (form.ShowDialog() == DialogResult.OK)
                 {
-                    int insertIndex = smartGrid.RowSel - smartGrid.Rows.Fixed;
+                    int insertIndex = CurrentIndex;
                     await _presenter.CreateUnitAsync(form.EditUnit, insertIndex);
                     // восстановление выбора
                     smartGrid.Row = smartGrid.RowSel;
@@ -86,7 +90,8 @@ namespace GrpcWinForms.Objects.Units.Forms
 
         private async void toolStripButtonEdit_Click(object sender, EventArgs e)
         {
-            int rowselIndex = smartGrid.RowSel - smartGrid.Rows.Fixed;
+            int rowselIndex = CurrentIndex;
+            if (rowselIndex < 0) return;
             Unit unit = units[rowselIndex];
 
             using (var form = new UnitForm())
@@ -104,7 +109,8 @@ namespace GrpcWinForms.Objects.Units.Forms
 
         private async void toolStripButtonDelete_Click(object sender, EventArgs e)
         {
-            int rowselIndex = smartGrid.RowSel - smartGrid.Rows.Fixed;
+            int rowselIndex = CurrentIndex;
+            if (rowselIndex < 0) return;
             Unit unit = units[rowselIndex];
 
             if (smartGrid.SelectedRows.Count == 0)
@@ -132,10 +138,8 @@ namespace GrpcWinForms.Objects.Units.Forms
                 var result = MessageBox.Show($"Удалить все отмеченные записи ({smartGrid.SelectedRows.Count})?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (result == DialogResult.Yes)
                 {
-                    var oldList = new List<int>();
-                    oldList.AddRange(smartGrid.SelectedRows);
-                    var ids = new List<int>();
-                    foreach (var index in oldList) ids.Add(Convert.ToInt32(smartGrid.Rows[index]["Id"]));
+                    List<Unit> marked = smartGrid.MarkedItems<Unit>();
+                    List<int> ids = marked.Select(u => u.Id).ToList();
 
                     var response = await _presenter.DeleteIdsUnitAsync(ids);
                     if (response == null)
@@ -144,9 +148,10 @@ namespace GrpcWinForms.Objects.Units.Forms
                     var undelIds = new List<int>();
                     foreach (var item in response.UndeletedIds) undelIds.Add(Convert.ToInt32(item));
 
+                    // Удаляем из списка только удалённые на сервере; остальные остаются помеченными
                     BeginGridUpdate();
-                    List<int> testList = Utils.UndeleteList<Unit>((C1FlexGrid)smartGrid, units, undelIds, smartGrid.SelectedRows, "Id");
-                    SetSelectedRows(testList);
+                    foreach (Unit item in marked.Where(u => !undelIds.Contains(u.Id)))
+                        units.Remove(item);
                     EndGridUpdate();
 
                     if (response.Result.Status != Status.Ok)

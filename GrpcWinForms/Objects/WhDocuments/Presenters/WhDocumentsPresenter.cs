@@ -5,6 +5,7 @@ using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.DocumentTypes.Repositories;
 using GrpcWinForms.Objects.WhDocuments.Models;
+using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
 using GrpcWinForms.Objects.WhDocuments.Views;
 using GrpcWinForms.Objects.WhDocuments.WhDocumentView;
@@ -167,17 +168,22 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         {
             WhDocument? current = _view.CurrentDocument;
             int id = current?.Id ?? 0;
-            if (!force && id == _linesDocumentId) return;
+            if (!force && id == _linesDocumentId)
+            {
+                ShowLinePlaces();                // заявка и её ордер — один документ, но место показывается только в ордере
+                return;
+            }
             _linesDocumentId = id;
 
             int request = ++_linesRequest;
             if (id <= 0)
             {
-                _view.Lines = new System.ComponentModel.BindingList<WhDocumentLineRow>();
+                _view.ShowLines(Array.Empty<WhDocumentLine>());
                 return;
             }
 
-            Utils.SetBusy(true, _view);
+            // Своя занятость у каждого запроса: прерванный (устаревший) тоже её освобождает
+            IDisposable busy = Utils.Busy(_view);
             try
             {
                 WhDocument document = await WhDocumentsRepository.GetAsync(id);
@@ -188,20 +194,29 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             {
                 if (request != _linesRequest) return;
                 _linesDocumentId = -1;           // повторный переход на строку повторит запрос
-                _view.Lines = new System.ComponentModel.BindingList<WhDocumentLineRow>();
-                Utils.SetBusy(false, _view);
+                _view.ShowLines(Array.Empty<WhDocumentLine>());
+                busy.Dispose();
                 _view.ShowMessage("Ошибка при получении строк документа: " + ex.Message, "Складские документы");
             }
             finally
             {
-                if (request == _linesRequest) Utils.SetBusy(false, _view);
+                busy.Dispose();
             }
         }
 
         private void ShowLines(WhDocument document)
         {
-            _view.Lines = new System.ComponentModel.BindingList<WhDocumentLineRow>(
-                document.Lines.OrderBy(l => l.Order).Select(l => new WhDocumentLineRow(l)).ToList());
+            _view.ShowLines(document.Lines);
+            ShowLinePlaces();
+        }
+
+        /// <summary>Колонка места хранения — по текущей строке списка, как в форме этого документа.</summary>
+        private void ShowLinePlaces()
+        {
+            WhDocument? current = _view.CurrentDocument;
+            DocumentType? type = current?.View ?? current?.Type;
+            string? code = _documentTypes.FirstOrDefault(t => t.Id == type?.Id)?.Code ?? type?.Code;
+            _view.LinePlaces = LinePlaceModes.Of(code);
         }
 
         #endregion
@@ -252,15 +267,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                 if (!_view.Confirm(question, "Удаление")) return;
 
                 List<UndeletedItem> undeleted;
-                Utils.SetBusy(true, _view);
-                try
-                {
+                using (Utils.Busy(_view))
                     undeleted = await WhDocumentsRepository.DeleteAsync(documents.Select(d => d.Id));
-                }
-                finally
-                {
-                    Utils.SetBusy(false, _view);
-                }
                 var undeletedIds = undeleted.Select(u => u.Id).ToHashSet();
 
                 foreach (WhDocument document in documents.Where(d => !undeletedIds.Contains(d.Id)))
@@ -431,9 +439,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
         /// <summary>Загружает список по фильтрам формы.</summary>
         public async void LoadWhDocuments()
         {
+            IDisposable busy = Utils.Busy(_view);
             try
             {
-                Utils.SetBusy(true, _view);
                 await LoadDirectionsAsync();
 
                 var filter = new WhDocumentFilterRequest
@@ -461,12 +469,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             }
             catch (Exception ex)
             {
-                Utils.SetBusy(false, _view);
+                busy.Dispose();
                 _view.ShowMessage("Ошибка при загрузке документов: " + ex.Message, "Складские документы");
             }
             finally
             {
-                Utils.SetBusy(false, _view);
+                busy.Dispose();
             }
         }
 

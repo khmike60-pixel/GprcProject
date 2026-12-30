@@ -28,6 +28,9 @@ namespace GrpcWinForms.Objects.Departaments.Views
         int RowSel { get; }
         IList<int> SelectedRows { get; }
 
+        // Записи помеченных строк
+        IList<Department> CheckedDepartments { get; }
+
         // Методы для управления UI из презентера
         void InsertDepartmentAt(int index, Department department);
         void RemoveDepartmentAt(int index);

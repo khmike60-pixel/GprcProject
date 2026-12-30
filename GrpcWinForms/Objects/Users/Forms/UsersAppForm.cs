@@ -56,7 +56,7 @@ namespace GrpcWinForms.Objects.Users.Forms
             {
                 smartGridUsers1.SelectedRows?.Clear();
                 users = value;
-                smartGridUsers1.DataSource = users;
+                smartGridUsers1.BindList(users);
             }
         }
 
@@ -66,7 +66,7 @@ namespace GrpcWinForms.Objects.Users.Forms
             {
                 smartGridApps1.SelectedRows?.Clear();
                 applications = value;
-                smartGridApps1.DataSource = applications;
+                smartGridApps1.BindList(applications);
             }
         }
 
@@ -106,23 +106,11 @@ namespace GrpcWinForms.Objects.Users.Forms
         {
             int row = grid.Row;
             if (row < grid.Rows.Fixed || row >= grid.Rows.Count) return null;
-            return grid.Rows[row].DataSource as T;
+            return grid.ItemAt<T>(row);
         }
 
         /// <summary>Элементы, строки которых отмечены в первой колонке грида.</summary>
-        private static List<T> GetCheckedItems<T>(SmartLib.SmartGrid grid) where T : class
-        {
-            var result = new List<T>();
-            if (grid.SelectedRows == null) return result;
-
-            foreach (int row in grid.SelectedRows)
-            {
-                if (row < grid.Rows.Fixed || row >= grid.Rows.Count) continue;
-                if (grid.Rows[row].DataSource is T item)
-                    result.Add(item);
-            }
-            return result;
-        }
+        private static List<T> GetCheckedItems<T>(SmartLib.SmartGrid grid) where T : class => grid.MarkedItems<T>();
 
         #endregion
 
@@ -230,7 +218,7 @@ namespace GrpcWinForms.Objects.Users.Forms
         // Unbound value handlers — view-логика
         private void smartGridUsers_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            if (smartGridUsers1.Rows[e.Row].DataSource is not User user) return;
+            if (smartGridUsers1.ItemAt<User>(e.Row) is not { } user) return;
 
             switch (smartGridUsers1.Cols[e.Col].Name)
             {
@@ -251,7 +239,7 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         private void smartGridApps_GetUnboundValue(object sender, C1.Win.FlexGrid.UnboundValueEventArgs e)
         {
-            if (smartGridApps1.Rows[e.Row].DataSource is not ApplicationUser relApp) return;
+            if (smartGridApps1.ItemAt<ApplicationUser>(e.Row) is not { } relApp) return;
 
             Application? app = relApp.Application;
             if (app == null) return;
