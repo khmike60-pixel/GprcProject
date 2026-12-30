@@ -34,6 +34,9 @@ namespace GrpcCommonNet.Service.Repository
         };
         private const string LinesField = "lines";
 
+        // Фактическая дата исполнения: пишется отдельной процедурой (WhDoc_SetDateFact) — до исполнения, а не в черновике
+        private const string DateFactField = "date_fact";
+
         // Поля строки, которые меняет WhDocLine_Update (имена как в proto WhDocumentLine)
         private static readonly HashSet<string> LineFields = new()
         {
@@ -279,6 +282,7 @@ namespace GrpcCommonNet.Service.Repository
         /// Изменение документа в статусе DRAFT одной транзакцией.
         /// Меняются поля заголовка из маски; "lines" в маске — строки заменяются целиком.
         /// Пустая маска — все поля заголовка и строки.
+        /// Исключение — date_fact (только одно в маске): меняется в подтверждённом документе, до исполнения.
         /// Возвращает документ, перечитанный из БД.
         /// </summary>
         public async Task<WhDocumentModel> UpdateAsync(WhDocumentModel document, FieldMask? mask, UserData user)
@@ -294,9 +298,13 @@ namespace GrpcCommonNet.Service.Repository
                     .Distinct()
                     .ToList();
 
-                var wrong = paths.Where(p => !HeaderFields.Contains(p) && p != LinesField).ToList();
+                var wrong = paths.Where(p => !HeaderFields.Contains(p) && p != LinesField && p != DateFactField).ToList();
                 if (wrong.Count > 0)
                     throw new ArgumentException("Эти поля документа нельзя изменить: " + string.Join(", ", wrong));
+
+                bool dateFact = paths.Contains(DateFactField);
+                if (dateFact && paths.Count > 1)
+                    throw new ArgumentException("Фактическая дата изменяется отдельно от других полей документа");
 
                 bool all = paths.Count == 0;
                 var headerMask = all ? HeaderFields.ToList() : paths.Where(HeaderFields.Contains).ToList();
@@ -307,7 +315,10 @@ namespace GrpcCommonNet.Service.Repository
                 using var tx = await conn.BeginTransactionAsync();
                 try
                 {
-                    await UpdateHeaderAsync(conn, tx, document, headerMask, user);
+                    if (dateFact)
+                        await SetDateFactAsync(conn, tx, document, user);
+                    else
+                        await UpdateHeaderAsync(conn, tx, document, headerMask, user);
                     if (replaceLines)
                     {
                         await DeleteLinesAsync(conn, tx, document.Id);
@@ -390,6 +401,191 @@ namespace GrpcCommonNet.Service.Repository
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in SetStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Остатки по товарам на момент date (null — сейчас): наличие и занятое (WhStock_Get, все склады складываются) с данными товара.
+        /// locationId — склад или место (0 — все склады); у места занятое не определено (HasReserved = false).
+        /// onlyPresent — только товары, у которых есть остаток или бронь, иначе весь каталог (без услуг).
+        /// </summary>
+        public async Task<(List<WhStockItem> Items, bool HasReserved)> ListStockAsync(int locationId, string? nameCode, bool onlyPresent, Timestamp? date)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                bool hasReserved = true;
+                if (locationId > 0)
+                {
+                    using var cmd = conn.CreateCommand();
+                    cmd.CommandText = "SELECT l.location_type FROM global_db.locations l WHERE l.location_id = @Id";
+                    cmd.Parameters.AddWithValue("@Id", locationId);
+                    object? type = await cmd.ExecuteScalarAsync();
+                    if (type == null || type == DBNull.Value)
+                        throw new InvalidOperationException("Склад или место хранения не найдены");
+                    hasReserved = Convert.ToInt32(type) < 3;
+                }
+
+                var stock = new Dictionary<int, (decimal Stock, decimal Reserved)>();
+                using (var cmd = new MySqlCommand("hubtrade.WhStock_Get", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_location_id", locationId);
+                    cmd.Parameters.AddWithValue("p_good_id", 0);
+                    cmd.Parameters.AddWithValue("p_datetime", date == null ? DBNull.Value : ToLocalDateTime(date));
+                    using var rdr = await cmd.ExecuteReaderAsync();       // результат 1 — по складам; второй (по местам) не нужен
+                    while (await rdr.ReadAsync())
+                    {
+                        int id = GetInt(rdr, "MGoodGroupId");
+                        stock.TryGetValue(id, out var sum);
+                        stock[id] = (sum.Stock + GetDecimal(rdr, "Stock_Qty"), sum.Reserved + GetDecimal(rdr, "Reserved_Qty"));
+                    }
+                }
+
+                var items = new List<WhStockItem>();
+                List<int> present = stock.Where(s => s.Value.Stock != 0 || s.Value.Reserved != 0).Select(s => s.Key).ToList();
+                if (onlyPresent && present.Count == 0) return (items, hasReserved);
+
+                string filter = present.Count == 0 ? "FALSE" : $"P.MGoodGroupId IN ({string.Join(",", present)})";
+                if (!onlyPresent) filter = $"(P.IsGood = 1 OR P.IsWork = 1) AND P.IsService = 0 OR {filter}";
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = $@"
+                        SELECT P.MGoodGroupId, P.MCode, P.Name, P.ParentId, P.ProducerGoodCode, u.Rem AS Unit_Name
+                          FROM global_db.rfr_goods_tree P
+                          LEFT JOIN global_db.rfr_units u ON u.UnitId = P.UnitId
+                         WHERE ({filter})
+                           AND (@Name = '' OR P.MCode LIKE CONCAT('%', @Name, '%') OR P.Name LIKE CONCAT('%', @Name, '%'))
+                         ORDER BY P.ParentMCodes, P.Name";
+                    cmd.Parameters.AddWithValue("@Name", nameCode?.Trim() ?? string.Empty);
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                    {
+                        var item = new WhStockItem
+                        {
+                            ProductId = GetInt(rdr, "MGoodGroupId"),
+                            Name = GetString(rdr, "MCode"),
+                            NameOur = GetString(rdr, "Name"),
+                            ProducerCode = GetString(rdr, "ProducerGoodCode"),
+                            Unit = GetString(rdr, "Unit_Name"),
+                            ParentId = GetInt(rdr, "ParentId")
+                        };
+                        if (stock.TryGetValue(item.ProductId, out var qty))
+                        {
+                            if (qty.Stock != 0) item.StockQty = MyConvert.ToDecimalValue(qty.Stock, 2);
+                            if (qty.Reserved != 0) item.ReservedQty = MyConvert.ToDecimalValue(qty.Reserved, 2);
+                        }
+                        items.Add(item);
+                    }
+                }
+                return (items, hasReserved);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in ListStockAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Замечания перед переводом документа в статус toStatusId (WhDoc_CheckExecute). Проверяется
+        /// исполнение, а у отгрузки на другой склад — подтверждение; для других переходов — пусто.
+        /// </summary>
+        public async Task<List<WhStatusCheckItem>> CheckStatusAsync(int documentId, int toStatusId, Timestamp? date)
+        {
+            try
+            {
+                var items = new List<WhStatusCheckItem>();
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+
+                string toCode = string.Empty;
+                string baseCode = string.Empty;
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = @"
+                        SELECT s.DocumentStatus_Code AS To_Code, hubtrade.WhDoc__BaseCode(r.DocumentType_Id) AS Base_Code
+                          FROM hubtrade.doc_registry r
+                          JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = @ToStatusId
+                         WHERE r.Doc_Id = @Id";
+                    cmd.Parameters.AddWithValue("@Id", documentId);
+                    cmd.Parameters.AddWithValue("@ToStatusId", toStatusId);
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    if (await rdr.ReadAsync())
+                    {
+                        toCode = GetString(rdr, "To_Code");
+                        baseCode = GetString(rdr, "Base_Code");
+                    }
+                }
+
+                bool check = baseCode == "Order_TransferOut" ? toCode == "CONFIRMED" : toCode == "EXECUTED";
+                if (!check) return items;
+
+                using (var cmd = new MySqlCommand("hubtrade.WhDoc_CheckExecute", conn))
+                {
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_doc_id", documentId);
+                    cmd.Parameters.AddWithValue("p_date", date == null ? DBNull.Value : ToLocalDateTime(date));
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                        items.Add(new WhStatusCheckItem
+                        {
+                            IsError = GetInt(rdr, "Is_Error") != 0,
+                            Code = GetString(rdr, "Check_Code"),
+                            Message = GetString(rdr, "Message")
+                        });
+                }
+                return items;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in CheckStatusAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// «Заявка на отгрузку» (черновик) из исполненной брони (WhDoc_CreateShipment) одной транзакцией.
+        /// Возвращает отгрузку, перечитанную из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> CreateShipmentAsync(int reserveId, UserData user)
+        {
+            try
+            {
+                if (reserveId <= 0)
+                    throw new ArgumentException("Не указана бронь");
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                int id;
+                try
+                {
+                    using var cmd = new MySqlCommand("hubtrade.WhDoc_CreateShipment", conn, tx);
+                    cmd.CommandType = CommandType.StoredProcedure;
+                    cmd.Parameters.AddWithValue("p_reserve_id", reserveId);
+                    AddUser(cmd, user);
+                    var pId = new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output };
+                    cmd.Parameters.Add(pId);
+                    await cmd.ExecuteNonQueryAsync();
+                    id = Convert.ToInt32(pId.Value);
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, id, null)
+                    ?? throw new InvalidOperationException("Созданная отгрузка не найдена");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in CreateShipmentAsync: " + ex.Message);
                 throw;
             }
         }
@@ -649,6 +845,16 @@ namespace GrpcCommonNet.Service.Repository
             await cmd.ExecuteNonQueryAsync();
         }
 
+        private static async Task SetDateFactAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentModel d, UserData user)
+        {
+            using var cmd = new MySqlCommand("hubtrade.WhDoc_SetDateFact", conn, tx);
+            cmd.CommandType = CommandType.StoredProcedure;
+            cmd.Parameters.AddWithValue("p_id", d.Id);
+            cmd.Parameters.AddWithValue("p_date_fact", d.DateFact == null ? DBNull.Value : ToLocalDateTime(d.DateFact));
+            AddUser(cmd, user);
+            await cmd.ExecuteNonQueryAsync();
+        }
+
         // Поля заголовка в порядке параметров WhDoc_Create / WhDoc_Update (после p_type_id / p_mask)
         private static void AddHeaderFields(MySqlCommand cmd, WhDocumentModel d)
         {
@@ -725,7 +931,7 @@ namespace GrpcCommonNet.Service.Repository
 
         private const string HeaderSelect = @"
             SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
-                   d.WhDocument_Date, d.WhDocument_DatePlan, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
+                   d.WhDocument_Date, d.WhDocument_DatePlan, d.WhDocument_DateFact, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
                    hubtrade.Doc__StatusName(CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END, d.DocumentStatus_Id) AS Status_Name,
@@ -849,6 +1055,7 @@ namespace GrpcCommonNet.Service.Repository
                 Number = GetString(rdr, "WhDocument_Number"),
                 Date = GetTimestamp(rdr, "WhDocument_Date"),
                 DatePlan = GetTimestamp(rdr, "WhDocument_DatePlan"),
+                DateFact = GetTimestamp(rdr, "WhDocument_DateFact"),
                 ReserveDateFrom = GetTimestamp(rdr, "Reserve_Date_From"),
                 ReserveDateTo = GetTimestamp(rdr, "Reserve_Date_To"),
                 IsOwnTransfer = GetInt(rdr, "IsOwnTransfer") != 0,
@@ -1056,6 +1263,9 @@ namespace GrpcCommonNet.Service.Repository
             IsNull(rdr, field)
                 ? null
                 : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr[field]), DateTimeKind.Local).ToUniversalTime());
+
+        private static decimal GetDecimal(DbDataReader rdr, string field) =>
+            IsNull(rdr, field) ? 0m : Convert.ToDecimal(rdr[field]);
 
         private static DecimalValue GetDecimalValue(DbDataReader rdr, string field) =>
             MyConvert.ToDecimalValue(IsNull(rdr, field) ? 0m : Convert.ToDecimal(rdr[field]), 2);

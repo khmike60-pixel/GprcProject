@@ -8,7 +8,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
     /// Ордер приёма на склад (тип Order_Input, DocumentType_Form = OrderInputForm).
     /// Дата операции ордера — дата проведения.
     /// </summary>
-    public partial class OrderInputForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView
+    public partial class OrderInputForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView, IActualDateView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -55,12 +55,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             set => tbDate.Value = value.HasValue ? value.Value.Date : DBNull.Value;
         }
 
-        /// <summary>Дата проведения (дата и время).</summary>
+        /// <summary>Фактическая дата исполнения (дата и время) — дата складских операций.</summary>
         public DateTime? OperationDate
         {
             get => tbDateOperation.Value is DateTime d ? d : null;
             set => tbDateOperation.Value = value.HasValue ? value.Value : DBNull.Value;
         }
+
+        public bool ActualDateReadOnly { set => tbDateOperation.ReadOnly = value; }
 
         public Contragent? Sender
         {
@@ -106,6 +108,12 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public void ShowStatus(string text, string toolTip)
+        {
+            btnStatusesToolStrip.Text = text;
+            btnStatusesToolStrip.ToolTipText = toolTip;
+        }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 

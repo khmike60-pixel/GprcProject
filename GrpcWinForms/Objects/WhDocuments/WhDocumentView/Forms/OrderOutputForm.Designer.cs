@@ -445,11 +445,11 @@
             // 
             lDateOperation.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lDateOperation.AutoSize = true;
-            lDateOperation.Location = new Point(510, 18);
+            lDateOperation.Location = new Point(495, 18);
             lDateOperation.Name = "lDateOperation";
-            lDateOperation.Size = new Size(98, 21);
+            lDateOperation.Size = new Size(113, 21);
             lDateOperation.TabIndex = 4;
-            lDateOperation.Text = "Плановая дата:";
+            lDateOperation.Text = "Фактическая дата:";
             // 
             // tbDateOperation
             // 

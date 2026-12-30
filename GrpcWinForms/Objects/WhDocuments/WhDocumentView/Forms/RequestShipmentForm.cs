@@ -118,6 +118,12 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
 
+        public void ShowStatus(string text, string toolTip)
+        {
+            btnStatusesToolStrip.Text = text;
+            btnStatusesToolStrip.ToolTipText = toolTip;
+        }
+
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 
         public void CloseWithResult(DialogResult result)

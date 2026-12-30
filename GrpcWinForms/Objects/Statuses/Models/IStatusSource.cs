@@ -20,9 +20,19 @@ namespace GrpcWinForms.Objects.Statuses.Models
         Task<DocumentStatusInfo> LoadAsync();
 
         /// <summary>
+        /// Замечания перед переходом в toStatusId. Ошибка — переход не выполнится, предупреждение —
+        /// решает пользователь. По умолчанию проверки нет.
+        /// </summary>
+        Task<IReadOnlyList<StatusRemark>> CheckAsync(int toStatusId, DateTime date) =>
+            Task.FromResult<IReadOnlyList<StatusRemark>>(Array.Empty<StatusRemark>());
+
+        /// <summary>
         /// Один переход: из expectedStatusId (статус, который видел пользователь) в toStatusId.
         /// Возвращает статус, перечитанный из БД. Реализация сама сообщает об изменении документов.
         /// </summary>
         Task<DocumentStatusInfo> SetAsync(int expectedStatusId, int toStatusId, DateTime date, string reason);
     }
+
+    /// <summary>Замечание перед сменой статуса.</summary>
+    public sealed record StatusRemark(bool IsError, string Message);
 }

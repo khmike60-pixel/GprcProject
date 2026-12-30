@@ -13,9 +13,10 @@ begin
 -- Обработчик смены статуса складского документа (вид WH).
 --   * Ордера (представления): Doc__SyncViews — выдача при DRAFT → CONFIRMED,
 --     снятие при возврате в DRAFT (и при откате в DRAFT).
---   * Операции (wh_operations): WhDoc__Post — записываются в EXECUTED,
---     удаляются при выходе из него; при проведении пользователем
---     проверяется наличие.
+--   * Операции (wh_operations): WhDoc__Post — наличие и бронь по статусу
+--     документа; при проведении пользователем проверяется наличие.
+--   * Возврат в DRAFT (и откат в него): фактическая дата очищается — ордер
+--     снят, при новой выдаче её указывают заново.
 --   * Только при смене статуса пользователем (не при откате: связанные
 --     документы откатывает Doc_RevertStatus):
 --     - «Отгрузка на другой склад» в CONFIRMED (из DRAFT) — создаётся
@@ -47,6 +48,11 @@ begin
   SELECT s.DocumentStatus_Code INTO v_to_code   FROM hubtrade.documentstatuses s WHERE s.DocumentStatus_Id = p_to_status;
 
   CALL hubtrade.Doc__SyncViews(p_doc_id, v_from_code, v_to_code, p_date, p_user_id, p_user_by);
+
+  IF v_to_code = 'DRAFT' THEN
+    UPDATE hubtrade.wh_documents d SET d.WhDocument_DateFact = NULL
+     WHERE d.WhDocument_Id = p_doc_id AND d.WhDocument_DateFact IS NOT NULL;
+  END IF;
 
   CALL hubtrade.WhDoc__Post(p_doc_id, IF(IFNULL(p_is_revert, 0) = 0, 1, 0), p_user_id, p_user_by);
 
@@ -87,6 +93,7 @@ begin
                                          GREATEST(p_date, v_basis_date),
                                          CONCAT('Отгружено по документу № ', IFNULL(v_number, p_doc_id)),
                                          1, p_user_id, p_user_by);
+          CALL hubtrade.WhDoc__Post(v_basis_id, 0, p_user_id, p_user_by);      -- окончание брони
         END IF;
       END IF;
     END IF;

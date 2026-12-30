@@ -1,22 +1,25 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhStock_Get`(
   IN p_location_id INT,          -- склад или место; 0/NULL — все склады
   IN p_good_id     INT,          -- товар; 0/NULL — все
-  IN p_datetime    DATETIME)     -- на момент (включительно); NULL — сейчас
+  IN p_datetime    DATETIME)     -- на момент (включительно); NULL или позже текущего — сейчас
 begin
 -- ---------------------------------------------------------------------
 -- Остатки товаров.
 -- Результат 1 — по складам: Warehouse_Id, Warehouse_Name, товар, Stock_Qty
---   (наличие на момент), Reserved_Qty (занято сейчас: брони и непринятые
+--   (наличие на момент), Reserved_Qty (занято на момент: брони и непринятые
 --   отгрузки на другой склад), Free_Qty. Если запрошено место, а не склад,
 --   наличие — по этому месту с вложенными, занятое и свободное — NULL.
 -- Результат 2 — по узлам: Location_Id, ParentId, наименование, Is_Warehouse
 --   (1 — собственный остаток склада, «Без места»), товар, Stock_Qty
 --   (собственный, без вложенных).
--- Используется: пока нет (форма остатков)
+-- Занятое — сумма Reserve_Qty операций не позже момента. Операции с датой
+--   в будущем (окончание срока брони) не учитываются: момент ограничен
+--   текущим по часам сервера.
+-- Используется: WhDocumentRepository.ListStockAsync (форма остатков)
 -- ---------------------------------------------------------------------
   DECLARE v_location INT DEFAULT NULLIF(p_location_id, 0);
   DECLARE v_good     INT DEFAULT NULLIF(p_good_id, 0);
-  DECLARE v_dt       DATETIME DEFAULT IFNULL(p_datetime, NOW());
+  DECLARE v_dt       DATETIME DEFAULT LEAST(IFNULL(p_datetime, NOW()), NOW());
   DECLARE v_loc_type INT;
 
   SELECT l.location_type INTO v_loc_type FROM global_db.locations l WHERE l.location_id = v_location;
@@ -62,21 +65,15 @@ begin
     PRIMARY KEY (Warehouse_Id, MGoodGroupId));
   IF v_location IS NULL OR v_loc_type < 3 THEN
     INSERT INTO tmp_wh_reserved (Warehouse_Id, MGoodGroupId, Qty)
-    SELECT r.LocationFrom_Id, l.MGoodGroupId, SUM(l.WhDocLine_Qty)
-      FROM hubtrade.doc_registry r
-      JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id
-      JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
-      JOIN hubtrade.wh_document_lines l ON l.WhDocument_Id = r.Doc_Id
-      JOIN global_db.locations loc ON loc.location_id = r.LocationFrom_Id
-     WHERE (v_location IS NULL OR FIND_IN_SET(v_location, loc.location_ids) > 0)
-       AND (v_good IS NULL OR l.MGoodGroupId = v_good)
-       AND ((s.DocumentStatus_Code = 'EXECUTED'
-            AND (d.Reserve_Date_From IS NULL OR d.Reserve_Date_From <= CURDATE())
-            AND (d.Reserve_Date_To   IS NULL OR d.Reserve_Date_To   >= CURDATE())
-            AND hubtrade.WhDoc__BaseCode(r.DocumentType_Id) = 'Request_Reserve')
-        OR (s.DocumentStatus_Code = 'CONFIRMED'
-            AND hubtrade.WhDoc__BaseCode(r.DocumentType_Id) = 'Order_TransferOut'))
-     GROUP BY r.LocationFrom_Id, l.MGoodGroupId;
+    SELECT o.Location_Id, o.MGoodGroupId, SUM(o.Reserve_Qty)
+      FROM hubtrade.wh_operations o
+      JOIN global_db.locations loc ON loc.location_id = o.Location_Id
+     WHERE o.Reserve_Qty <> 0
+       AND o.Operation_DateTime <= v_dt
+       AND (v_location IS NULL OR FIND_IN_SET(v_location, loc.location_ids) > 0)
+       AND (v_good IS NULL OR o.MGoodGroupId = v_good)
+     GROUP BY o.Location_Id, o.MGoodGroupId
+    HAVING SUM(o.Reserve_Qty) <> 0;
 
     -- занятый товар, которого на складе не было вовсе
     INSERT IGNORE INTO tmp_wh_stock (Location_Id, Warehouse_Id, MGoodGroupId, Qty)

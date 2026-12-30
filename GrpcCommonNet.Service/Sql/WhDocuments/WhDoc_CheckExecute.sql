@@ -1,6 +1,6 @@
 CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_CheckExecute`(
   IN p_doc_id INT,
-  IN p_date   DATETIME)      -- дата проведения; NULL — сейчас
+  IN p_date   DATETIME)      -- дата статуса; NULL — сейчас. Указана фактическая дата — берётся она
 begin
 -- ---------------------------------------------------------------------
 -- Проверка документа перед исполнением (отгрузки на другой склад — перед
@@ -13,7 +13,7 @@ begin
 --     PLACE_SHORT — на месте отбора числится меньше, чем в строке;
 --     NO_PLACE    — у склада есть места хранения, а в строке место не указано;
 --   MGoodGroupId, Good_Name, Need_Qty, Stock_Qty, Message — текст.
--- Используется: пока нет (форма статусов)
+-- Используется: WhDocumentRepository.CheckStatusAsync (форма статусов)
 -- ---------------------------------------------------------------------
   DECLARE v_date     DATETIME DEFAULT IFNULL(p_date, NOW());
   DECLARE v_type     INT;
@@ -24,9 +24,11 @@ begin
   DECLARE v_out      TINYINT;
   DECLARE v_in       TINYINT;
 
-  SELECT r.DocumentType_Id, r.LocationFrom_Id, r.LocationTo_Id, r.Basis_Id
-    INTO v_type, v_loc_from, v_loc_to, v_basis
-    FROM hubtrade.doc_registry r WHERE r.Doc_Id = p_doc_id;
+  SELECT r.DocumentType_Id, r.LocationFrom_Id, r.LocationTo_Id, r.Basis_Id, IFNULL(d.WhDocument_DateFact, v_date)
+    INTO v_type, v_loc_from, v_loc_to, v_basis, v_date
+    FROM hubtrade.doc_registry r
+    JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id
+   WHERE r.Doc_Id = p_doc_id;
   SET v_base = hubtrade.WhDoc__BaseCode(v_type);
   SET v_out  = IFNULL(v_base IN ('Request_Shipment', 'Order_TransferOut', 'Order_WriteOff', 'Order_Move'), 0);
   SET v_in   = IFNULL(v_base IN ('Request_Input', 'Order_TransferIn', 'Order_Surplus'), 0);

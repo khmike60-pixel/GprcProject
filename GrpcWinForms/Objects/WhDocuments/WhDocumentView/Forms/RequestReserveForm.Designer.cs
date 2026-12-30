@@ -67,6 +67,7 @@
             tsRefresh = new ToolStripButton();
             btnStatusesToolStrip = new ToolStripButton();
             btnRevertStatus = new ToolStripButton();
+            btnCreateShipment = new ToolStripButton();
             dtReserveDateFrom = new C1.Win.Calendar.C1DateEdit();
             lReserveDateTo = new C1.Win.Input.C1Label();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
@@ -482,7 +483,7 @@
             // tsRequest
             // 
             tsRequest.ImageScalingSize = new Size(24, 24);
-            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnRevertStatus, btnStatusesToolStrip });
+            tsRequest.Items.AddRange(new ToolStripItem[] { tsRefresh, btnRevertStatus, btnStatusesToolStrip, btnCreateShipment });
             tsRequest.Location = new Point(0, 0);
             tsRequest.Name = "tsRequest";
             tsRequest.Size = new Size(1064, 31);
@@ -514,6 +515,15 @@
             btnStatusesToolStrip.Size = new Size(80, 28);
             btnStatusesToolStrip.Text = "Статусы";
             btnStatusesToolStrip.ToolTipText = "Статусы документа";
+            // 
+            // btnCreateShipment
+            // 
+            btnCreateShipment.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            btnCreateShipment.Enabled = false;
+            btnCreateShipment.Name = "btnCreateShipment";
+            btnCreateShipment.Size = new Size(117, 28);
+            btnCreateShipment.Text = "Создать отгрузку";
+            btnCreateShipment.ToolTipText = "Создать заявку на отгрузку по этой брони";
             // 
             // dtReserveDateFrom
             // 
@@ -630,6 +640,7 @@
         private ToolStripButton tsRefresh;
         private ToolStripButton btnStatusesToolStrip;
         private ToolStripButton btnRevertStatus;
+        private ToolStripButton btnCreateShipment;
         private C1.Win.Input.C1Label lReserveDateTo;
         private C1.Win.Calendar.C1DateEdit dtReserveDateFrom;
     }

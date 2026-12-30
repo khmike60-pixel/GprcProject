@@ -77,6 +77,8 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
                 return;
             }
 
+            if (!await CheckAsync(model.Selected.Value, model.SelectedDate)) return;
+
             if (model.SelectedIsFinal
                 && !view.Confirm($"Статус «{model.SelectedName}» окончательный, изменить его потом нельзя. Продолжить?",
                                  "Статусы документа"))
@@ -103,6 +105,59 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
                 busy = false;
                 Utils.SetBusy(false, view);
             }
+        }
+
+        /// <summary>
+        /// Замечания источника перед переходом (у складского документа — нехватка, чужая бронь, место).
+        /// true — можно продолжать: замечаний нет или пользователь согласился с предупреждениями.
+        /// </summary>
+        private async Task<bool> CheckAsync(int toStatusId, DateTime date)
+        {
+            IReadOnlyList<StatusRemark> remarks;
+            busy = true;
+            view.OkEnabled = false;
+            Utils.SetBusy(true, view);
+            try
+            {
+                remarks = await source.CheckAsync(toStatusId, date);
+            }
+            catch (Exception ex)
+            {
+                if (view is Control { IsDisposed: true }) return false;
+                Utils.SetBusy(false, view);
+                view.ShowMessage("Ошибка при проверке документа: " + ex.Message, "Статусы документа");
+                return false;
+            }
+            finally
+            {
+                busy = false;
+                if (view is not Control { IsDisposed: true })
+                {
+                    Utils.SetBusy(false, view);
+                    Show();
+                }
+            }
+
+            // Пока шла проверка, пользователь мог закрыть форму или выбрать другое
+            if (view is Control { IsDisposed: true }) return false;
+            if (model?.Selected != toStatusId || model.SelectedDate != date) return false;
+
+            if (remarks.Any(r => r.IsError))
+            {
+                view.ShowMessage("Изменить статус нельзя:\n" + Lines(remarks.Where(r => r.IsError)), "Статусы документа");
+                return false;
+            }
+            return remarks.Count == 0
+                || view.Confirm("Обратите внимание:\n" + Lines(remarks) + "\n\nПродолжить?", "Статусы документа");
+        }
+
+        private const int MaxRemarks = 15;
+
+        private static string Lines(IEnumerable<StatusRemark> remarks)
+        {
+            List<string> lines = remarks.Select(r => "• " + r.Message).ToList();
+            string text = string.Join("\n", lines.Take(MaxRemarks));
+            return lines.Count > MaxRemarks ? text + $"\n… и ещё {lines.Count - MaxRemarks}" : text;
         }
 
         private void Show()

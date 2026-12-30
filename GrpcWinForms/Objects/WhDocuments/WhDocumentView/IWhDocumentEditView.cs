@@ -40,8 +40,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Кнопка «Применить» (у сохранённого документа).</summary>
         bool ApplyVisible { set; }
 
-        /// <summary>Кнопка «Статусы» (только у сохранённого документа).</summary>
+        /// <summary>Кнопка статуса (только у сохранённого документа).</summary>
         bool StatusesEnabled { set; }
+
+        /// <summary>Текст и подсказка кнопки статуса: «Статус: Подтверждено» (как в форме контракта).</summary>
+        void ShowStatus(string text, string toolTip);
 
         void ShowMessage(string text, string caption = "");
         void CloseWithResult(System.Windows.Forms.DialogResult result);

@@ -7,6 +7,7 @@ using GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Statuses.Sources;
 using GrpcWinForms.Objects.Statuses.Views;
+using GrpcWinForms.Objects.WhStock.Models;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
@@ -51,6 +52,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             this.view.HeaderChanged += (s, e) => UpdateButtons();
             this.view.StatusesClicked += OnStatusesClicked;
             this.view.RevertStatusClicked += OnRevertStatusClicked;
+            if (this.view is ICreateShipmentView shipmentView)
+                shipmentView.CreateShipmentClicked += OnCreateShipmentClicked;
 
             this.view.LinesGrid.AddRequested += async (s, e) =>
                 await SaveLinesAsync(() => WhDocumentsRepository.AddLinesAsync(this.view.Document.Id, e.Lines), "добавлении строк");
@@ -62,6 +65,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         // async void обработчик: исключение закрыло бы приложение, поэтому перехватываем и показываем
         private async void OnViewLoaded(object? sender, EventArgs e)
         {
+            // Статус могут изменить из другой формы (бронь снимается при исполнении отгрузки)
+            if (view is System.Windows.Forms.Form form)
+            {
+                WhDocumentEventService.Instance.WhDocumentChanged += OnWhDocumentChanged;
+                form.FormClosed += (s, a) => WhDocumentEventService.Instance.WhDocumentChanged -= OnWhDocumentChanged;
+            }
+
             Utils.SetBusy(true, view);
             try
             {
@@ -96,7 +106,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.NumberText = (document.Number ?? string.Empty)
                 + (document.View != null && !string.IsNullOrEmpty(document.Number) ? OrderNumberSuffix : string.Empty);
             view.DocumentDate = ToLocal(document.Date) ?? (view.IsNew ? DateTime.Today : null);
-            view.OperationDate = ToLocal(document.DatePlan) ?? (view.IsNew ? DateTime.Now : null);
+            if (view is IActualDateView actualView)
+            {
+                view.OperationDate = ActualDateOf(document);
+                actualView.ActualDateReadOnly = !CanEditActualDate(document);
+            }
+            else
+            {
+                view.OperationDate = ToLocal(document.DatePlan) ?? (view.IsNew ? DateTime.Now : null);
+            }
             view.Sender = document.ContragentFrom;
             view.Recipient = document.ContragentTo;
 
@@ -225,6 +243,157 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             savedHeader = CaptureHeader();
             loaded = true;
             UpdateButtons();
+            await ShowStatusAsync(document);
+        }
+
+        #region Фактическая дата (ордера на отгрузку и на поступление)
+
+        /// <summary>
+        /// Фактическая дата документа. Не указана: у исполненного — дата статуса (этой датой проведены
+        /// операции), до исполнения — пусто.
+        /// </summary>
+        private static DateTime? ActualDateOf(WhDocument document) =>
+            ToLocal(document.DateFact) ?? (document.Status?.Code == "EXECUTED" ? ToLocal(document.StatusDate) : null);
+
+        private static bool CanEditActualDate(WhDocument document) =>
+            document.Id > 0 && document.Status?.Code is "CONFIRMED" or "INPROCESS";
+
+        /// <summary>Показывает фактическую дату после смены статуса; прочие поля шапки не трогает.</summary>
+        private void ShowActualDate(WhDocument document)
+        {
+            if (view is not IActualDateView actualView) return;
+            view.OperationDate = ActualDateOf(document);
+            actualView.ActualDateReadOnly = !CanEditActualDate(document);
+            if (savedHeader != null) savedHeader = savedHeader with { Operation = view.OperationDate };
+            UpdateButtons();
+        }
+
+        /// <summary>В форме указана фактическая дата, которая ещё не сохранена.</summary>
+        private bool ActualDateChanged =>
+            view is IActualDateView && loaded && savedHeader != null && CanEditActualDate(view.Document)
+            && view.OperationDate != savedHeader.Operation;
+
+        /// <summary>
+        /// Сохраняет фактическую дату: в ордере это единственное изменяемое поле шапки. false — не сохранена.
+        /// </summary>
+        private async Task<bool> SaveActualDateAsync()
+        {
+            if (saving) return false;
+            saving = true;
+            view.SaveEnabled = false;
+            Utils.SetBusy(true, view);
+            try
+            {
+                WhDocument document = view.Document.Clone();
+                document.DateFact = ToTimestamp(view.OperationDate);
+                WhDocument saved = await WhDocumentsRepository.SaveAsync(document, WhDocumentsRepository.DateFactMask);
+
+                WhDocumentEventService.Instance.RaiseWhDocumentChanged(saved, WhDocumentChangeType.Updated);
+                view.Document = KeepTypeAndView(saved, document);
+                ShowActualDate(view.Document);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                view.ShowMessage("Ошибка при сохранении фактической даты: " + ex.Message, "Сохранение документа");
+                return false;
+            }
+            finally
+            {
+                saving = false;
+                Utils.SetBusy(false, view);
+                UpdateButtons();
+            }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// Текущий статус — в тексте кнопки статуса, как в форме контракта. В форме ордера наименование
+        /// берётся у представления (документ читается с наименованием статуса своего типа).
+        /// </summary>
+        private async Task ShowStatusAsync(WhDocument document)
+        {
+            bool isSaved = !view.IsNew && document.Id > 0;
+            string name = isSaved ? document.Status?.Name ?? string.Empty : string.Empty;
+            if (isSaved && document.View != null)
+            {
+                try
+                {
+                    DocumentStatusInfo info = await WhDocumentsRepository.GetStatusAsync(document.Id, document.View.Id);
+                    if (!string.IsNullOrWhiteSpace(info.Current?.Name)) name = info.Current.Name;
+                }
+                catch (Exception)
+                {
+                    // не удалось прочитать — остаётся наименование статуса типа
+                }
+            }
+
+            const string hint = "Изменить статус документа";
+            view.ShowStatus(
+                string.IsNullOrWhiteSpace(name) ? hint : $"Статус: {name}",
+                isSaved && document.StatusDate != null
+                    ? $"Статус с {ToLocal(document.StatusDate):dd.MM.yyyy HH:mm}. {hint}"
+                    : hint);
+
+            if (view is ICreateShipmentView shipmentView)
+                shipmentView.CreateShipmentEnabled = isSaved && document.View == null && document.Status?.Code == "EXECUTED";
+        }
+
+        /// <summary>Статус этого документа изменён в другой форме: обновляются статус и доступ, шапка не трогается.</summary>
+        private async void OnWhDocumentChanged(object? sender, WhDocumentChangedEventArgs e)
+        {
+            WhDocument? changed = e.Document;
+            if (!loaded || saving || view.IsNew || changed == null || e.ChangeType == WhDocumentChangeType.Deleted
+                || changed.Id != view.Document.Id || changed.Status == null
+                || changed.Status.Id == view.Document.Status?.Id)
+                return;
+
+            try
+            {
+                view.Document.Status = changed.Status.Clone();
+                view.Document.StatusDate = changed.StatusDate;
+                view.Document.DateFact = changed.DateFact;
+                ShowActualDate(view.Document);
+                ApplyLinesAccess(view.Document);
+                if (view is ICommentView commentView)
+                    commentView.CommentReadOnly = !IsDraft(view.Document);
+                await ShowStatusAsync(view.Document);
+            }
+            catch (Exception ex)
+            {
+                view.ShowMessage("Ошибка при обновлении статуса: " + ex.Message, "Статусы документа");
+            }
+        }
+
+        private bool creatingShipment;
+
+        /// <summary>«Создать отгрузку»: черновик заявки на отгрузку по этой брони; открывается его форма.</summary>
+        private async void OnCreateShipmentClicked(object? sender, EventArgs e)
+        {
+            if (creatingShipment || view.IsNew || view.Document.Id <= 0) return;
+
+            creatingShipment = true;
+            Utils.SetBusy(true, view);
+            try
+            {
+                WhDocument shipment = await WhDocumentsRepository.CreateShipmentAsync(view.Document.Id);
+                WhDocumentEventService.Instance.RaiseWhDocumentChanged(shipment, WhDocumentChangeType.Created);
+                if (view is System.Windows.Forms.Form { IsDisposed: false } owner)
+                    WhDocumentFormFactory.Open(owner, shipment, isNew: false);
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                if (view is System.Windows.Forms.Form { IsDisposed: true }) return;
+                view.ShowMessage(ex.Message, "Создать отгрузку");
+            }
+            finally
+            {
+                creatingShipment = false;
+                Utils.SetBusy(false, view);
+            }
         }
 
         /// <summary>
@@ -247,6 +416,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             try
             {
                 var result = await WhDocumentsRepository.RevertStatusAsync(document.Id, document.Status?.Id ?? 0);
+                WhStockEventService.Instance.RaiseWhStockChanged(document.Id);     // откат мог вернуть товар или бронь
 
                 WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                 view.Document = loaded;
@@ -254,6 +424,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 ApplyLinesAccess(loaded);
                 if (view is ICommentView commentView)
                     commentView.CommentReadOnly = !IsDraft(loaded);
+                ShowActualDate(loaded);
+                await ShowStatusAsync(loaded);
 
                 WhDocumentEventService.Instance.RaiseWhDocumentChanged(loaded, WhDocumentChangeType.Updated);
                 foreach (int id in result.UpdatedIds.Where(id => id != document.Id).Distinct())
@@ -282,6 +454,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             WhDocument document = view.Document;
             if (view.IsNew || document == null || document.Id <= 0) return;
 
+            // Указанную, но не сохранённую фактическую дату сохраняем до смены статуса: ею проводятся операции
+            if (ActualDateChanged)
+            {
+                if (!await SaveActualDateAsync()) return;
+                document = view.Document;
+            }
+
             try
             {
                 // Переходы — представления формы: в форме заявки — заявки, в форме ордера — ордера
@@ -298,6 +477,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                     ApplyLinesAccess(loaded);
                     if (view is ICommentView commentView)
                         commentView.CommentReadOnly = !IsDraft(loaded);
+                    ShowActualDate(loaded);
+                    await ShowStatusAsync(loaded);
                 }
                 finally
                 {
@@ -454,10 +635,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 return;
             }
 
+            // В ордере на отгрузку и на поступление до исполнения меняется только фактическая дата
+            if (ActualDateChanged && savedHeader != null
+                && Equals(CaptureHeader(), savedHeader with { Operation = view.OperationDate }))
+            {
+                if (await SaveActualDateAsync() && close)
+                    view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
+                return;
+            }
+
             // Вне черновика шапку менять нельзя (позже здесь будет только «Через кого» — ViaMask)
             if (!view.IsNew && view.Document.Id > 0 && !IsDraft(view.Document))
             {
-                view.ShowMessage($"Документ в статусе «{view.Document.Status?.Name}»: шапку можно изменить только в черновике.",
+                view.ShowMessage($"Документ в статусе «{view.Document.Status?.Name}»: шапку можно изменить только в черновике"
+                    + (view is IActualDateView ? ", в ордере до исполнения — только фактическую дату." : "."),
                     "Сохранение документа");
                 return;
             }
@@ -530,6 +721,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 ShowLines(saved.Lines);
                 ApplyLinesAccess(saved);
                 savedHeader = CaptureHeader();
+                await ShowStatusAsync(saved);
             }
             catch (Exception ex)
             {

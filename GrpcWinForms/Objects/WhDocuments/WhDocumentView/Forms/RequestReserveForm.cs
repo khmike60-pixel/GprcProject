@@ -8,7 +8,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
     /// Заявка на бронь (тип Request_Reserve, DocumentType_Form = RequestReserveForm).
     /// Период брони — «Бронь с» / «по» (IReserveDatesView). Даты операции на форме нет.
     /// </summary>
-    public partial class RequestReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView, IDocumentSumView
+    public partial class RequestReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView, IDocumentSumView, ICreateShipmentView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -22,6 +22,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public event EventHandler? StatusesClicked;
         public event EventHandler? RevertStatusClicked;
         public event EventHandler? HeaderChanged;
+        public event EventHandler? CreateShipmentClicked;
 
         public CompanyDropDown CddSender
         {
@@ -47,6 +48,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
             btnApply.Click += (s, e) => ApplyClicked?.Invoke(this, EventArgs.Empty);
             //btnStatuses.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
             btnStatusesToolStrip.Click += (s, e) => StatusesClicked?.Invoke(this, EventArgs.Empty);
+            btnCreateShipment.Click += (s, e) => CreateShipmentClicked?.Invoke(this, EventArgs.Empty);
             btnRevertStatus.Click += (s, e) => RevertStatusClicked?.Invoke(this, EventArgs.Empty);
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
@@ -126,6 +128,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public bool CreateShipmentEnabled { set => btnCreateShipment.Enabled = value; }
+
+        public void ShowStatus(string text, string toolTip)
+        {
+            btnStatusesToolStrip.Text = text;
+            btnStatusesToolStrip.ToolTipText = toolTip;
+        }
 
         public void ShowMessage(string text, string caption = "") => MessageBox.Show(this, text, caption);
 

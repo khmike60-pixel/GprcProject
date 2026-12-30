@@ -270,50 +270,13 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         public void OpenDocument(WhDocument document, bool isNew)
         {
-            // Документ уже открыт — активируем его форму
-            if (!isNew && document.Id > 0)
-            {
-                FormCollection forms = System.Windows.Forms.Application.OpenForms;
-                Form? opened = null;
-                foreach (var f in forms)
-                    if (f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id
-                        && (v.Document.View?.Id ?? 0) == (document.View?.Id ?? 0))   // заявка и ордер — разные формы
-                    {
-                        opened = (Form)f; break;
-                    }
-
-                if (opened != null)
-                {
-                    opened.Activate();
-                    return;
-                }
-            }
-
-            Form form;
             try
             {
-                // Ордер-представление открывается своей формой
-                form = WhDocumentFormFactory.Create(document.View ?? document.Type);
+                WhDocumentFormFactory.Open(this, document, isNew);
             }
             catch (InvalidOperationException ex)
             {
                 ShowMessage(ex.Message, "Форма документа");
-                return;
-            }
-
-            var view = (IWhDocumentView)form;
-            view.IsNew = isNew;
-            view.Document = document.Clone();      // форма правит копию: отмена ничего не меняет
-            if (isNew) form.Text += " (новый)";
-
-            if (MdiParent != null)
-            {
-                form.MdiParent = MdiParent;
-                form.Show();
-            }
-            else
-            {
-                form.Show(this);
             }
         }
 

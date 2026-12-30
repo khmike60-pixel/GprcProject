@@ -41,7 +41,7 @@ message WhDocument {
 	Common.DocumentType type = 2;
 	string number = 3;									// пока вводится вручную
 	google.protobuf.Timestamp date = 4;					// дата документа
-	google.protobuf.Timestamp date_plan = 5;		// плановая (желаемая) дата; дата проведения — дата статуса EXECUTED (status_date)
+	google.protobuf.Timestamp date_plan = 5;		// плановая (желаемая) дата
 	Common.Location location_from = 6;					// склад или место на складе отправителя
 	Common.Location location_to = 7;					// склад или место на складе получателя
 	Common.Contragent contragent_from = 8;				// Отправитель
@@ -63,6 +63,7 @@ message WhDocument {
 	google.protobuf.Timestamp status_date = 24;			// дата текущего статуса
 	Common.Contragent via_contragent = 25;				// через кого (физлицо)
 	google.protobuf.Timestamp reserve_date_from = 27;	// бронь с (дата; у брони)
+	google.protobuf.Timestamp date_fact = 29;			// фактическая дата исполнения (отгрузка, поступление) — дата складских операций; нет — дата статуса EXECUTED
 	google.protobuf.Timestamp reserve_date_to = 28;		// бронь по (дата включительно; у брони)
 	Common.DocumentType view = 26;						// представление, в котором документ прочитан (ордер-представление списка); нет — тип документа
 }

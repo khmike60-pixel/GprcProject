@@ -24,6 +24,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
         /// <summary>Поле шапки, которое можно менять и в статусе CONFIRMED (кладовщик указывает при исполнении).</summary>
         public static readonly string[] ViaMask = { "via_contragent" };
 
+        /// <summary>Фактическая дата исполнения: в ордере на отгрузку и на поступление, до исполнения.</summary>
+        public static readonly string[] DateFactMask = { "date_fact" };
+
         /// <summary>Поля строки, которые меняются вместе с кол-вом, ценой или % НДС (суммы считает клиент).</summary>
         public static readonly string[] LineAmountFields = { "quantity", "price", "vat_prc", "amount", "sum_vat", "sum" };
 
@@ -125,6 +128,31 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
                 GrpcClients.GrpcClients.WhDocument.SetWhDocumentStatusAsync(request).ResponseAsync);
             Check(response.Result);
             return response.Info;
+        }
+
+        /// <summary>Замечания перед переводом документа в статус (ничего не меняет). Пусто — замечаний нет.</summary>
+        public static async Task<List<WhStatusCheckItem>> CheckStatusAsync(int documentId, int toStatusId, DateTime date)
+        {
+            var request = new CheckWhDocumentStatusRequest
+            {
+                DocumentId = documentId,
+                ToStatusId = toStatusId,
+                StatusDate = Timestamp.FromDateTime(DateTime.SpecifyKind(date, DateTimeKind.Local).ToUniversalTime())
+            };
+            CheckWhDocumentStatusResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.CheckWhDocumentStatusAsync(request).ResponseAsync);
+            Check(response.Result);
+            return response.Items.ToList();
+        }
+
+        /// <summary>Создаёт черновик «Заявки на отгрузку» из исполненной брони и возвращает его.</summary>
+        public static async Task<WhDocument> CreateShipmentAsync(int reserveId)
+        {
+            var request = new CreateShipmentFromReserveRequest { ReserveId = reserveId };
+            WhDocumentResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.CreateShipmentFromReserveAsync(request).ResponseAsync);
+            Check(response.Result);
+            return response.Document;
         }
 
         #endregion

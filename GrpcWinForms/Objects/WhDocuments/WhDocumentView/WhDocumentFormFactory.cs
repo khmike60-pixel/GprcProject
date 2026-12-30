@@ -39,5 +39,39 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             form.Text = type.Name;
             return form;
         }
+
+        /// <summary>
+        /// Открывает документ в форме его типа (у ордера — представления) рядом с формой owner.
+        /// Документ уже открыт — активирует его форму. Ошибка формы — InvalidOperationException.
+        /// </summary>
+        public static void Open(System.Windows.Forms.Form owner, WhDocument document, bool isNew)
+        {
+            if (!isNew && document.Id > 0)
+            {
+                foreach (System.Windows.Forms.Form f in System.Windows.Forms.Application.OpenForms)
+                    if (f is IWhDocumentView v && !v.IsNew && v.Document?.Id == document.Id
+                        && (v.Document.View?.Id ?? 0) == (document.View?.Id ?? 0))   // заявка и ордер — разные формы
+                    {
+                        f.Activate();
+                        return;
+                    }
+            }
+
+            Form form = Create(document.View ?? document.Type);
+            var view = (IWhDocumentView)form;
+            view.IsNew = isNew;
+            view.Document = document.Clone();      // форма правит копию: отмена ничего не меняет
+            if (isNew) form.Text += " (новый)";
+
+            if (owner.MdiParent != null)
+            {
+                form.MdiParent = owner.MdiParent;
+                form.Show();
+            }
+            else
+            {
+                form.Show(owner);
+            }
+        }
     }
 }

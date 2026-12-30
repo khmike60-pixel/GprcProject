@@ -48,6 +48,8 @@ namespace GrpcWinForms.Forms
             WhIncomingAllToolStripMenuItem = new ToolStripMenuItem();
             whDocumentsSeparator = new ToolStripSeparator();
             WhDocumentsAllToolStripMenuItem = new ToolStripMenuItem();
+            whStockSeparator = new ToolStripSeparator();
+            WhStockToolStripMenuItem = new ToolStripMenuItem();
             toolStripMenuItem5 = new ToolStripSeparator();
             WhDocumentTypesToolStripMenuItem = new ToolStripMenuItem();
             TemplatesStockToolStripMenuItem = new ToolStripMenuItem();
@@ -212,7 +214,7 @@ namespace GrpcWinForms.Forms
             // 
             // StockOperationsToolStripMenuItem
             // 
-            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhOutgoingToolStripMenuItem, WhIncomingToolStripMenuItem, whDocumentsSeparator, WhDocumentsAllToolStripMenuItem, toolStripMenuItem5, WhDocumentTypesToolStripMenuItem, TemplatesStockToolStripMenuItem });
+            StockOperationsToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { WhOutgoingToolStripMenuItem, WhIncomingToolStripMenuItem, whDocumentsSeparator, WhDocumentsAllToolStripMenuItem, whStockSeparator, WhStockToolStripMenuItem, toolStripMenuItem5, WhDocumentTypesToolStripMenuItem, TemplatesStockToolStripMenuItem });
             StockOperationsToolStripMenuItem.Name = "StockOperationsToolStripMenuItem";
             StockOperationsToolStripMenuItem.Size = new Size(134, 20);
             StockOperationsToolStripMenuItem.Text = "Складские операции";
@@ -349,6 +351,18 @@ namespace GrpcWinForms.Forms
             WhDocumentsAllToolStripMenuItem.Tag = "WhDocuments";
             WhDocumentsAllToolStripMenuItem.Text = "Все складские документы";
             WhDocumentsAllToolStripMenuItem.Click += WhDocumentsMenuItem_Click;
+            // 
+            // whStockSeparator
+            // 
+            whStockSeparator.Name = "whStockSeparator";
+            whStockSeparator.Size = new Size(297, 6);
+            // 
+            // WhStockToolStripMenuItem
+            // 
+            WhStockToolStripMenuItem.Name = "WhStockToolStripMenuItem";
+            WhStockToolStripMenuItem.Size = new Size(300, 22);
+            WhStockToolStripMenuItem.Text = "Остатки";
+            WhStockToolStripMenuItem.Click += WhStockToolStripMenuItem_Click;
             // 
             // toolStripMenuItem5
             // 
@@ -761,6 +775,8 @@ namespace GrpcWinForms.Forms
         private ToolStripSeparator whOutgoingSeparator;
         private ToolStripSeparator whIncomingSeparator;
         private ToolStripSeparator whDocumentsSeparator;
+        private ToolStripSeparator whStockSeparator;
+        private ToolStripMenuItem WhStockToolStripMenuItem;
         private ToolStripSeparator toolStripMenuItem5;
         private ToolStripMenuItem TemplatesStockToolStripMenuItem;
         private ToolStripMenuItem WhDocumentTypesToolStripMenuItem;

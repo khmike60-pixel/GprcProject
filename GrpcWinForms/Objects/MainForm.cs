@@ -21,6 +21,7 @@ using GrpcWinForms.Objects.OurCompanies.Forms;
 using GrpcWinForms.Objects.Products.ProductsForm;
 using GrpcWinForms.Objects.SalePurchaseTypes.Forms;
 using GrpcWinForms.Objects.WhDocuments.Views;
+using GrpcWinForms.Objects.WhStock.Views;
 using GrpcWinForms.Objects.Test;
 using GrpcWinForms.Objects.Units.Forms;
 using GrpcWinForms.Objects.Users;
@@ -389,6 +390,16 @@ namespace GrpcWinForms.Forms
                 Text = item.Text,
                 MdiParent = this
             };
+            f.ShowWithPermission();
+        }
+
+        private void WhStockToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is WhStockForm) { child.Activate(); return; }
+            }
+            var f = new WhStockForm { MdiParent = this };
             f.ShowWithPermission();
         }
 

@@ -140,6 +140,54 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<CheckWhDocumentStatusResponse> CheckWhDocumentStatus(CheckWhDocumentStatusRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(CheckWhDocumentStatus), request, context);
+            try
+            {
+                var response = new CheckWhDocumentStatusResponse { Result = new Result { Status = Status.Ok } };
+                response.Items.AddRange(await _repo.CheckStatusAsync(request.DocumentId, request.ToStatusId, request.StatusDate));
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new CheckWhDocumentStatusResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<ListWhStockResponse> ListWhStock(ListWhStockRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(ListWhStock), request, context);
+            try
+            {
+                var (items, hasReserved) = await _repo.ListStockAsync(request.LocationId, request.NameCode, request.OnlyPresent, request.Date);
+                var response = new ListWhStockResponse { Result = new Result { Status = Status.Ok }, HasReserved = hasReserved };
+                response.Items.AddRange(items);
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListWhStockResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<WhDocumentResponse> CreateShipmentFromReserve(CreateShipmentFromReserveRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(CreateShipmentFromReserve), request, context);
+            try
+            {
+                var document = await _repo.CreateShipmentAsync(request.ReserveId, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
         public override async Task<RevertWhDocumentStatusResponse> RevertWhDocumentStatus(RevertWhDocumentStatusRequest request, ServerCallContext context)
         {
             UserData user = LogCall(nameof(RevertWhDocumentStatus), request, context);

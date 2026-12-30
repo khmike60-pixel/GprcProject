@@ -4,7 +4,8 @@ begin
 -- ---------------------------------------------------------------------
 -- Удаление складских документов по списку Id.
 --   p_ids — Id через запятую: '12,15,20'.
---   * ВРЕМЕННО (как в скрипте 38): документы удаляются в любом статусе.
+--   * Удаляются только документы в статусе категории DRAFT или CANCELLED;
+--     остальные возвращаются как неудалённые.
 --   * Удаляются только документы вида WH (контракт этим списком не удалить).
 --   * Вместе с документом удаляются документы, которые система создала по
 --     нему (у типа нет ручного перехода из DRAFT; Basis_Id) — приём с
@@ -31,14 +32,20 @@ begin
     SELECT r.Doc_Id
       FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
       JOIN hubtrade.doc_registry r ON r.Doc_Id = j.id
-      JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id;
+      JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id
+      JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
+     WHERE s.DocumentStatus_Code IN ('DRAFT', 'CANCELLED');
 
     -- документы, созданные системой по удаляемым документам
     INSERT IGNORE INTO tmp_whdoc_del (Doc_Id)
     SELECT c.Doc_Id
       FROM hubtrade.doc_registry c
       JOIN hubtrade.wh_documents d ON d.WhDocument_Id = c.Doc_Id
-     WHERE c.Basis_Id IN (SELECT j.id FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
+     WHERE c.Basis_Id IN (SELECT r.Doc_Id
+                            FROM hubtrade.doc_registry r
+                            JOIN hubtrade.documentstatuses s1 ON s1.DocumentStatus_Id = r.DocumentStatus_Id
+                           WHERE FIND_IN_SET(r.Doc_Id, v_ids)
+                             AND s1.DocumentStatus_Code IN ('DRAFT', 'CANCELLED'))
        AND NOT EXISTS (SELECT 1 FROM hubtrade.documentstatus_transitions x
                          JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = x.FromStatus_Id
                         WHERE x.View_Type_Id = c.DocumentType_Id
