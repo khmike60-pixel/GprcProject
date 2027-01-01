@@ -192,6 +192,7 @@ namespace GrpcWinForms.Objects.Applications
 
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
+            if (smartGrid1.ItemAt<object>(smartGrid1.MouseRow) == null) return;       // заголовок, итоги или пустое место
             if (IsChoiceMode && smartGrid1.Row >= smartGrid1.Rows.Fixed)
             {
                 this.DialogResult = DialogResult.OK;

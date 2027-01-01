@@ -18,6 +18,9 @@ namespace GrpcWinForms.Objects.Departaments.Views
         // Режим диалога (выбор элемента)
         bool DialogMode { get; set; }
 
+        /// <summary>Есть право на редактирование; без него карточка открывается для просмотра.</summary>
+        bool CanEdit { get; }
+
         // Коллекция, отображаемая в гриде
         BindingList<Department> Departments { set; }
 

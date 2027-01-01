@@ -61,6 +61,9 @@ message CreateContragentRequest {
 
 message UpdateContragentRequest {
 	Common.Contragent contragent = 1;
+	// Изменяемые поля (обязательно): name, taxno, country_id, prefix, entity.<поле>, person.<поле> — имена как в contragent.proto.
+	// entity.entity_date_actualized / person.person_date_actualized («Данные действуют с»): другая дата — новая запись истории
+	google.protobuf.FieldMask field_mask = 2;
 }
 
 message DeleteContragentRequest {
@@ -78,6 +81,7 @@ message DeleteIdsContragentRequest {
 message UndeletedIdsContragentResponse {
 	Common.Result result = 1;
 	repeated int32 undeleted_ids = 2;
+	repeated Common.UndeletedItem undeleted = 3;	// Не удалённые с причиной
 }
 
 message CountListContragentResponse {

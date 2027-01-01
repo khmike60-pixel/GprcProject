@@ -31,6 +31,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         /// <summary>Заменяет данные текущего узла.</summary>
         void ReplaceCurrent(TreeDocumentType item);
 
+        /// <summary>Заменяет данные узлов (по Id); текущая строка и отметки не меняются.</summary>
+        void ReplaceItems(IEnumerable<TreeDocumentType> items);
+
         /// <summary>
         /// Обновляет перенесённый узел по данным сервера, а у подчинённых ему — путь и вид документа.
         /// </summary>
@@ -40,6 +43,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         void RemoveItems(IEnumerable<int> ids);
 
         void ShowStatuses(TreeDocumentType documentType);
+
+        /// <summary>
+        /// Выбор типов, в которые переносятся статусы типа source. types — типы того же вида.
+        /// null — пользователь отказался.
+        /// </summary>
+        StatusTransferChoice? ChooseTransferTargets(TreeDocumentType source, IReadOnlyList<TreeDocumentType> types);
 
         void CloseWithResult(System.Windows.Forms.DialogResult result);
 
@@ -51,6 +60,10 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views
         event EventHandler? EditRequested;
         event EventHandler? DeleteRequested;
         event EventHandler? StatusesRequested;
+        event EventHandler? TransferRequested;
+
+        /// <summary>«Утвердить» или «Проверить»; с Ctrl — снять отметку.</summary>
+        event EventHandler<DocumentTypeStateEventArgs>? StateRequested;
 
         /// <summary>Пользователь перенёс узел в гриде.</summary>
         event EventHandler<DocumentTypeMovedEventArgs>? NodeMoved;

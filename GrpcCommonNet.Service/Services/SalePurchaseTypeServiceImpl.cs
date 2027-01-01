@@ -38,7 +38,7 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
                     maskSalePurchaseType = response.SalePurchaseType;
                 else
                     request.FieldMask.Merge(response.SalePurchaseType, maskSalePurchaseType);
-                return new SalePurchaseTypeResponse() { Result = { Status = GrpcCommonNet.Library.Common.Status.NotFound } };
+                return new SalePurchaseTypeResponse() { Result = new Result { Status = Status.NotFound, Message = "Тип продажи/покупки не найден" } };
             }
             response.Result = new Result() { Status = GrpcCommonNet.Library.Common.Status.Ok };
             return response;
@@ -88,25 +88,14 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
 
         try
         {
-            SalePurchaseTypeResponse response = new SalePurchaseTypeResponse();
-            response.SalePurchaseType = await _repo.CreateSalePurchaseTypeAsync(request, userData);
-            if (response.SalePurchaseType == null || response.SalePurchaseType.Id == 0)
-            {
-                SalePurchaseType maskSalePurchaseType = new SalePurchaseType();
-                if (request.FieldMask == null || request.FieldMask.Paths.Count == 0)
-                    maskSalePurchaseType = response.SalePurchaseType;
-                else
-                    request.FieldMask.Merge(response.SalePurchaseType, maskSalePurchaseType);
-                return new SalePurchaseTypeResponse() { Result = { Status = GrpcCommonNet.Library.Common.Status.NotFound } };
-            }
-
-            return response;
+            SalePurchaseType created = await _repo.CreateSalePurchaseTypeAsync(request, userData);
+            return new SalePurchaseTypeResponse { SalePurchaseType = created, Result = new Result { Status = Status.Ok } };
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, $"CreateSalePurchaseType called: " + ex.Message);
-            return new SalePurchaseTypeResponse { Result = new Result { Status = Status.BadRequest } };
-       }
+            _logger.LogError(ex, "Error in CreateSalePurchaseType: " + ex.Message);
+            return new SalePurchaseTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
     }
 
     public override async Task<SalePurchaseTypeResponse> UpdateSalePurchaseType(UpdateSalePurchaseTypeRequest request, ServerCallContext context)
@@ -116,20 +105,13 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
 
         try
         {
-            SalePurchaseTypeResponse response = new SalePurchaseTypeResponse();
-            response.SalePurchaseType = await _repo.UpdateSalePurchaseTypeAsync(request, userData);
-            if (response.SalePurchaseType == null || response.SalePurchaseType.Id == 0)
-            {
-               return new SalePurchaseTypeResponse() { Result = { Status = GrpcCommonNet.Library.Common.Status.NotFound } };
-            }
-
-            return response;
+            SalePurchaseType updated = await _repo.UpdateSalePurchaseTypeAsync(request, userData);
+            return new SalePurchaseTypeResponse { SalePurchaseType = updated, Result = new Result { Status = Status.Ok } };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in UpdateSalePurchaseType: " + ex.Message);
-            throw;
-
+            return new SalePurchaseTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -168,9 +150,7 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
             SalePurchaseRateResponse response = new SalePurchaseRateResponse();
             response.Rate = await _repo.GetSalePurchaseRateAsync(request, userData);
             if (response.Rate == null || response.Rate.Id == null || response.Rate.Id == 0)
-                return new SalePurchaseRateResponse() { 
-                    Result = { Status = Status.NotFound } 
-                };
+                return new SalePurchaseRateResponse { Result = new Result { Status = Status.NotFound, Message = "Курсы не найдены" } };
 
             response.Result = new Result { Status = Status.Ok};
             return response;
@@ -178,7 +158,7 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in GetSalePurchaseRate: " + ex.Message);
-            throw;
+            return new SalePurchaseRateResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -192,9 +172,6 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
             ListSalePurchaseRateResponse response = new ListSalePurchaseRateResponse();
 
             List<SalePurchaseRate> rates = await _repo.ListSalePurchaseRateAsync(request, userData);
-            if (rates == null )
-                return new ListSalePurchaseRateResponse() { Result = { Status = Status.NotFound } };
-
             response.Rates.AddRange(rates);
             response.Result = new Result { Status = Status.Ok };
             return response;
@@ -202,21 +179,21 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in ListSalePurchaseRate: " + ex.Message);
-            throw;
+            return new ListSalePurchaseRateResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
     public override async Task<SalePurchaseRateResponse> CreateSalePurchaseRate(CreateSalePurchaseRateRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);
-        _logger.LogDebug($"GetSalePurchaseRate called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        _logger.LogDebug($"CreateSalePurchaseRate called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
         try
         {
             SalePurchaseRateResponse response = new SalePurchaseRateResponse();
             SalePurchaseRate rate = await _repo.CreateSalePurchaseRateAsync(request, userData);
             if (rate == null || rate.Id == null || rate.Id == 0)
-                return new SalePurchaseRateResponse() { Result = { Status = Status.NotFound } };
+                return new SalePurchaseRateResponse { Result = new Result { Status = Status.NotFound, Message = "Курсы не найдены" } };
 
             response.Rate = rate;
             response.Result = new Result { Status = Status.Ok };
@@ -224,8 +201,8 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in GetSalePurchaseRate: " + ex.Message);
-            throw;
+            _logger.LogError(ex, "Error in CreateSalePurchaseRate: " + ex.Message);
+            return new SalePurchaseRateResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -239,7 +216,7 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
             SalePurchaseRateResponse response = new SalePurchaseRateResponse();
             SalePurchaseRate rate = await _repo.UpdateSalePurchaseRateAsync(request, userData);
             if (rate == null || rate.Id == null || rate.Id == 0)
-                return new SalePurchaseRateResponse() { Result = { Status = Status.NotFound } };
+                return new SalePurchaseRateResponse { Result = new Result { Status = Status.NotFound, Message = "Курсы не найдены" } };
 
             response.Rate = rate;
             response.Result = new Result { Status = Status.Ok };
@@ -248,7 +225,7 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in UpdateSalePurchaseRate: " + ex.Message);
-            throw;
+            return new SalePurchaseRateResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -260,16 +237,16 @@ public class SalePurchaseTypeServiceImpl : SalePurchaseTypeServices.SalePurchase
         try
         {
             UndeletedSalePurchaseRateResponse response = new UndeletedSalePurchaseRateResponse();
-            List<int> undeleted_ids = await _repo.DeleteSalePurchaseRateAsync(request, userData);
+            (List<int> undeletedIds, List<string> reasons) = await _repo.DeleteSalePurchaseRateAsync(request, userData);
 
-            response.UndeletedIds.AddRange(undeleted_ids);
-            response.Result = new Result { Status = Status.Ok };
+            response.UndeletedIds.AddRange(undeletedIds);
+            response.Result = new Result { Status = Status.Ok, Message = string.Join(Environment.NewLine, reasons.Distinct()) };
             return response;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error in DeleteSalePurchaseRate: " + ex.Message);
-            throw;
+            return new UndeletedSalePurchaseRateResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 

@@ -1,28 +1,21 @@
 ﻿using SmartLib;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Models
 {
-    public class RoleRightTreeModel : ITreeData, IEquatable<object>
+    /// <summary>Объект права со значением у выбранной роли.</summary>
+    public class RoleRightTreeModel : ITreeData
     {
         public int Id { get; set; }
         public int ParentId { get; set; }
-        public string Name { get; set; }
-        public string Value { get; set; }
+        public string Name { get; set; } = string.Empty;
+        /// <summary>Уровень: PermissionValue (0–3); у действия — 0 (нет) или 3 (разрешено).</summary>
+        public int Value { get; set; }
         public bool CheckValue { get; set; }
         public bool ApproveValue { get; set; }
         public bool CheckAndApproveEnable { get; set; }
+        /// <summary>Действие (смена статуса и т. п.), а не раздел с уровнем доступа.</summary>
+        public bool IsAction { get; set; }
 
-        public override bool Equals(object obj)
-        {
-            if (obj == null)
-                return false;
-
-            return Id == ((RoleRightTreeModel)obj).Id;
-        }
+        public RoleRightTreeModel Copy() => (RoleRightTreeModel)MemberwiseClone();
     }
 }

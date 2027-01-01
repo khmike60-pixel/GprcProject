@@ -19,6 +19,9 @@ namespace GrpcWinForms.Objects.Statuses.Models
         /// <summary>Текущий статус, история и переходы пользователя (в представлении источника).</summary>
         Task<DocumentStatusInfo> LoadAsync();
 
+        /// <summary>Переходы, которые скрыты правами пользователя (для подсказки); пусто — таких нет.</summary>
+        string RightsHint => string.Empty;
+
         /// <summary>
         /// Замечания перед переходом в toStatusId. Ошибка — переход не выполнится, предупреждение —
         /// решает пользователь. По умолчанию проверки нет.

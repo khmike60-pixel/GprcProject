@@ -4,8 +4,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_Update`(
   IN p_number             VARCHAR(50),
   IN p_date               DATE,
   IN p_date_plan          DATETIME,
-  IN p_reserve_date_from  DATE,
-  IN p_reserve_date_to    DATE,
+  IN p_reserve_days       INT,
   IN p_contragent_from_id INT,
   IN p_contragent_to_id   INT,
   IN p_via_contragent_id  INT,
@@ -23,7 +22,7 @@ begin
 -- ---------------------------------------------------------------------
 -- Изменение заголовка складского документа.
 --   p_mask — изменяемые поля через запятую, имена как в proto WhDocument:
---     number, date, date_plan, reserve_date_from, reserve_date_to,
+--     number, date, date_plan, reserve_days,
 --     contragent_from, contragent_to, via_contragent, location_from,
 --     location_to, is_own_transfer, contract, request, basis, currency,
 --     comment.
@@ -36,7 +35,8 @@ begin
 --     очищаются.
 --   * Перемещение внутри склада (Order_Move): склад получателя = складу
 --     отправителя.
---   * Даты брони: начало не позже окончания.
+--   * Срок брони — от 1 до 365 дней. Период по нему ставится при бронировании
+--     (WhDoc__OnStatus).
 --   * Заявка — документ типа 'Request_%'. Нет контракта, есть заявка —
 --     контракт из заявки.
 --   * 0 в ссылках считается NULL. Своей транзакции нет.
@@ -44,13 +44,11 @@ begin
 -- ---------------------------------------------------------------------
   DECLARE v_mask      TEXT DEFAULT REPLACE(IFNULL(p_mask, ''), ' ', '');
   DECLARE v_code      VARCHAR(30);
-  DECLARE v_res_from  DATE;
-  DECLARE v_res_to    DATE;
   DECLARE v_loc_from  INT;
   DECLARE v_loc_to    INT;
 
-  SELECT s.DocumentStatus_Code, d.Reserve_Date_From, d.Reserve_Date_To
-    INTO v_code, v_res_from, v_res_to
+  SELECT s.DocumentStatus_Code
+    INTO v_code
     FROM hubtrade.doc_registry r
     JOIN hubtrade.wh_documents d ON d.WhDocument_Id = r.Doc_Id
     JOIN hubtrade.documentstatuses s ON s.DocumentStatus_Id = r.DocumentStatus_Id
@@ -64,10 +62,8 @@ begin
           OR (v_mask = '' AND v_code IN ('CONFIRMED', 'INPROCESS'))) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Изменять можно только документ в статусе «Черновик»';
   END IF;
-  IF FIND_IN_SET('reserve_date_from', v_mask) THEN SET v_res_from = p_reserve_date_from; END IF;
-  IF FIND_IN_SET('reserve_date_to', v_mask) THEN SET v_res_to = p_reserve_date_to; END IF;
-  IF v_res_from > v_res_to THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Дата начала брони позже даты окончания';
+  IF FIND_IN_SET('reserve_days', v_mask) AND p_reserve_days NOT BETWEEN 1 AND 365 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Срок брони — от 1 до 365 дней';
   END IF;
   IF FIND_IN_SET('request', v_mask) THEN
     IF NULLIF(p_request_id, 0) <=> p_id THEN
@@ -87,8 +83,7 @@ begin
 
   UPDATE hubtrade.wh_documents d
      SET d.WhDocument_DatePlan      = IF(FIND_IN_SET('date_plan', v_mask),         p_date_plan,                    d.WhDocument_DatePlan),
-         d.Reserve_Date_From        = IF(FIND_IN_SET('reserve_date_from', v_mask), p_reserve_date_from,            d.Reserve_Date_From),
-         d.Reserve_Date_To          = IF(FIND_IN_SET('reserve_date_to', v_mask),   p_reserve_date_to,              d.Reserve_Date_To),
+         d.Reserve_Days             = IF(FIND_IN_SET('reserve_days', v_mask),      p_reserve_days,                 d.Reserve_Days),
          d.ViaContragent_Id         = IF(FIND_IN_SET('via_contragent', v_mask),    NULLIF(p_via_contragent_id, 0), d.ViaContragent_Id),
          d.IsOwnTransfer            = IF(FIND_IN_SET('is_own_transfer', v_mask),   IFNULL(p_is_own_transfer, 0),   d.IsOwnTransfer),
          d.Request_Id               = IF(FIND_IN_SET('request', v_mask),           NULLIF(p_request_id, 0),        d.Request_Id),

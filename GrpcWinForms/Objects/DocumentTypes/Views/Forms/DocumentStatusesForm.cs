@@ -1,5 +1,4 @@
 ﻿using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Controls;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
 using System.ComponentModel;
@@ -62,7 +61,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         private void ApplyMode()
         {
             if (grid.Cols.IndexOf("Code") >= 0) grid.Cols["Code"].Caption = "Категория";
-            btnNew.Enabled = btnDuplicate.Enabled = btnDelete.Enabled = !IsView;
+            btnNew.Enabled = btnDuplicate.Enabled = btnDelete.Enabled = !IsView && !ViewOnly;
             if (IsView && !Text.Contains("представление"))
                 Text += " (представление: свои только названия статусов)";
         }
@@ -129,6 +128,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             using var form = new DocumentStatusTransitionsForm
             {
                 DocumentTypeId = DocumentTypeId,     // переходы из формы этого типа или представления
+                ViewOnly = ViewOnly,
                 Text = "Схема переходов — " + Text
             };
             form.ShowDialog(this);
@@ -145,6 +145,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             {
                 IsNew = isNew,
                 IsViewName = viewName,
+                ViewOnly = ViewOnly,
                 Status = status.Clone(),
                 Text = isNew ? "Новый статус"
                      : viewName ? $"Статус в представлении (пусто — «{status.TypeName}»)"
@@ -221,7 +222,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         /// <summary>Щелчок по ячейке «Следующие» открывает список статусов с галочками.</summary>
         private void grid_MouseClick(object? sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return;
+            if (e.Button != MouseButtons.Left || ViewOnly) return;
 
             C1.Win.FlexGrid.HitTestInfo hit = grid.HitTest(e.Location);
             if (hit.Column < 0 || hit.Column >= grid.Cols.Count || grid.Cols[hit.Column].Name != NextColumn) return;

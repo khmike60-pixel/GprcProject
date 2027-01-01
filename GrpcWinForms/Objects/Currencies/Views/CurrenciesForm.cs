@@ -1,3 +1,4 @@
+using GrpcWinForms.Controls.PermissionManager;
 using C1.Win.FlexGrid;
 using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Application;
@@ -53,6 +54,16 @@ namespace GrpcWinForms.Objects.Currencies.Views
         #endregion
 
         #region Конструкторы и метод формы Load
+        protected override string? RightCode => GlobalRights.Currencies;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+        }
+
         public CurrenciesForm()
         {
             InitializeComponent();
@@ -74,8 +85,9 @@ namespace GrpcWinForms.Objects.Currencies.Views
 
         private async void toolStripButtonNew_Click(object sender, EventArgs e)
         {
+            int count = currencies?.Count ?? 0;
             await _presenter.NewAsync();
-            gridCurrencies.Row -= 1;
+            if ((currencies?.Count ?? 0) > count && gridCurrencies.Row > gridCurrencies.Rows.Fixed) gridCurrencies.Row -= 1;
         }
 
         private async void toolStripButtonEdit_Click(object sender, EventArgs e)
@@ -97,9 +109,11 @@ namespace GrpcWinForms.Objects.Currencies.Views
             var i = gridCurrencies.SelectedRows;
         }
 
-        private void gridCurrencies_DoubleClick(object sender, EventArgs e)
+        private async void gridCurrencies_DoubleClick(object sender, EventArgs e)
         {
-            _presenter.OnItemDoubleClicked();
+            if (gridCurrencies.ItemAt<Currency>(gridCurrencies.MouseRow) == null) return;
+            if (DialogMode) _presenter.OnItemDoubleClicked();
+            else await _presenter.EditAsync();
         }
 
         #endregion
@@ -107,6 +121,7 @@ namespace GrpcWinForms.Objects.Currencies.Views
         // ICurrenciesView helper implementations
         public DialogResult ShowCurrencyDialog(Form form)
         {
+            form.ViewOnly = !CanEdit;
             return form.ShowDialog(this);
         }
 

@@ -6,7 +6,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
     /// <summary>
     /// Ордер на бронь (тип Order_Reserve, DocumentType_Form = OrderReserveForm) — представление заявки на бронь.
-    /// Период брони показывается из заявки, только для чтения (задаёт менеджер в заявке).
+    /// Срок в днях задаёт менеджер в заявке; период от даты бронирования ставит сервер, здесь он только показывается.
     /// </summary>
     public partial class OrderReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView, IDocumentSumView
     {
@@ -27,7 +27,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         {
             InitializeComponent();
             sumContractControl1.ReadOnly = true;      // суммы только показываются
-            // Период брони задаёт менеджер в заявке; в ордере — только просмотр
+            // Период ставится при бронировании; в ордере — только просмотр
             dtReserveDateFrom.ReadOnly = true;
             dtReserveDateTo.ReadOnly = true;
             presenter = new WhDocumentPresenter(this);
@@ -41,7 +41,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
-                tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
+                tbNo, tbDate, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
         }
 
         #region IWhDocumentEditView
@@ -61,16 +61,23 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         /// <summary>Дата операции: на форме брони её нет — хранится значение документа.</summary>
         public DateTime? OperationDate { get; set; }
 
-        public DateTime? ReserveDateFrom
+        /// <summary>Срок брони из заявки, дней.</summary>
+        public int ReserveDays
         {
-            get => HeaderFields.DateOf(dtReserveDateFrom)?.Date;
-            set => dtReserveDateFrom.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+            get => reserveDays;
+            set
+            {
+                reserveDays = value;
+                lReserveDays.Text = value > 0 ? $"Срок, дней: {value}" : string.Empty;
+            }
         }
 
-        public DateTime? ReserveDateTo
+        private int reserveDays;
+
+        public void ShowReservePeriod(DateTime? from, DateTime? to)
         {
-            get => HeaderFields.DateOf(dtReserveDateTo)?.Date;
-            set => dtReserveDateTo.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+            dtReserveDateFrom.Value = from.HasValue ? from.Value : DBNull.Value;
+            dtReserveDateTo.Value = to.HasValue ? to.Value : DBNull.Value;
         }
 
         public Contragent? Sender
@@ -117,6 +124,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public bool RevertStatusEnabled { set => btnRevertStatus.Enabled = value; }
 
         public void ShowStatus(string text, string toolTip)
         {

@@ -7,10 +7,13 @@ begin
 -- Служебная: хватает ли наличия на складе-отправителе. Нехватка — ошибка.
 --   Проверяются два момента — дата проведения и сейчас: при проведении
 --   задним числом товар мог уйти позже.
+--   Дата проведения не позже подтверждённых остатков (WhStock__ConfirmedAt) —
+--     не проверяется: текущие остатки такой документ не меняет.
 --   Место отбора здесь не проверяется (предупреждает WhDoc_CheckExecute).
 -- Используется: WhDoc__Post, WhDoc__OnStatus (отгрузка на другой склад)
 -- ---------------------------------------------------------------------
   DECLARE v_warehouse INT;
+  DECLARE v_confirmed TINYINT DEFAULT IFNULL(p_date <= hubtrade.WhStock__ConfirmedAt(), 0);
   DECLARE v_msg       VARCHAR(500);
 
   SELECT r.LocationFrom_Id INTO v_warehouse FROM hubtrade.doc_registry r WHERE r.Doc_Id = p_doc_id;
@@ -30,6 +33,7 @@ begin
               FROM (SELECT l.MGoodGroupId, SUM(l.WhDocLine_Qty) AS Need
                       FROM hubtrade.wh_document_lines l
                      WHERE l.WhDocument_Id = p_doc_id
+                       AND v_confirmed = 0
                      GROUP BY l.MGoodGroupId) n) x
       JOIN global_db.rfr_goods_tree g ON g.MGoodGroupId = x.MGoodGroupId
      WHERE x.Available < x.Need

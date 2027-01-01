@@ -102,6 +102,23 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
             return response.DocumentType ?? throw new Exception("Сервер не вернул перенесённый тип документа.");
         }
 
+        public async Task<List<DocumentType>> SetStateAsync(IEnumerable<int> ids, bool approve, bool value)
+        {
+            var request = new SetDocumentTypesStateRequest();
+            request.Ids.AddRange(ids);
+            if (approve) request.Approved = value;
+            else request.Checked = value;
+
+            ListDocumentTypeResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentType.SetDocumentTypesStateAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Изменить отметку не удалось.",
+                "Ошибка при проверке или утверждении типа документа");
+
+            return response.DocumentTypes.ToList();
+        }
+
         public async Task<List<UndeletedItem>> DeleteAsync(IEnumerable<int> ids)
         {
             var request = new DeleteIdsDocumentTypeRequest();

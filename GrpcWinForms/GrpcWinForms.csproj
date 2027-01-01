@@ -33,12 +33,15 @@
   <ItemGroup>
     <PackageReference Include="C1.DataCollection.BindingList" Version="9.0.20251.213" />
     <PackageReference Include="C1.Excel" Version="9.0.20251.173" />
+    <PackageReference Include="C1.Win" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.Calendar" Version="8.0.20251.708" />
+    <PackageReference Include="C1.Win.Command" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.FlexGrid" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.Input" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.Input.MultiColumnCombo" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.Ribbon" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.SplitContainer" Version="8.0.20251.708" />
+    <PackageReference Include="C1.Win.SuperTooltip" Version="8.0.20251.708" />
     <PackageReference Include="C1.Win.TreeView" Version="8.0.20251.708" />
     <PackageReference Include="Grpc.Net.Client" Version="2.76.0" />
     <PackageReference Include="Google.Protobuf" Version="3.33.2" />
@@ -46,7 +49,6 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="10.0.1" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="SmartLib" Version="1.0.2.9" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.1" />
   </ItemGroup>
   <ItemGroup>
@@ -86,5 +88,10 @@
     <Folder Include="Objects\Invoices\Presenters\" />
     <Folder Include="Objects\Invoices\Repositories\" />
     <Folder Include="Objects\Invoices\Models\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="SmartLib">
+      <HintPath>..\..\SmartLib\SmartLib\bin\Release\net8.0-windows\SmartLib.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>

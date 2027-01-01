@@ -7,48 +7,27 @@ using System.Threading.Tasks;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Services.Interfaces
 {
+    /// <summary>
+    /// Объекты прав. Все вызовы асинхронные: ждать их через .Result или GetResult() в потоке формы нельзя —
+    /// форма зависнет. Ошибка сервера приходит исключением с готовым текстом.
+    /// </summary>
     public interface IRightObjectsService
     {
         /// <summary> Возвращает список объектов прав. </summary>
-        IEnumerable<RightObjectTreeModel> Get();
-        Task<IEnumerable<RightObjectTreeModel>> GetAsync();
+        Task<List<RightObjectTreeModel>> GetAsync();
 
-        /// <summary> Добавляет новый объект права. </summary>
-        RightObjectTreeModel Add(int parentId);
+        /// <summary> Добавляет новый объект права с именем и кодом по умолчанию. </summary>
+        Task<RightObjectTreeModel> AddAsync(int parentId);
 
-        /// <summary> Редактирование объекта права. </summary>
-        void Edit(RightObjectTreeModel model);
+        /// <summary> Сохраняет имя, код и признак проверки / утверждения. </summary>
+        Task EditAsync(RightObjectTreeModel model);
 
-        /// <summary> Удаление объекта права. </summary>
-        void Delete(RightObjectTreeModel model);
+        /// <summary> Удаляет объект. Объект с потомками или с правами у ролей сервер не удалит. </summary>
+        Task DeleteAsync(int id);
 
-        /// <summary> Перемешение объекта по иерархии. </summary>
-        /// <param name="model">Перемещаемый объект.</param>
-        /// <param name="parentModel">Родительский объект. NULL если нужно переместить в корень.</param>
-        void Move(RightObjectTreeModel model, RightObjectTreeModel parentModel);
-
-        /// <summary>
-        /// Возвразает true если имя уже существует.
-        /// </summary>
-        /// <param name="name">Имя для проверки.</param>
-        /// <param name="excludeId">Необязательный параметр, указывающий идентификатор записи для исключения проверки.</param>
-        bool IsNameExists(string name, int excludeId = -1);
-
-        /// <summary>
-        /// Возвразает true если код уже существует.
-        /// </summary>
-        /// <param name="name">Имя для проверки.</param>
-        /// <param name="excludeId">Необязательный параметр, указывающий идентификатор записи для исключения проверки.</param>
-        bool IsCodeExists(string code, int excludeId = -1);
-
-        /// <summary>
-        /// Возвращает true если на объект права ссылаются внешние ключи.
-        /// </summary>
-        bool HasForeignKey(int id);
-
-        /// <summary>
-        /// Возвращает true если объект имеет детей.
-        /// </summary>
-        bool HasChilds(int id);
+        /// <summary> Переносит объект вместе с потомками. </summary>
+        /// <param name="id">Переносимый объект.</param>
+        /// <param name="parentId">Новый родитель; 0 — корень.</param>
+        Task MoveAsync(int id, int parentId);
     }
 }

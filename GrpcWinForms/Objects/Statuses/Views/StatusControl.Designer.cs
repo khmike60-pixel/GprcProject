@@ -48,30 +48,34 @@
             // 
             // chkSelected
             // 
-            chkSelected.Location = new Point(176, 3);
+            chkSelected.Location = new Point(138, 3);
             chkSelected.Name = "chkSelected";
-            chkSelected.Size = new Size(70, 24);
+            chkSelected.Size = new Size(61, 24);
             chkSelected.TabIndex = 1;
             chkSelected.Text = "ААА";
             // 
             // dtSelected
             // 
             dtSelected.ButtonsSettings.UpDownButton.Visible = false;
-            dtSelected.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtSelected.Location = new Point(252, 4);
+            dtSelected.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDateShortTime;
+            dtSelected.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
+            dtSelected.FormatType = C1.Win.Input.FormatType.ShortDateShortTime;
+            dtSelected.Location = new Point(205, 4);
             dtSelected.Name = "dtSelected";
-            dtSelected.Size = new Size(100, 23);
+            dtSelected.Size = new Size(115, 23);
             dtSelected.TabIndex = 2;
+            //dtSelected.Value = new DateTime(0L);
             // 
             // dtAuditInfo
             // 
             dtAuditInfo.ButtonsSettings.UpDownButton.Visible = false;
-            dtAuditInfo.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtAuditInfo.Location = new Point(358, 4);
+            dtAuditInfo.FormatType = C1.Win.Input.FormatType.ShortDateShortTime;
+            dtAuditInfo.Location = new Point(339, 4);
             dtAuditInfo.Name = "dtAuditInfo";
             dtAuditInfo.ReadOnly = true;
-            dtAuditInfo.Size = new Size(100, 23);
+            dtAuditInfo.Size = new Size(115, 23);
             dtAuditInfo.TabIndex = 2;
+            //dtAuditInfo.Value = new DateTime(0L);
             // 
             // StatusControl
             // 

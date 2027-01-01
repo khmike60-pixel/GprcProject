@@ -1,0 +1,68 @@
+DROP PROCEDURE IF EXISTS hubtrade.GetUserRights;
+DELIMITER $$
+CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`GetUserRights`(
+  IN _UserId INT,
+  -- коды объектов прав: ["WhStock", "Doc.Request_Input", "Banks"]
+  IN _Codes  JSON)
+    READS SQL DATA
+begin
+-- ---------------------------------------------------------------------
+-- Права пользователя на объекты: наибольшее по всем его ролям. Для форм,
+-- списков и меню; права на конкретный документ — GetDocumentRights.
+-- Объект ищется в локальных правах (у типа документа — и ближайший родитель),
+-- затем в глобальных; администратор — свой в каждом наборе.
+-- CanCheck, CanApprove — «Проверяет» и «Утверждает».
+-- Не описан нигде — не ограничен (30, 1, 1).
+-- Используется: PermissionRepository.GetUserRightsAsync
+-- ---------------------------------------------------------------------
+  WITH codes AS (
+    SELECT DISTINCT j.code
+      FROM JSON_TABLE(_Codes, '$[*]' COLUMNS (code VARCHAR(100) CHARACTER SET utf8mb4 PATH '$')) j
+  ), objects AS (
+    SELECT c.code,
+           COALESCE((SELECT o.Right_Object_Id FROM hubtrade.right_objects o
+                      WHERE o.Right_Object_Code = c.code LIMIT 1),
+                    (SELECT t.Right_Object_Id FROM hubtrade.v_doc_type_objects t
+                      WHERE CONCAT('Doc.', t.DocumentType_Code) = c.code LIMIT 1)) AS local_id,
+           (SELECT g.Right_Object_Id FROM global_db.right_objects g
+             WHERE CONVERT(g.Right_Object_Code USING utf8mb4) COLLATE utf8mb4_0900_ai_ci = c.code LIMIT 1) AS global_id
+      FROM codes c
+  ), rights AS (
+    SELECT o.code, a.is_admin,
+           IF(a.is_admin = 1, 30, IFNULL(MAX(rr.Right_Values_Value), 0)) AS Right_Value,
+           IF(a.is_admin = 1, IFNULL(MAX(ro.Right_Object_CheckAndApproveEnable), 0), IFNULL(MAX(rr.Role_Right_CheckValue), 0)) AS CanCheck,
+           IF(a.is_admin = 1, IFNULL(MAX(ro.Right_Object_CheckAndApproveEnable), 0), IFNULL(MAX(rr.Role_Right_ApproveValue), 0)) AS CanApprove
+      FROM objects o
+      JOIN hubtrade.right_objects ro ON ro.Right_Object_Id = o.local_id
+      JOIN (SELECT EXISTS (SELECT 1 FROM hubtrade.right_subjects s
+                            WHERE s.Subject_UserId = _UserId AND s.Subject_IsAdmin = 1) AS is_admin) a
+      LEFT JOIN (hubtrade.right_subjects s
+                 JOIN hubtrade.subject_roles sr ON sr.Right_Subject_Id = s.Subject_Id
+                 JOIN hubtrade.role_rights rr ON rr.Role_Id = sr.Role_Id)
+             ON s.Subject_UserId = _UserId AND rr.Right_Object_Id = o.local_id
+     GROUP BY o.code, a.is_admin
+    UNION ALL
+    SELECT o.code, a.is_admin,
+           IF(a.is_admin = 1, 30, IFNULL(MAX(rr.Right_Values_Value), 0)) AS Right_Value,
+           IF(a.is_admin = 1, IFNULL(MAX(ro.Right_Object_CheckAndApproveEnable), 0), IFNULL(MAX(rr.Role_Right_CheckValue), 0)) AS CanCheck,
+           IF(a.is_admin = 1, IFNULL(MAX(ro.Right_Object_CheckAndApproveEnable), 0), IFNULL(MAX(rr.Role_Right_ApproveValue), 0)) AS CanApprove
+      FROM objects o
+      JOIN global_db.right_objects ro ON ro.Right_Object_Id = o.global_id
+      JOIN (SELECT EXISTS (SELECT 1 FROM global_db.right_subjects s
+                            WHERE s.Subject_UserId = _UserId AND s.Subject_IsAdmin = 1) AS is_admin) a
+      LEFT JOIN (global_db.right_subjects s
+                 JOIN global_db.subject_roles sr ON sr.Right_Subject_Id = s.Subject_Id
+                 JOIN global_db.role_rights rr ON rr.Role_Id = sr.Role_Id)
+             ON s.Subject_UserId = _UserId AND rr.Right_Object_Id = o.global_id
+     WHERE o.local_id IS NULL
+     GROUP BY o.code, a.is_admin
+  )
+  SELECT o.code AS Code,
+         IFNULL(r.Right_Value, 30) AS Right_Value,
+         IFNULL(r.CanCheck, 1)     AS CanCheck,
+         IFNULL(r.CanApprove, 1)   AS CanApprove
+    FROM objects o
+    LEFT JOIN rights r ON r.code = o.code;
+end
+$$
+DELIMITER ;

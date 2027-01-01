@@ -16,6 +16,7 @@ begin
 --   * Статус добавляется только этому типу (в подчинённые не копируется).
 --     Переходы для него задаются отдельно.
 --   * Порядок уникален в пределах типа.
+--   * Проверенный или утверждённый тип не меняется (DocType__Changed).
 -- Результат: OUT p_id и одна строка — статус (как DocStatus_GetByType).
 -- Используется: DocumentStatusRepository.CreateAsync
 -- =====================================================================
@@ -41,6 +42,7 @@ begin
   IF v_base IS NOT NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'У представления нет своих статусов: статус добавляется основному типу';
   END IF;
+  CALL hubtrade.DocType__Changed(p_type_id);
 
   IF v_order IS NULL THEN
     SET v_order = (SELECT COALESCE(MAX(DocumentStatus_Order), 0) + 10

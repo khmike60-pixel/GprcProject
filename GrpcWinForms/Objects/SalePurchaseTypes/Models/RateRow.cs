@@ -14,10 +14,13 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Models
         /// </summary>
         public int Id { get; set; }
 
+        /// <summary>Исходная запись — для карточки курсов.</summary>
+        public SalePurchaseRate Source { get; set; } = new();
+
         /// <summary>
-        /// Признак этапа проверки документа: [0] - не проверен ( ), [1] - проверен (V), [2] - утвержден (■)
+        /// Этап проверки: пусто — не проверен, + — проверен, ■ — утверждён
         /// </summary>
-        public int State { get; set; }
+        public string Status => Confirmed != 0 ? "■" : Checked != 0 ? "+" : string.Empty;
 
         /// <summary>
         /// Дата установки курсов
@@ -60,6 +63,31 @@ namespace GrpcWinForms.Objects.SalePurchaseTypes.Models
         /// Курс о индексу 2 при конвертации
         /// </summary>
         public decimal Rate2_2 { get; set; }
+
+        // Четвёртая — шестая валюты типа: колонки показываются, если у типа столько валют
+        public decimal Rate3_1 { get; set; }
+        public decimal Rate3_2 { get; set; }
+        public decimal Rate4_1 { get; set; }
+        public decimal Rate4_2 { get; set; }
+        public decimal Rate5_1 { get; set; }
+        public decimal Rate5_2 { get; set; }
+
+        /// <summary>Сколько валют типа помещается в список (остальные видны в карточке).</summary>
+        public const int MaxPairs = 6;
+
+        /// <summary>Курсы валюты с номером index (0 … MaxPairs - 1).</summary>
+        public void SetPair(int index, decimal priceList, decimal conversion)
+        {
+            switch (index)
+            {
+                case 0: Rate0_1 = priceList; Rate0_2 = conversion; break;
+                case 1: Rate1_1 = priceList; Rate1_2 = conversion; break;
+                case 2: Rate2_1 = priceList; Rate2_2 = conversion; break;
+                case 3: Rate3_1 = priceList; Rate3_2 = conversion; break;
+                case 4: Rate4_1 = priceList; Rate4_2 = conversion; break;
+                case 5: Rate5_1 = priceList; Rate5_2 = conversion; break;
+            }
+        }
 
         // =====================================
 

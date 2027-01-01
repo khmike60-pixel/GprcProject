@@ -77,7 +77,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 Rate newRate = await CurrencyRepository.CreateRateAsync(curRate);
                 if (newRate != null)
                 {
-                    int insertIndex = Math.Max(0, GridBinding.IndexOfItem(_view.Rates, curRate));
+                    int insertIndex = Math.Max(0, SmartLib.SmartGrid.IndexOfItem(_view.Rates, curRate));
                     _view.Rates.Insert(insertIndex, newRate);
                 }
                 else
@@ -99,7 +99,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 Rate newRate = await CurrencyRepository.UpdateRateAsync(rate);
                 if (newRate != null)
                 {
-                    int index = GridBinding.IndexOfItem(_view.Rates, rate);
+                    int index = SmartLib.SmartGrid.IndexOfItem(_view.Rates, rate);
                     if (index >= 0) _view.Rates[index] = newRate;
                 }
                 else
@@ -126,7 +126,7 @@ namespace GrpcWinForms.Objects.Currencies.Presenters
                 // Удаляем из списка только успешно удалённые; остальные остаются помеченными
                 foreach (Rate rate in marked)
                 {
-                    int index = GridBinding.IndexOfItem(_view.Rates, rate);
+                    int index = SmartLib.SmartGrid.IndexOfItem(_view.Rates, rate);
                     if (index >= 0 && !undeletedIds.Contains(rate.RateId))
                         _view.Rates.RemoveAt(index);
                 }

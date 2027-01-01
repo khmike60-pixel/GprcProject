@@ -33,6 +33,7 @@ namespace GrpcWinForms.Objects.Contracts.Controls
 
         private void smartGridHistory1_DoubleClick(object sender, EventArgs e)
         {
+            if (smartGridHistory1.ItemAt<object>(smartGridHistory1.MouseRow) == null) return;       // заголовок, итоги или пустое место
             int row = smartGridHistory1.Row;
             if (row < smartGridHistory1.Rows.Fixed || row > smartGridHistory1.Rows.Count - smartGridHistory1.Footers.Descriptions.Count)
                 return;

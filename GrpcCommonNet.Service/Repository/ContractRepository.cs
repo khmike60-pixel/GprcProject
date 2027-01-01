@@ -637,15 +637,7 @@ public class ContractRepository
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
 
-            using var cmd = new MySqlCommand("hubtrade.ContractLine_Update", conn);
-            cmd.CommandType = CommandType.StoredProcedure;
-            var p = cmd.Parameters;
-            p.AddWithValue("p_id", line.Id);
-            p.AddWithValue("p_mask", string.Join(",", paths));
-            p.AddWithValue("p_order", line.Order);
-            AddLineFields(cmd, line);
-            AddUser(cmd, userData);
-            await cmd.ExecuteNonQueryAsync();
+            await UpdateLineAsync(conn, null, line, paths, userData);
 
             return await ReadLineAsync(conn, line.Id) ?? line;
         }
@@ -654,6 +646,77 @@ public class ContractRepository
             _logger.LogError(ex, "Error in UpdateLineAsync: " + ex.Message);
             throw new Exception("Ошибка при обновлении строки контракта: " + ex.Message, ex);
         }
+    }
+
+    private static async Task UpdateLineAsync(MySqlConnection conn, MySqlTransaction? tx, Line line, IEnumerable<string> paths, UserData userData)
+    {
+        using var cmd = new MySqlCommand("hubtrade.ContractLine_Update", conn, tx);
+        cmd.CommandType = CommandType.StoredProcedure;
+        var p = cmd.Parameters;
+        p.AddWithValue("p_id", line.Id);
+        p.AddWithValue("p_mask", string.Join(",", paths));
+        p.AddWithValue("p_order", line.Order);
+        AddLineFields(cmd, line);
+        AddUser(cmd, userData);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Массовое изменение: поля из маски (обязательна) у нескольких строк одного контракта, одной
+    /// транзакцией — все или ни одной. Возвращает изменённые строки, перечитанные из БД.
+    /// </summary>
+    public async Task<List<Line>> UpdateLinesAsync(UpdateContractLinesRequest request, UserData userData)
+    {
+        if (request.ContractId <= 0) throw new ArgumentException("Не указан контракт");
+        if (request.Lines.Count == 0) throw new ArgumentException("Не указаны строки контракта");
+        List<string> paths = (request.FieldMask?.Paths ?? Enumerable.Empty<string>())
+            .Select(p => p.Trim().ToLowerInvariant()).Where(p => p != "").Distinct().ToList();
+        if (paths.Count == 0) throw new ArgumentException("Не указаны изменяемые поля строк");
+        List<string> wrong = paths.Where(p => !LineAllFields.Contains(p)).ToList();
+        if (wrong.Count > 0) throw new ArgumentException("Эти поля строки нельзя изменить: " + string.Join(", ", wrong));
+
+        using var conn = new MySqlConnection(_connectionString);
+        await conn.OpenAsync();
+        using (var tx = await conn.BeginTransactionAsync())
+        {
+            try
+            {
+                var numbers = new Dictionary<int, int>();       // Id строки — номер в контракте
+                using (var cmd = new MySqlCommand(
+                    "SELECT contractline_id, IFNULL(contractline_order, 0) FROM hubtrade.contractlines WHERE contract_id = @Id", conn, tx))
+                {
+                    cmd.Parameters.AddWithValue("@Id", request.ContractId);
+                    using var rdr = await cmd.ExecuteReaderAsync();
+                    while (await rdr.ReadAsync())
+                        numbers[Convert.ToInt32(rdr[0])] = Convert.ToInt32(rdr[1]);
+                }
+
+                foreach (Line line in request.Lines)
+                {
+                    if (!numbers.TryGetValue(line.Id, out int number))
+                        throw new InvalidOperationException("Строка контракта не найдена: обновите контракт. Ни одна строка не изменена.");
+                    try
+                    {
+                        await UpdateLineAsync(conn, tx, line, paths, userData);
+                    }
+                    catch (MySqlException ex)
+                    {
+                        throw new InvalidOperationException($"Строка № {number}: {ex.Message}. Ни одна строка не изменена.", ex);
+                    }
+                }
+                await tx.CommitAsync();
+            }
+            catch
+            {
+                await tx.RollbackAsync();
+                throw;
+            }
+        }
+
+        var result = new List<Line>();
+        foreach (Line line in request.Lines)
+            if (await ReadLineAsync(conn, line.Id) is { } saved) result.Add(saved);
+        return result;
     }
 
     /// <summary>

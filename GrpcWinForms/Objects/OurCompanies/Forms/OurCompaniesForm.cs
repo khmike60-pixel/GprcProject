@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contragent;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
@@ -20,10 +21,21 @@ namespace GrpcWinForms.Objects.OurCompanies.Forms
         private Loader loaderContragent = new Loader();
         int row = 0;
 
+        protected override string? RightCode => GlobalRights.OurCompanies;
+
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+            toolStripButtonEdit.Enabled = canEdit;
+        }
+
         public OurCompaniesForm()
         {
             InitializeComponent();
 
+            entityControlMain.ReadOnly = personControlMain.ReadOnly = true;
             loaderContragent.Parent = smartGrid1;
             loaderContragent.Size = smartGrid1.Size;
 
@@ -117,14 +129,14 @@ namespace GrpcWinForms.Objects.OurCompanies.Forms
             {
                 if (contragent.Type == ContragentType.Entity)
                 {
-                    EntityControlFill(contragent);
+                    entityControlMain.ShowContragent(contragent);
                     c1DockingTabPageEntity.TabVisible = true;
                     c1DockingTabPagePerson.TabVisible = false;
                     c1DockingTabPageUnknow.TabVisible = false;
                 }
                 else if (contragent.Type == ContragentType.Person)
                 {
-                    PersonControlFill(contragent);
+                    personControlMain.ShowContragent(contragent);
                     c1DockingTabPageEntity.TabVisible = false;
                     c1DockingTabPagePerson.TabVisible = true;
                     c1DockingTabPageUnknow.TabVisible = false;
@@ -157,48 +169,6 @@ namespace GrpcWinForms.Objects.OurCompanies.Forms
                 GrpcClients.GrpcClients.Contragent.GetContragentAsync(request).ResponseAsync);
 
             return response.Contragent;
-        }
-
-        private void EntityControlFill(Contragent contragent)
-        {
-            entityControlMain.textBoxName.Text = contragent.Name;
-            entityControlMain.textBoxId.Text = contragent.Id.ToString();
-            entityControlMain.textBoxTaxno.Text = contragent.Taxno;
-            entityControlMain.textBoxVatCode.Text = contragent.Entity.HasEntityVatNumber ? contragent.Entity.EntityVatNumber : string.Empty;
-            entityControlMain.textBoxNameFull.Text = contragent.Entity.EntityName;
-            entityControlMain.textBoxNameLat.Text = contragent.Entity.HasEntityLatName ? contragent.Entity.EntityLatName : string.Empty;
-            entityControlMain.dateTimePickerDateActualized.Text = contragent.Entity.EntityDateActualized == null ? "01.01.2000" : contragent.Entity.EntityDateActualized.ToDateTime().ToString();
-            entityControlMain.textBoxPrefix.Text = contragent.Prefix;
-            entityControlMain.c1DropDownControlCountry.Text = contragent.CountrySymbol; // Исправлять
-            entityControlMain.textBoxAddress.Text = contragent.Entity.EntityAddress;
-            entityControlMain.textBoxAddressLat.Text = contragent.Entity.HasEntityLatAddress ? contragent.Entity.EntityLatAddress : string.Empty;
-            entityControlMain.textBoxAddressFact.Text = contragent.Entity.HasEntityFactAddress ? contragent.Entity.EntityFactAddress : string.Empty;
-            entityControlMain.textBoxEntityPhone.Text = contragent.Entity.EntityPhone;
-            entityControlMain.textBoxEmail.Text = contragent.Entity.EntityEmail;
-            entityControlMain.textBoxSite.Text = contragent.Entity.HasEnitySite ? contragent.Entity.EnitySite : string.Empty;
-            entityControlMain.textBoxContactor.Text = contragent.Entity.HasEntityContactor ? contragent.Entity.EntityContactor : string.Empty;
-            entityControlMain.textBoxContactorPosition.Text = contragent.Entity.HasEntityContactorPosition ? contragent.Entity.EntityContactorPosition : string.Empty;
-            entityControlMain.textBoxContactorPhone.Text = contragent.Entity.HasEntityContactorPhone ? contragent.Entity.EntityContactorPhone : string.Empty;
-            entityControlMain.textBoxComment.Text = contragent.Entity.HasEnityComment ? contragent.Entity.EnityComment : string.Empty;
-
-        }
-
-        private void PersonControlFill(Contragent contragent)
-        {
-            personControlMain.textBoxSurName.Text = contragent.Person.PersonSurname;
-            personControlMain.textBoxFirstName.Text = contragent.Person.PersonFirstName;
-            personControlMain.textBoxPatronymic.Text = contragent.Person.PersonPatronymic;
-            personControlMain.textBoxName.Text = contragent.Name;
-            personControlMain.textBoxNameLat.Text = contragent.Person.PersonLatName;
-            personControlMain.textBoxNameShort.Text = contragent.Name;
-            personControlMain.textBoxPrefix.Text = contragent.Prefix;
-            personControlMain.textBoxPassportNumber.Text = contragent.Person.PersonPassportNumber;
-            personControlMain.dateTimePickerPassportDate.Text = contragent.Person.PersonPassportDateIssue == null ? string.Empty : contragent.Person.PersonPassportDateIssue.ToDateTime().ToString();
-            personControlMain.dateTimePickerExpiredDate.Text = contragent.Person.PersonPassportDateExpired == null ? string.Empty : contragent.Person.PersonPassportDateExpired.ToDateTime().ToString();
-            personControlMain.textBoxIssuedBy.Text = contragent.Person.PersonPassportIssuedBy;
-            personControlMain.textBoxAddress.Text = contragent.Person.PersonAddressRegistration;
-            personControlMain.textBoxAddressResidence.Text = contragent.Person.PersonAddressResidence;
-
         }
 
         private void UnknowComtrolFill(Contragent contragent)

@@ -10,6 +10,8 @@ begin
 --   * Статусы — основного типа (для представления — типа Base_Type_Id).
 --   * Пустой массив (или NULL) — из статуса в этой форме переходов нет.
 --   * Переход возможен только в другой статус того же типа.
+--   * Проверенный или утверждённый тип (представление) не меняется
+--     (DocType__Changed).
 --   * p_system_ids — подмножество p_to_ids с Is_System = 1.
 -- (MySql.Data не распознаёт JSON в параметрах процедур — текст.)
 -- Результат: переходы из p_from_id в этой форме.
@@ -36,6 +38,7 @@ begin
   IF v_main IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа не найден';
   END IF;
+  CALL hubtrade.DocType__Changed(p_view_id);
   SELECT DocumentType_id INTO v_type_id
     FROM hubtrade.documentstatuses WHERE DocumentStatus_Id = p_from_id FOR UPDATE;
   IF NOT (v_type_id <=> v_main) THEN

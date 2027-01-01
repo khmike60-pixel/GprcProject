@@ -20,6 +20,12 @@ namespace GrpcWinForms.Objects.Units.Presenters
             _view = view;
         }
 
+        /// <summary>Вызов сервера под курсором ожидания; к сообщению об ошибке курсор уже освобождён.</summary>
+        private async Task<T> CallAsync<T>(Func<Task<T>> call)
+        {
+            using (Utils.Busy(_view)) return await GrpcRetry.CallAsync(call);
+        }
+
         public async Task<bool> RefreshUnitAsync()
         {
             try
@@ -29,7 +35,7 @@ namespace GrpcWinForms.Objects.Units.Presenters
                     Short = _view.FilterName,
                     IsArchive = _view.ShowAll ? true : false
                 };
-                ListUnitResponse response = await GrpcRetry.CallAsync(() =>
+                ListUnitResponse response = await CallAsync(() =>
                     GrpcClients.GrpcClients.Unit.GetListUnitAsync(request).ResponseAsync);
                 var list = new BindingList<Unit>(response.Units);
                 _view.SetUnitsSource(list);
@@ -47,7 +53,7 @@ namespace GrpcWinForms.Objects.Units.Presenters
             try
             {
                 CreateUnitRequest request = new CreateUnitRequest() { Unit = unit };
-                UnitResponse response = await GrpcRetry.CallAsync(() =>
+                UnitResponse response = await CallAsync(() =>
                     GrpcClients.GrpcClients.Unit.CreateUnitAsync(request).ResponseAsync);
 
                 if (response.Result.Status == Status.Ok && response.Unit != null)
@@ -73,7 +79,7 @@ namespace GrpcWinForms.Objects.Units.Presenters
             try
             {
                 UpdateUnitRequest request = new UpdateUnitRequest() { Unit = unit };
-                UnitResponse response = await GrpcRetry.CallAsync(() =>
+                UnitResponse response = await CallAsync(() =>
                     GrpcClients.GrpcClients.Unit.UpdateUnitAsync(request).ResponseAsync);
 
                 if (response.Result.Status == Status.Ok && response.Unit != null)
@@ -99,7 +105,7 @@ namespace GrpcWinForms.Objects.Units.Presenters
             try
             {
                 DeleteUnitRequest request = new DeleteUnitRequest() { Id = id };
-                DeleteUnitResponse response = await GrpcRetry.CallAsync(() =>
+                DeleteUnitResponse response = await CallAsync(() =>
                     GrpcClients.GrpcClients.Unit.DeleteUnitAsync(request).ResponseAsync);
 
                 if (response.Result.Status == Status.Ok)
@@ -127,7 +133,7 @@ namespace GrpcWinForms.Objects.Units.Presenters
                 DeleteIdsUnitRequest request = new DeleteIdsUnitRequest();
                 request.Ids.AddRange(ids);
 
-                var response = await GrpcRetry.CallAsync(() =>
+                var response = await CallAsync(() =>
                     GrpcClients.GrpcClients.Unit.DeleteIdsUnitAsync(request).ResponseAsync);
 
                 return response;

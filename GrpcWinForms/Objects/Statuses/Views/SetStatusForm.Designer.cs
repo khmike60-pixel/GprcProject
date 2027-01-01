@@ -36,6 +36,8 @@
             lHint = new C1.Win.Input.C1Label();
             btnCancel = new C1.Win.Input.C1Button();
             btnOk = new C1.Win.Input.C1Button();
+            lDateTimeStatus = new C1.Win.Input.C1Label();
+            lDateTimeReal = new C1.Win.Input.C1Label();
             ((System.ComponentModel.ISupportInitialize)lDocument).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lNumberDate).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lReason).BeginInit();
@@ -43,6 +45,8 @@
             ((System.ComponentModel.ISupportInitialize)lHint).BeginInit();
             ((System.ComponentModel.ISupportInitialize)btnCancel).BeginInit();
             ((System.ComponentModel.ISupportInitialize)btnOk).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lDateTimeStatus).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)lDateTimeReal).BeginInit();
             SuspendLayout();
             // 
             // pnlStatuses
@@ -50,9 +54,9 @@
             pnlStatuses.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             pnlStatuses.AutoScroll = true;
             pnlStatuses.FlowDirection = FlowDirection.TopDown;
-            pnlStatuses.Location = new Point(8, 35);
+            pnlStatuses.Location = new Point(8, 59);
             pnlStatuses.Name = "pnlStatuses";
-            pnlStatuses.Size = new Size(471, 125);
+            pnlStatuses.Size = new Size(471, 140);
             pnlStatuses.TabIndex = 0;
             pnlStatuses.WrapContents = false;
             // 
@@ -69,9 +73,10 @@
             // lNumberDate
             // 
             lNumberDate.AutoSize = true;
-            lNumberDate.Location = new Point(88, 8);
+            lNumberDate.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lNumberDate.Location = new Point(124, 8);
             lNumberDate.Name = "lNumberDate";
-            lNumberDate.Size = new Size(109, 21);
+            lNumberDate.Size = new Size(121, 21);
             lNumberDate.TabIndex = 2;
             lNumberDate.Text = "1234 от 15.06.2026";
             // 
@@ -79,9 +84,9 @@
             // 
             lReason.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             lReason.AutoSize = true;
-            lReason.Location = new Point(12, 169);
+            lReason.Location = new Point(12, 208);
             lReason.Name = "lReason";
-            lReason.Size = new Size(54, 21);
+            lReason.Size = new Size(66, 21);
             lReason.TabIndex = 5;
             lReason.Text = "Причина:";
             lReason.Value = "Причина:";
@@ -89,7 +94,7 @@
             // tbReason
             // 
             tbReason.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            tbReason.Location = new Point(76, 166);
+            tbReason.Location = new Point(76, 205);
             tbReason.Name = "tbReason";
             tbReason.Size = new Size(397, 23);
             tbReason.TabIndex = 6;
@@ -97,17 +102,16 @@
             // lHint
             // 
             lHint.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            lHint.ForeColor = SystemColors.GrayText;
-            lHint.Location = new Point(12, 200);
+            lHint.Location = new Point(12, 239);
             lHint.Name = "lHint";
             lHint.Size = new Size(285, 21);
+            lHint.Styles.Default.ForeColor = SystemColors.GrayText;
             lHint.TabIndex = 7;
-            lHint.Text = "";
             // 
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnCancel.Location = new Point(393, 199);
+            btnCancel.Location = new Point(393, 238);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(80, 23);
             btnCancel.TabIndex = 3;
@@ -116,17 +120,37 @@
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnOk.Location = new Point(305, 199);
+            btnOk.Location = new Point(305, 238);
             btnOk.Name = "btnOk";
             btnOk.Size = new Size(80, 23);
             btnOk.TabIndex = 4;
             btnOk.Text = "Ok";
             // 
+            // lDateTimeStatus
+            // 
+            lDateTimeStatus.AutoSize = true;
+            lDateTimeStatus.Location = new Point(220, 32);
+            lDateTimeStatus.Name = "lDateTimeStatus";
+            lDateTimeStatus.Size = new Size(81, 21);
+            lDateTimeStatus.TabIndex = 8;
+            lDateTimeStatus.Text = "Дата статуса";
+            // 
+            // lDateTimeReal
+            // 
+            lDateTimeReal.AutoSize = true;
+            lDateTimeReal.Location = new Point(346, 32);
+            lDateTimeReal.Name = "lDateTimeReal";
+            lDateTimeReal.Size = new Size(97, 21);
+            lDateTimeReal.TabIndex = 9;
+            lDateTimeReal.Text = "Дата установки";
+            // 
             // SetStatusForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(483, 234);
+            ClientSize = new Size(483, 273);
+            Controls.Add(lDateTimeReal);
+            Controls.Add(lDateTimeStatus);
             Controls.Add(btnOk);
             Controls.Add(btnCancel);
             Controls.Add(tbReason);
@@ -149,6 +173,8 @@
             ((System.ComponentModel.ISupportInitialize)lHint).EndInit();
             ((System.ComponentModel.ISupportInitialize)btnCancel).EndInit();
             ((System.ComponentModel.ISupportInitialize)btnOk).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lDateTimeStatus).EndInit();
+            ((System.ComponentModel.ISupportInitialize)lDateTimeReal).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -163,5 +189,7 @@
         private C1.Win.Input.C1Label lHint;
         private C1.Win.Input.C1Button btnCancel;
         private C1.Win.Input.C1Button btnOk;
+        private C1.Win.Input.C1Label lDateTimeStatus;
+        private C1.Win.Input.C1Label lDateTimeReal;
     }
 }

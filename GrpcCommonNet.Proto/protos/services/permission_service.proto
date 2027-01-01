@@ -37,8 +37,24 @@ service PermissionServices {
 	rpc IsDefaultRoleExistsRole(IsDefaultRoleExistsRoleRequest) returns(BoolResponse);	// Проверка на существование роли по умолчанию (функция)	
 	rpc CanDeleteRole(CanDeleteRoleRequest) returns(BoolResponse);						// Проверка на возможность удаления (функция)	
 
-	// Субъекты
+	// Права роли
+	rpc GetRoleRights(GetRoleRightsRequest) returns(RoleRightsResponse);				// Дерево объектов прав со значениями роли
+	rpc SetRoleRight(SetRoleRightRequest) returns(RoleRightsResponse);					// Изменить право роли; возвращает изменённую ветку
 
+	// Субъекты: пользователь + склад + своя организация
+	rpc GetListSubject(ListSubjectRequest) returns(ListSubjectResponse);				// Все субъекты
+	rpc GetSubjectSources(ListSubjectRequest) returns(SubjectSourcesResponse);			// Списки для формы субъекта
+	rpc SaveSubject(SaveSubjectRequest) returns(SubjectResponse);						// Создать (id = 0) или изменить
+	rpc DeleteSubject(SubjectRequest) returns(BoolResponse);							// Удалить вместе с назначенными ролями
+	rpc GetSubjectRoles(SubjectRequest) returns(SubjectRolesResponse);					// Все роли с признаком назначения
+	rpc SetSubjectRole(SetSubjectRoleRequest) returns(SubjectResponse);					// Назначить или снять роль
+	rpc GetSubjectRights(SubjectRequest) returns(RoleRightsResponse);					// Итоговые права по всем ролям субъекта
+	rpc SetSubjectsScope(SetSubjectsScopeRequest) returns(ListSubjectResponse);			// Массово: склад и (или) организация; возвращает изменённые субъекты
+
+	// Права текущего пользователя (из токена)
+	rpc GetUserRights(UserRightsRequest) returns(UserRightsResponse);					// На объекты: наибольшие по всем субъектам (меню, списки)
+	rpc GetDocumentRights(DocumentRightsRequest) returns(DocumentRightsResponse);		// На документ: по его складу и организации
+	rpc ListAllowedWarehouses(AllowedWarehousesRequest) returns(AllowedWarehousesResponse);	// Склады, на которых есть право на объект
 }
 
 enum DbType {
@@ -196,4 +212,114 @@ message DuplicateRoleRequest {
 	string db_name = 1;
 	Common.Role source_role = 2;
 	Common.Role destination_role = 3;
+}
+
+message GetRoleRightsRequest {
+	string db_name = 1;
+	int32 role_id = 2;
+}
+
+message SetRoleRightRequest {
+	string db_name = 1;
+	int32 role_id = 2;
+	Common.RightValue right = 3;			// объект (нужен id) и новое значение
+	bool with_nested = 4;					// тот же уровень всем вложенным разделам
+}
+
+message RoleRightsResponse {
+	Common.Result result = 1;
+	Common.RightsOfRole rights = 2;			// роль и её права
+}
+
+message ListSubjectRequest {
+	string db_name = 1;
+}
+
+message ListSubjectResponse {
+	Common.Result result = 1;
+	repeated Common.Subject subjects = 2;
+}
+
+message SubjectSourcesResponse {
+	Common.Result result = 1;
+	repeated Common.SubjectSource users = 2;
+	repeated Common.SubjectSource locations = 3;
+	repeated Common.SubjectSource our_companies = 4;
+}
+
+message SubjectRequest {
+	string db_name = 1;
+	int32 id = 2;
+}
+
+message SubjectResponse {
+	Common.Result result = 1;
+	Common.Subject subject = 2;
+}
+
+message SaveSubjectRequest {
+	string db_name = 1;
+	Common.Subject subject = 2;
+	int32 copy_from_id = 3;					// новому — роли этого субъекта; 0 — роль по умолчанию
+}
+
+message SetSubjectsScopeRequest {
+	string db_name = 1;
+	repeated int32 ids = 2;
+	bool set_location = 3;					// менять склад
+	int32 location_id = 4;					// 0 — любой
+	bool set_our_company = 5;				// менять свою организацию
+	int32 our_company_id = 6;				// 0 — любая
+}
+
+message SubjectRolesResponse {
+	Common.Result result = 1;
+	repeated Common.SubjectRole roles = 2;
+}
+
+message SetSubjectRoleRequest {
+	string db_name = 1;
+	int32 subject_id = 2;
+	int32 role_id = 3;
+	bool is_assigned = 4;
+}
+
+message UserRightsRequest {
+	repeated string codes = 1;				// коды объектов прав: WhStock, Doc.Request_Input
+}
+
+message UserRight {
+	string code = 1;
+	int32 value = 2;						// 0 — нет, 10 — просмотр, 30 — редактирование
+	bool can_check = 3;						// «Проверяет»
+	bool can_approve = 4;					// «Утверждает»
+}
+
+message UserRightsResponse {
+	Common.Result result = 1;
+	repeated UserRight rights = 2;
+}
+
+message DocumentRightsRequest {
+	string type_code = 1;					// тип документа; в форме ордера — тип ордера
+	int32 location_from_id = 2;				// 0 — не указано
+	int32 location_to_id = 3;
+	int32 contragent_from_id = 4;
+	int32 contragent_to_id = 5;
+}
+
+message DocumentRightsResponse {
+	Common.Result result = 1;
+	int32 value = 2;						// право на раздел, как UserRight.value
+	repeated UserRight actions = 3;			// описанные действия: code — DRAFT … CANCELLED, REVERT; value — 30 или 0
+}
+
+message AllowedWarehousesRequest {
+	string code = 1;						// объект прав: WhStock, Doc.Request_Input
+	int32 value = 2;						// наименьшее право: 10 — просмотр, 30 — редактирование
+}
+
+message AllowedWarehousesResponse {
+	Common.Result result = 1;
+	repeated int32 ids = 2;					// global_db.locations
 }

@@ -59,6 +59,7 @@
             tbNo = new C1.Win.Input.C1TextBox();
             lOrderDate = new C1.Win.Input.C1Label();
             tbDate = new C1.Win.Calendar.C1DateEdit();
+            lReserveDays = new Label();
             lReserveDateFrom = new C1.Win.Input.C1Label();
             dtReserveDateFrom = new C1.Win.Calendar.C1DateEdit();
             spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
@@ -389,6 +390,7 @@
             gbOrderData.Controls.Add(tbNo);
             gbOrderData.Controls.Add(lOrderDate);
             gbOrderData.Controls.Add(tbDate);
+            gbOrderData.Controls.Add(lReserveDays);
             gbOrderData.Controls.Add(lReserveDateFrom);
             gbOrderData.Controls.Add(dtReserveDateFrom);
             gbOrderData.Font = new Font("Segoe UI", 9F);
@@ -440,6 +442,15 @@
             tbDate.Name = "tbDate";
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
+            // 
+            // lReserveDays
+            // 
+            lReserveDays.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lReserveDays.Location = new Point(353, 18);
+            lReserveDays.Name = "lReserveDays";
+            lReserveDays.Size = new Size(98, 21);
+            lReserveDays.TabIndex = 8;
+            lReserveDays.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // lReserveDateFrom
             // 
@@ -623,6 +634,7 @@
         private C1.Win.Input.C1TextBox tbNo;
         private C1.Win.Input.C1Label lOrderNo;
         private C1.Win.Calendar.C1DateEdit dtReserveDateFrom;
+        private Label lReserveDays;
         private C1.Win.Input.C1Label lReserveDateFrom;
         private C1.Win.Input.C1Label lSender;
         private C1.Win.Input.C1Label lRecipient;

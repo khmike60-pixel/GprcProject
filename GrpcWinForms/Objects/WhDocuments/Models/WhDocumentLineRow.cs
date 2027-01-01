@@ -36,6 +36,12 @@ namespace GrpcWinForms.Objects.WhDocuments.Models
             return row;
         }
 
+        /// <summary>Новая строка по товару из остатков; место хранения заполняет вызывающий.</summary>
+        public static WhDocumentLineRow FromStock(GrpcWinForms.Objects.WhStock.Models.WhStockRow stock) =>
+            FromProduct(
+                new Product { Id = stock.Id, Name = stock.Name, NameOur = stock.NameOur, ProducerCode = stock.ProducerCode },
+                stock.UnitId > 0 ? new Unit { Id = stock.UnitId, Rem = stock.UnitName } : null);
+
         /// <summary>Копия строки (без Id и дат создания) — для «Скопировать».</summary>
         public WhDocumentLineRow Copy()
         {

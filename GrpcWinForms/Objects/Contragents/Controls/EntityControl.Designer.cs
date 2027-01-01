@@ -28,6 +28,7 @@
         /// </summary>
         private void InitializeComponent()
         {
+            components = new System.ComponentModel.Container();
             labelName = new Label();
             textBoxName = new TextBox();
             labelNameFull = new Label();
@@ -35,7 +36,7 @@
             labelTaxNo = new Label();
             textBoxTaxno = new TextBox();
             labelCountry = new Label();
-            c1DropDownControlCountry = new C1.Win.Input.C1DropDownControl();
+            cbCountry = new SmartLib.Base.SmartBox.SmartBox(components);
             labelPrefix = new Label();
             textBoxPrefix = new TextBox();
             labelId = new Label();
@@ -66,11 +67,12 @@
             textBoxAddressLat = new TextBox();
             textBoxAddress = new TextBox();
             labelAddress = new Label();
-            labelComment = new Label();
             textBoxComment = new TextBox();
-            ((System.ComponentModel.ISupportInitialize)c1DropDownControlCountry).BeginInit();
+            gbComment = new GroupBox();
+            ((System.ComponentModel.ISupportInitialize)cbCountry).BeginInit();
             groupBoxMain.SuspendLayout();
             groupBoxAddresses.SuspendLayout();
+            gbComment.SuspendLayout();
             SuspendLayout();
             // 
             // labelName
@@ -126,21 +128,19 @@
             // labelCountry
             // 
             labelCountry.AutoSize = true;
-            labelCountry.Location = new Point(24, 167);
+            labelCountry.Location = new Point(23, 138);
             labelCountry.Name = "labelCountry";
             labelCountry.Size = new Size(122, 15);
-            labelCountry.TabIndex = 16;
+            labelCountry.TabIndex = 12;
             labelCountry.Text = "Страна регистрации:";
             // 
-            // c1DropDownControlCountry
+            // cbCountry
             // 
-            c1DropDownControlCountry.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            c1DropDownControlCountry.ButtonsSettings.ModalButton.Visible = true;
-            c1DropDownControlCountry.ButtonsSettings.ModalButton.Width = 20;
-            c1DropDownControlCountry.Location = new Point(156, 163);
-            c1DropDownControlCountry.Name = "c1DropDownControlCountry";
-            c1DropDownControlCountry.Size = new Size(160, 23);
-            c1DropDownControlCountry.TabIndex = 17;
+            cbCountry.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            cbCountry.Location = new Point(155, 134);
+            cbCountry.Name = "cbCountry";
+            cbCountry.Size = new Size(160, 23);
+            cbCountry.TabIndex = 13;
             // 
             // labelPrefix
             // 
@@ -184,19 +184,19 @@
             // labelDate
             // 
             labelDate.AutoSize = true;
-            labelDate.Location = new Point(24, 138);
+            labelDate.Location = new Point(26, 9);
             labelDate.Name = "labelDate";
             labelDate.Size = new Size(122, 15);
-            labelDate.TabIndex = 12;
+            labelDate.TabIndex = 0;
             labelDate.Text = "Данные действуют c:";
             // 
             // dateTimePickerDateActualized
             // 
             dateTimePickerDateActualized.Format = DateTimePickerFormat.Short;
-            dateTimePickerDateActualized.Location = new Point(156, 134);
+            dateTimePickerDateActualized.Location = new Point(159, 5);
             dateTimePickerDateActualized.Name = "dateTimePickerDateActualized";
             dateTimePickerDateActualized.Size = new Size(87, 23);
-            dateTimePickerDateActualized.TabIndex = 13;
+            dateTimePickerDateActualized.TabIndex = 1;
             dateTimePickerDateActualized.Value = new DateTime(2000, 1, 1, 0, 0, 0, 0);
             // 
             // labelVatCode
@@ -238,7 +238,6 @@
             // 
             groupBoxMain.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             groupBoxMain.BackgroundImageLayout = ImageLayout.None;
-            groupBoxMain.Controls.Add(dateTimePickerDateActualized);
             groupBoxMain.Controls.Add(textBoxNameLat);
             groupBoxMain.Controls.Add(labelName);
             groupBoxMain.Controls.Add(label1);
@@ -246,7 +245,6 @@
             groupBoxMain.Controls.Add(labelVatCode);
             groupBoxMain.Controls.Add(labelNameFull);
             groupBoxMain.Controls.Add(textBoxNameFull);
-            groupBoxMain.Controls.Add(labelDate);
             groupBoxMain.Controls.Add(labelTaxNo);
             groupBoxMain.Controls.Add(textBoxId);
             groupBoxMain.Controls.Add(textBoxTaxno);
@@ -255,14 +253,13 @@
             groupBoxMain.Controls.Add(textBoxPrefix);
             groupBoxMain.Controls.Add(labelCountry);
             groupBoxMain.Controls.Add(labelPrefix);
-            groupBoxMain.Controls.Add(c1DropDownControlCountry);
+            groupBoxMain.Controls.Add(cbCountry);
             groupBoxMain.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point, 204);
             groupBoxMain.ForeColor = SystemColors.ControlText;
-            groupBoxMain.Location = new Point(3, 3);
-            groupBoxMain.MinimumSize = new Size(488, 194);
+            groupBoxMain.Location = new Point(3, 31);
             groupBoxMain.Name = "groupBoxMain";
-            groupBoxMain.Size = new Size(488, 194);
-            groupBoxMain.TabIndex = 0;
+            groupBoxMain.Size = new Size(488, 166);
+            groupBoxMain.TabIndex = 2;
             groupBoxMain.TabStop = false;
             groupBoxMain.Text = "Основные реквизиты";
             // 
@@ -290,7 +287,7 @@
             groupBoxAddresses.Location = new Point(3, 203);
             groupBoxAddresses.Name = "groupBoxAddresses";
             groupBoxAddresses.Size = new Size(488, 218);
-            groupBoxAddresses.TabIndex = 1;
+            groupBoxAddresses.TabIndex = 3;
             groupBoxAddresses.TabStop = false;
             groupBoxAddresses.Text = "Адреса и контакты";
             // 
@@ -447,39 +444,43 @@
             labelAddress.TabIndex = 0;
             labelAddress.Text = "Юридический адрес:";
             // 
-            // labelComment
-            // 
-            labelComment.AutoSize = true;
-            labelComment.Location = new Point(59, 436);
-            labelComment.Name = "labelComment";
-            labelComment.Size = new Size(87, 15);
-            labelComment.TabIndex = 2;
-            labelComment.Text = "Комментарий:";
-            // 
             // textBoxComment
             // 
             textBoxComment.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            textBoxComment.Location = new Point(159, 432);
+            textBoxComment.Location = new Point(8, 19);
             textBoxComment.Name = "textBoxComment";
-            textBoxComment.Size = new Size(324, 23);
-            textBoxComment.TabIndex = 3;
+            textBoxComment.Size = new Size(472, 23);
+            textBoxComment.TabIndex = 0;
+            // 
+            // gbComment
+            // 
+            gbComment.Controls.Add(textBoxComment);
+            gbComment.Location = new Point(3, 421);
+            gbComment.Name = "gbComment";
+            gbComment.Size = new Size(488, 54);
+            gbComment.TabIndex = 4;
+            gbComment.TabStop = false;
+            gbComment.Text = "Комментарий";
             // 
             // EntityControl
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            Controls.Add(textBoxComment);
-            Controls.Add(labelComment);
+            Controls.Add(dateTimePickerDateActualized);
+            Controls.Add(gbComment);
             Controls.Add(groupBoxAddresses);
             Controls.Add(groupBoxMain);
-            MinimumSize = new Size(494, 461);
+            Controls.Add(labelDate);
+            MinimumSize = new Size(494, 531);
             Name = "EntityControl";
-            Size = new Size(494, 461);
-            ((System.ComponentModel.ISupportInitialize)c1DropDownControlCountry).EndInit();
+            Size = new Size(494, 531);
+            ((System.ComponentModel.ISupportInitialize)cbCountry).EndInit();
             groupBoxMain.ResumeLayout(false);
             groupBoxMain.PerformLayout();
             groupBoxAddresses.ResumeLayout(false);
             groupBoxAddresses.PerformLayout();
+            gbComment.ResumeLayout(false);
+            gbComment.PerformLayout();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -495,7 +496,7 @@
         public TextBox textBoxName;
         public TextBox textBoxNameFull;
         public TextBox textBoxTaxno;
-        public C1.Win.Input.C1DropDownControl c1DropDownControlCountry;
+        private SmartLib.Base.SmartBox.SmartBox cbCountry;
         public TextBox textBoxPrefix;
         public TextBox textBoxId;
         private Label labelDate;
@@ -515,7 +516,6 @@
         private Label labelContactor;
         private Label labelContactorPhone;
         private Label labelContactPosition;
-        private Label labelComment;
         public TextBox textBoxAddress;
         public TextBox textBoxAddressFact;
         public TextBox textBox2;
@@ -525,10 +525,11 @@
         public TextBox textBoxSite;
         public TextBox textBox5;
         public TextBox textBoxContactorPosition;
-        public TextBox textBoxComment;
         public TextBox textBoxVatCode;
         public TextBox textBoxContactorPhone;
         public TextBox textBoxEntityPhone;
         public TextBox textBoxAddressLat;
+        public TextBox textBoxComment;
+        private GroupBox gbComment;
     }
 }

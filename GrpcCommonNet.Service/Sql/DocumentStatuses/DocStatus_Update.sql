@@ -11,6 +11,8 @@ begin
 --   * В представлении (p_view_id — представление типа статуса): своё
 --     название в doc_view_status_names; пустое наименование — своё
 --     название удаляется (показывается название основного типа).
+--   * Проверенный или утверждённый тип (представление) не меняется
+--     (DocType__Changed).
 -- Результат: одна строка — статус в типе / представлении p_view_id
 -- (как DocStatus_GetByType).
 -- Используется: DocumentStatusRepository.UpdateAsync
@@ -29,6 +31,7 @@ begin
     IF COALESCE(TRIM(p_name), '') = '' THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Укажите наименование статуса';
     END IF;
+    CALL hubtrade.DocType__Changed(v_type);
     UPDATE hubtrade.documentstatuses
        SET DocumentStatus_Name  = TRIM(p_name),
            DocumentStatus_Short = NULLIF(TRIM(p_short), '')
@@ -38,6 +41,7 @@ begin
     IF NOT (v_base <=> v_type) THEN
       SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Представление не относится к типу статуса';
     END IF;
+    CALL hubtrade.DocType__Changed(v_view);
     IF COALESCE(TRIM(p_name), '') = '' THEN
       DELETE FROM hubtrade.doc_view_status_names WHERE View_Type_Id = v_view AND DocumentStatus_Id = p_id;
     ELSE

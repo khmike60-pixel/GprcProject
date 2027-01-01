@@ -221,7 +221,7 @@ public class ContragentServiceImpl : ContragentServices.ContragentServicesBase
         _logger.LogDebug($"UpdateContragent called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
         try
         {
-            Contragent contragent = await _repo.UpdateAsync(request.Contragent, userData);
+            Contragent contragent = await _repo.UpdateAsync(request.Contragent, request.FieldMask?.Paths, userData);
             if (contragent != null)
             {
                 ContragentResponse response = new ContragentResponse()
@@ -236,7 +236,7 @@ public class ContragentServiceImpl : ContragentServices.ContragentServicesBase
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new ContragentResponse { Result = new Result { Status = Status.BadRequest } };
+            return new ContragentResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -256,7 +256,7 @@ public class ContragentServiceImpl : ContragentServices.ContragentServicesBase
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new DeleteContragentResponse { Result = new Result { Status = Status.BadRequest } };
+            return new DeleteContragentResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 
@@ -266,15 +266,16 @@ public class ContragentServiceImpl : ContragentServices.ContragentServicesBase
         _logger.LogDebug($"UndeleteContragent called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
         try
         {
-            List<int> undeleted = await _repo.DeleteIdsAsync(request.Ids.ToList(), userData);
+            List<UndeletedItem> undeleted = await _repo.DeleteIdsAsync(request.Ids.ToList(), userData);
             return new UndeletedIdsContragentResponse { 
-                UndeletedIds = { undeleted }, 
+                UndeletedIds = { undeleted.Select(u => u.Id) },
+                Undeleted = { undeleted },
                 Result = new Result { Status = Status.Ok } };
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, ex.Message);
-            return new UndeletedIdsContragentResponse { Result = new Result { Status = Status.BadRequest } };
+            return new UndeletedIdsContragentResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
         }
     }
 

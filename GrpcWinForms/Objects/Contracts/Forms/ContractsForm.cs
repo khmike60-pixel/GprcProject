@@ -4,6 +4,7 @@ using Google.Protobuf.WellKnownTypes;
 using GrapeCity.Documents.Common;
 using Grpc.Core;
 using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.PermissionManager;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Library.Contragent;
 using GrpcCommonNet.Library.Currency;
@@ -65,6 +66,46 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         }
 
+        #region Права
+
+        private const string SaleTypeCode = "ContractSale";      // ветка типов, из которой создаётся контракт
+
+        /// <summary>Права на типы контрактов списка (ключ — код объекта «Doc.Тип»). Читаются вместе со списком.</summary>
+        private IReadOnlyDictionary<string, int> typeRights = new Dictionary<string, int>();
+
+        protected override string? RightCode => Rights.CodeOf("Contracts");
+
+        protected override void ApplyRights(bool canEdit) => UpdateButtons();
+
+        private bool CanEditType(string? typeCode) =>
+            typeRights.TryGetValue(Rights.CodeOf(typeCode), out int right) && right >= Rights.Edit;
+
+        /// <summary>Контракт в строке дерева; null — заголовок, итоги или пустая строка.</summary>
+        private TreeContract? ContractAt(int row) =>
+            row >= smartGridContracts1.Rows.Fixed && row < smartGridContracts1.Rows.Count && smartGridContracts1.Rows[row].IsNode
+                ? smartGridContracts1.Rows[row].Node?.Key as TreeContract
+                : null;
+
+        /// <summary>
+        /// Создание — по праву на контракты продажи, удаление — на тип текущего контракта. «Редактировать»
+        /// доступна всегда: без права контракт открывается для просмотра.
+        /// </summary>
+        private void UpdateButtons()
+        {
+            toolStripButtonNew.Enabled = CanEditType(SaleTypeCode);
+            toolStripButtonDelete.Enabled = CanEditType(ContractAt(smartGridContracts1.Row)?.TypeCode);
+        }
+
+        private async Task ReadTypeRightsAsync(IEnumerable<TreeContract> contracts)
+        {
+            typeRights = await Rights.GetAsync(contracts.Select(c => c.TypeCode).Append(SaleTypeCode)
+                .Where(code => !string.IsNullOrEmpty(code)).Distinct().Select(code => Rights.CodeOf(code)));
+            if (!IsDisposed) UpdateButtons();
+        }
+
+        #endregion
+
+
         #region Refresh списка контрактов и списка строк
 
         private async void RefreshContract(object sender, EventArgs e)
@@ -112,12 +153,15 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                         treeContract.Name = node.Contract.DocName + " " + node.Contract.Number;
                     treeContracts.Add(treeContract);
                 }
+                await ReadTypeRightsAsync(treeContracts);       // до показа: от прав зависят кнопки
+                if (IsDisposed) return;
                 smartGridContracts1.BuildTree(treeContracts, false);
                 foreach (Node node in smartGridContracts1.Nodes)
                     node.Collapsed = true;
 
                 //smartGridContracts1.Row = 0;
                 smartGridContracts1.Row = smartGridContracts1.Rows.Fixed;
+                UpdateButtons();
                 RefreshLines(sender, e);
 
             }
@@ -185,7 +229,9 @@ namespace GrpcWinForms.Objects.Contracts.Forms
             if (DesignMode) return;
             try
             {
-                period1.Period.From = new DateTime(DateTime.Now.Year, 1, 1);
+                smartGridLines1.ZeroVisibleColumns = new[] { "colVatPrc" };       // НДС 0 % — значимая ставка
+                // С начала прошлого года: иначе в январе список пуст
+                period1.Period.From = new DateTime(DateTime.Now.Year - 1, 1, 1);
                 period1.Period.To = new DateTime(DateTime.Now.Year + 1, 1, 1).AddSeconds(-1);
 
                 RefreshContract(sender, e);
@@ -217,6 +263,11 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         private void toolStripButtonNew_Click(object sender, EventArgs e)
         {
+            if (!CanEditType(SaleTypeCode))             // пункты контекстного меню сюда попадают и без права
+            {
+                MessageBox.Show(this, "Нет права на создание контрактов.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             using (DocumentTypesForm form = new DocumentTypesForm())
             {
                 form.DialogMode = true;
@@ -249,7 +300,8 @@ namespace GrpcWinForms.Objects.Contracts.Forms
         {
             int row = smartGridContracts1.Row;
 
-            TreeContract rowNode = smartGridContracts1.Rows[row].Node.Key as TreeContract;
+            TreeContract rowNode = ContractAt(row);
+            if (rowNode == null) return;
             //Contract contract = smartGridContracts1.ItemAt<Contract>(row);
 
             // Запрет редактирования подписанного контракта вернётся с новой схемой статусов
@@ -263,7 +315,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
             };
 
             ViewContract viewContract = new ViewContract(_contract, smartGridContracts1.Rows[smartGridContracts1.Row].Node.Children > 0);
-            viewContract.ViewMode = ViewMode.Edit;
+            viewContract.ViewMode = CanEditType(rowNode.TypeCode) ? ViewMode.Edit : ViewMode.View;
 
             viewContract.Show();
 
@@ -277,6 +329,14 @@ namespace GrpcWinForms.Objects.Contracts.Forms
         private async void toolStripButtonDelete_Click(object sender, EventArgs e)
         {
             int row = smartGridContracts1.Row;
+            List<int> rows = smartGridContracts1.SelectedRows.Count == 0 ? new List<int> { row } : smartGridContracts1.SelectedRows.ToList();
+            if (rows.Any(r => ContractAt(r) == null)) return;
+            if (rows.Any(r => !CanEditType(ContractAt(r)!.TypeCode)))
+            {
+                MessageBox.Show(this, rows.Count == 1 ? "Нет права на удаление этого контракта."
+                    : "Среди отмеченных есть контракты, на удаление которых нет права.", Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             try
             {
                 List<int> ids = new List<int>();
@@ -378,6 +438,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
 
         private void smartGridContracts1_RowColChange(object sender, EventArgs e)
         {
+            UpdateButtons();
             if (rowCurrentContract == smartGridContracts1.Row) return;
             if (smartGridContracts1.Row < smartGridContracts1.Rows.Fixed || !smartGridContracts1.Rows[smartGridContracts1.Row].IsNode) return;
             //if (rowCurrentContract == smartGridContracts1.Row) return;
@@ -455,7 +516,7 @@ namespace GrpcWinForms.Objects.Contracts.Forms
                     }
                 case "colVatPrc":
                     {
-                        e.Value = line.VatPrc == null || line.VatPrc.Units == 0 ? "" : MyConvert.ToDecimal(line.VatPrc);
+                        e.Value = line.VatPrc == null ? "" : MyConvert.ToDecimal(line.VatPrc);      // 0 % показывается
                         break;
                     }
                 case "colSumVat":

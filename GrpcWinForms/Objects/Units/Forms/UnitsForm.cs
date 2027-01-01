@@ -1,4 +1,5 @@
-﻿using C1.Win.FlexGrid;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Unit;
 using GrpcWinForms.GrpcUtils;
@@ -18,6 +19,16 @@ namespace GrpcWinForms.Objects.Units.Forms
     {
         private BindingList<Unit> units;
         private readonly UnitsPresenter _presenter;
+
+        protected override string? RightCode => GlobalRights.Units;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+        }
 
         public UnitsForm()
         {
@@ -71,21 +82,30 @@ namespace GrpcWinForms.Objects.Units.Forms
             _ = _presenter.RefreshUnitAsync();
         }
 
-        private async void toolStripButtonNew_Click(object sender, EventArgs e)
-        {
-            using (var form = new UnitForm())
-            {
-                form.IsTypeInsert = true;
+        private async void toolStripButtonNew_Click(object sender, EventArgs e) => await AddUnitAsync(new Unit());
 
-                if (form.ShowDialog() == DialogResult.OK)
-                {
-                    int insertIndex = CurrentIndex;
-                    await _presenter.CreateUnitAsync(form.EditUnit, insertIndex);
-                    // восстановление выбора
-                    smartGrid.Row = smartGrid.RowSel;
-                }
-                else form.Close();
-            }
+        /// <summary>Копия текущей записи: карточка открывается заполненной, сохраняется как новая.</summary>
+        private async void toolStripButtonDouble_Click(object sender, EventArgs e)
+        {
+            int index = CurrentIndex;
+            if (index < 0) return;
+            Unit copy = units[index].Clone();
+            copy.Id = 0;
+            await AddUnitAsync(copy);
+        }
+
+        private async Task AddUnitAsync(Unit unit)
+        {
+            using var form = new UnitForm { IsTypeInsert = true, EditUnit = unit };
+            if (form.ShowDialog(this) != DialogResult.OK) return;
+
+            await _presenter.CreateUnitAsync(form.EditUnit, CurrentIndex);
+            smartGrid.Row = smartGrid.RowSel;       // восстановление выбора
+        }
+
+        private void smartGrid_DoubleClick(object sender, EventArgs e)
+        {
+            if (smartGrid.ItemAt<Unit>(smartGrid.MouseRow) != null) toolStripButtonEdit_Click(sender, e);
         }
 
         private async void toolStripButtonEdit_Click(object sender, EventArgs e)
@@ -97,6 +117,7 @@ namespace GrpcWinForms.Objects.Units.Forms
             using (var form = new UnitForm())
             {
                 form.IsTypeInsert = false;
+                form.ViewOnly = !CanEdit;
                 form.EditUnit = unit;
 
                 if (form.ShowDialog() == DialogResult.OK)

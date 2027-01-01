@@ -26,10 +26,10 @@ namespace GrpcCommonNet.Service.Services
 
         public override async Task<ListWhDocumentResponse> GetWhDocuments(WhDocumentFilterRequest request, ServerCallContext context)
         {
-            LogCall(nameof(GetWhDocuments), request, context);
+            UserData user = LogCall(nameof(GetWhDocuments), request, context);
             try
             {
-                var (documents, view) = await _repo.GetListAsync(request);
+                var (documents, view) = await _repo.GetListAsync(request, user);
                 var response = new ListWhDocumentResponse { View = view };
                 response.Documents.AddRange(documents);
                 response.Result = new Result { Status = Status.Ok };
@@ -158,11 +158,12 @@ namespace GrpcCommonNet.Service.Services
 
         public override async Task<ListWhStockResponse> ListWhStock(ListWhStockRequest request, ServerCallContext context)
         {
-            LogCall(nameof(ListWhStock), request, context);
+            UserData user = LogCall(nameof(ListWhStock), request, context);
             try
             {
-                var (items, hasReserved) = await _repo.ListStockAsync(request.LocationId, request.NameCode, request.OnlyPresent, request.DateFrom, request.DateTo);
-                var response = new ListWhStockResponse { Result = new Result { Status = Status.Ok }, HasReserved = hasReserved };
+                var (items, hasReserved, confirmedAt) = await _repo.ListStockAsync(request.LocationId, request.NameCode, request.OnlyPresent,
+                    request.DateFrom, request.DateTo, request.ByLocation, user);
+                var response = new ListWhStockResponse { Result = new Result { Status = Status.Ok }, HasReserved = hasReserved, ConfirmedAt = confirmedAt };
                 response.Items.AddRange(items);
                 return response;
             }
@@ -170,6 +171,35 @@ namespace GrpcCommonNet.Service.Services
             {
                 _logger.LogError(ex, ex.Message);
                 return new ListWhStockResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<ListWhStockOperationsResponse> ListWhStockOperations(ListWhStockOperationsRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(ListWhStockOperations), request, context);
+            try
+            {
+                return await _repo.ListStockOperationsAsync(request, user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListWhStockOperationsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        /// <summary>Перенос подтверждённых остатков; право на действие проверяет клиент.</summary>
+        public override async Task<TransferWhStockResponse> TransferWhStock(TransferWhStockRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(TransferWhStock), request, context);
+            try
+            {
+                return await _repo.TransferStockAsync(request.Date, user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new TransferWhStockResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
             }
         }
 
@@ -227,6 +257,21 @@ namespace GrpcCommonNet.Service.Services
             try
             {
                 var document = await _repo.UpdateLineAsync(request.Line, request.FieldMask, user);
+                return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return Error(ex);
+            }
+        }
+
+        public override async Task<WhDocumentResponse> UpdateWhDocumentLines(UpdateWhDocumentLinesRequest request, ServerCallContext context)
+        {
+            UserData user = LogCall(nameof(UpdateWhDocumentLines), request, context);
+            try
+            {
+                var document = await _repo.UpdateLinesAsync(request.DocumentId, request.Lines, request.FieldMask, user);
                 return new WhDocumentResponse { Result = new Result { Status = Status.Ok }, Document = document };
             }
             catch (Exception ex)

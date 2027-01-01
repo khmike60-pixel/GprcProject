@@ -1,6 +1,7 @@
 ﻿using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contragent;
 using GrpcWinForms.Controls.CompanyDropDown;
+using GrpcWinForms.Controls.PermissionManager;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Objects.Locations.Repositories;
 using GrpcWinForms.Objects.WhDocuments.Models;
@@ -76,30 +77,34 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Repositories
             return _contragents;
         }
 
-        // Метод получения доступных складов и мест расположений
-        public static async Task<List<TreePlace>> GetPlaces(Location place)
+        /// <summary>
+        /// Склады для выбора в документе. typeCode — тип документа (ордера): только склады, на которых пользователь
+        /// может редактировать такие документы; null — все склады (другая сторона перемещения).
+        /// current — склад документа: остаётся в списке, даже если он пользователю недоступен.
+        /// </summary>
+        public static async Task<List<TreePlace>> GetWarehousesAsync(string? typeCode, Location? current)
         {
             try
             {
-                List<Location> places = await LocationsRepository.GetWarehousesAsync(place?.Id ?? 0);
-
-                List<TreePlace> items = new List<TreePlace>();
-                foreach (Location p in places)
+                List<Location> places = await LocationsRepository.GetWarehousesAsync();
+                if (typeCode != null)
                 {
-                    items.Add(new TreePlace()
-                    {
-                        Id = p.Id,
-                        ParentId = p.ParentId,
-                        Name = p.Name
-                    });
+                    HashSet<int> allowed = await Rights.WarehousesAsync(Rights.CodeOf(typeCode), Rights.Edit);
+                    places = places.Where(p => allowed.Contains(p.Id) || p.Id == current?.Id).ToList();
                 }
-                return items;
 
+                HashSet<int> ids = places.Select(p => p.Id).ToHashSet();
+                return places.Select(p => new TreePlace
+                {
+                    Id = p.Id,
+                    ParentId = ids.Contains(p.ParentId) ? p.ParentId : 0,
+                    Name = p.Name
+                }).ToList();
             }
             catch (Exception ex)
             {
                 // Показывает ошибку презентер (view.ShowMessage)
-                throw new Exception("Ошибка при получении мест хранения: " + ex.Message, ex);
+                throw new Exception("Ошибка при получении складов: " + ex.Message, ex);
             }
         }
 

@@ -1,6 +1,7 @@
 ﻿using C1.DataCollection;
 using C1.DataCollection.BindingList;
 using C1.Win.FlexGrid;
+using GrpcWinForms.Controls.PermissionManager;
 using GrpcWinForms.Controls.TreeBox;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Products.ProductsForm;
@@ -16,10 +17,13 @@ namespace GrpcWinForms.Objects.WhStock.Views
     /// текущего узла и вложенных: наличие, бронь и свободное количество на начало и конец периода, приход и расход.
     /// Отбор: период (дни включительно; операции позже текущего момента не учитываются), склад или место хранения, наименование, «Только с остатком» (в дереве остаются узлы
     /// с найденными товарами). Обновляется сама, когда ордер изменил остатки (WhStockEventService). Остатки читаются одним запросом; переход по дереву сервер не вызывает.
+    /// Нижняя панель (сначала свёрнута) — операции и брони текущего товара. Склады — только доступные пользователю.
+    /// Выбор товара в документ — SetupSelection и ShowDialog: строка на каждый склад и место, результат — SelectedProducts.
     /// </summary>
     public partial class WhStockForm : Form
     {
         private const string Caption = "Остатки";
+        private const string TransferRight = "WhStock.TRANSFER";     // действие «Перенести остатки»
 
         private List<WhStockRow> rows = new();                       // остатки по текущему отбору, весь каталог
         private readonly Dictionary<int, int> parents = new();       // узел каталога → родитель
@@ -30,6 +34,9 @@ namespace GrpcWinForms.Objects.WhStock.Views
         private DateTime dateTo = DateTime.Today;
         private bool endsToday = true;                               // период по сегодня: после полуночи конец сдвигается сам
         private int stockRequest;                                    // номер последнего запроса: старые ответы отбрасываются
+        private DateTime? confirmedAt;                               // на какой момент остатки подтверждены
+        private bool selectionMode;                                  // форма открыта для выбора товара в документ
+        private (int Product, int Place, DateTime From, DateTime To, int Request) operationsShown;   // что показано в панели операций
         private bool treeUpdating;                                   // дерево перестраивается: список обновим один раз в конце
 
         public WhStockForm()
@@ -41,16 +48,38 @@ namespace GrpcWinForms.Objects.WhStock.Views
             {
                 if (!treeUpdating && e.OldRange.r1 != e.NewRange.r1) ShowProducts();
             };
+            gridProducts.AfterRowColChange += (s, e) =>
+            {
+                if (!productsUpdating && e.OldRange.r1 != e.NewRange.r1) ShowOperations();
+            };
+            // Режим выбора: двойной щелчок — товар под курсором, Enter — помеченные, а без пометок — текущий
+            gridProducts.DoubleClick += (s, e) =>
+            {
+                if (selectionMode && gridProducts.ItemAt<WhStockRow>(gridProducts.MouseRow) is { } row) SelectAndClose(new List<WhStockRow> { row });
+            };
+            gridProducts.KeyDown += (s, e) =>
+            {
+                if (!selectionMode || e.KeyCode != Keys.Enter || e.Modifiers != Keys.None) return;
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                SelectAndClose();
+            };
             txtName.KeyDown += async (s, e) =>
             {
                 if (e.KeyCode != Keys.Enter) return;
                 e.SuppressKeyPress = true;
                 await LoadStockAsync();
             };
+            // Свёрнутая панель C1 — это Visible = false (стрелка на разделителе остаётся). Свойство Collapsed
+            // здесь обманчиво: оно повторяет Visible, и Collapsed = true панель разворачивает.
+            // Операции читаются, только пока панель развёрнута
+            c1SplitterPanel3.Visible = false;
+            c1SplitterPanel3.VisibleChanged += (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(ShowOperations)); };
+
             periodBox.Period.SetPeriod(dateFrom, dateTo);
             // Начало и конец меняются по очереди: BeginInvoke — чтобы применить их вместе
             periodBox.TextChanged += (s, e) => { if (IsHandleCreated) BeginInvoke(new Action(ApplyPeriod)); };
-            checkOnlyPresent.CheckedChanged += async (s, e) => await LoadStockAsync();
+            checkOnlyPresent.CheckedChanged += async (s, e) => { if (parents.Count > 0) await LoadStockAsync(); };
             tbPlace.TreeView.SelectionChanged += async (s, e) =>
             {
                 if (!placesReady) return;
@@ -61,13 +90,69 @@ namespace GrpcWinForms.Objects.WhStock.Views
             };
         }
 
+        #region Выбор товара в документ
+
+        /// <summary>Выбранные строки: товар и место, где он лежит.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public List<WhStockRow> SelectedProducts { get; private set; } = new();
+
+        /// <summary>
+        /// Готовит форму к выбору товара (до ShowDialog). Период — от даты документа на 30 дней; позже текущего
+        /// момента остатки не считаются. warehouseId — склад, который открывается первым (0 — все доступные).
+        /// </summary>
+        public void SetupSelection(DateTime documentDate, int warehouseId, bool onlyPresent)
+        {
+            selectionMode = true;
+            Text = "Выбор товара из остатков";
+            dateFrom = documentDate.Date;
+            dateTo = dateFrom.AddDays(30);
+            endsToday = false;
+            periodBox.Period.SetPeriod(dateFrom, dateTo);
+            placeId = warehouseId;
+            checkOnlyPresent.Checked = onlyPresent;
+
+            btnSelect.Visible = true;
+            btnTransfer.Visible = false;
+            c1SplitterPanel3.Collapsible = false;                    // без панели операций: строка — одно место, а они по складу
+            gridProducts.KeyActionEnter = KeyActionEnum.None;        // Enter выбирает, а не переходит на следующую строку
+            gridProducts.Cols[nameof(WhStockRow.WarehouseName)].Visible = true;
+            gridProducts.Cols[nameof(WhStockRow.PlaceName)].Visible = true;
+            // Строка — одно место, а бронь ведётся по складу
+            foreach (string name in new[] { nameof(WhStockRow.BeginReservedQty), nameof(WhStockRow.ReservedQty) })
+                gridProducts[1, gridProducts.Cols[name].Index] = "Бронь склада";
+            foreach (string name in new[] { nameof(WhStockRow.BeginFreeQty), nameof(WhStockRow.FreeQty) })
+                gridProducts[1, gridProducts.Cols[name].Index] = "Свободно на складе";
+        }
+
+        private void btnSelect_Click(object? sender, EventArgs e) => SelectAndClose();
+
+        private void SelectAndClose(List<WhStockRow>? products = null)
+        {
+            products ??= gridProducts.MarkedItems<WhStockRow>();
+            if (products.Count == 0 && gridProducts.ItemAt<WhStockRow>(gridProducts.Row) is { } current) products.Add(current);
+            if (products.Count == 0)
+            {
+                MessageBox.Show(this, "Выберите товар в списке справа.", Text);
+                return;
+            }
+            SelectedProducts = products;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        #endregion
+
         private async void WhStockForm_Load(object sender, EventArgs e)
         {
             WhStockEventService.Instance.WhStockChanged += OnWhStockChanged;
             FormClosed += (s, a) => WhStockEventService.Instance.WhStockChanged -= OnWhStockChanged;
+            Disposed += (s, a) => WhStockEventService.Instance.WhStockChanged -= OnWhStockChanged;     // форма не показана (нет прав)
 
             await LoadPlacesAsync();
             await LoadCatalogAsync();
+            if (IsDisposed || selectionMode) return;
+            bool canTransfer = await Rights.CanEditAsync(this, TransferRight);
+            if (!IsDisposed) btnTransfer.Enabled = canTransfer;
         }
 
         #region Загрузка
@@ -85,8 +170,14 @@ namespace GrpcWinForms.Objects.WhStock.Views
             {
                 List<TreePlace> places = await WhStockRepository.ListPlacesAsync();
                 if (IsDisposed) return;
-                tbPlace.BuildTree(places);           // корень «...» — все склады
-                placeId = SelectedPlaceId();
+                tbPlace.BuildTree(places);           // корень «...» — все доступные склады
+                if (selectionMode)
+                {
+                    TreePlace? place = places.FirstOrDefault(p => p.Id > 0 && p.Id == placeId);
+                    if (place != null) tbPlace.InitialNode = place;
+                    else placeId = 0;                // склад документа не указан или недоступен
+                }
+                else placeId = SelectedPlaceId();
                 placesReady = true;
             }
             catch (Exception ex)
@@ -153,11 +244,13 @@ namespace GrpcWinForms.Objects.WhStock.Views
             Utils.SetBusy(true, this);
             try
             {
-                List<WhStockRow> loaded = await WhStockRepository.ListAsync(
-                    dateFrom, dateTo, placeId, appliedName, checkOnlyPresent.Checked);
+                (List<WhStockRow> loaded, DateTime? confirmed) = await WhStockRepository.ListAsync(
+                    dateFrom, dateTo, placeId, appliedName, checkOnlyPresent.Checked, byLocation: selectionMode);
                 if (request != stockRequest || IsDisposed) return;       // уже запущен другой запрос
 
                 rows = loaded;
+                confirmedAt = confirmed;
+                lblConfirmed.Text = confirmed == null ? "Остатки не подтверждались" : $"Подтверждены на {confirmed:dd.MM.yyyy}";
                 UpdateTree();
                 ShowProducts();
             }
@@ -197,6 +290,48 @@ namespace GrpcWinForms.Objects.WhStock.Views
         {
             ITreeBoxData? place = tbPlace.SelectedNode;
             return place != null && place.Id > 0 ? place.Id : 0;
+        }
+
+        #endregion
+
+        #region Перенос остатков
+
+        /// <summary>
+        /// «Перенести остатки»: подтверждённые остатки всех складов — на конец выбранного дня, вперёд или назад.
+        /// Отбор формы на перенос не влияет.
+        /// </summary>
+        private async void btnTransfer_Click(object sender, EventArgs e)
+        {
+            DateTime? date = WhStockTransferForm.ChooseDate(this, confirmedAt);
+            if (date == null) return;
+
+            const string caption = "Перенос остатков";
+            string? error = null;
+            string report = string.Empty;
+            using (Utils.Busy(this))
+            {
+                try
+                {
+                    var result = await WhStockRepository.TransferAsync(date.Value);
+                    report = $"Остатки подтверждены на конец дня {result.Confirmed:dd.MM.yyyy}"
+                        + (result.Previous == null ? "." : $" (было {result.Previous:dd.MM.yyyy}).")
+                        + $"{Environment.NewLine}Записано остатков: {result.Count}, вместе с нулевыми."
+                        + (result.Negative == 0 ? string.Empty
+                            : $"{Environment.NewLine}{Environment.NewLine}Отрицательных остатков: {result.Negative}. Проверьте документы до этой даты.");
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+            }
+            if (IsDisposed) return;
+            if (error != null)
+            {
+                MessageBox.Show(this, "Остатки не перенесены: " + error, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            WhStockEventService.Instance.RaiseWhStockChanged(0);      // перечитывает и эту форму
+            MessageBox.Show(this, report, caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         #endregion
@@ -305,7 +440,7 @@ namespace GrpcWinForms.Objects.WhStock.Views
         private void ShowProducts()
         {
             int nodeId = CatalogId(smartGrid1.Row);
-            int productId = gridProducts.GetModelRow<WhStockRow>(gridProducts.Row)?.Id ?? 0;
+            WhStockRow? product = gridProducts.GetModelRow<WhStockRow>(gridProducts.Row);
 
             List<WhStockRow> shown = rows;
             if (nodeId > 0)
@@ -314,15 +449,39 @@ namespace GrpcWinForms.Objects.WhStock.Views
                 shown = rows.Where(r => nodes.Contains(r.ParentId)).ToList();
             }
 
-            gridProducts.BindList(shown);
-            if (productId > 0) SelectProduct(productId);
+            productsUpdating = true;
+            try
+            {
+                gridProducts.BindList(shown);
+                if (product != null) SelectProduct(product.Id, product.LocationId);
+            }
+            finally
+            {
+                productsUpdating = false;
+            }
+            ShowOperations();
         }
 
-        private void SelectProduct(int id)
+        private bool productsUpdating;       // список заполняется: операции покажем один раз в конце
+
+        /// <summary>Операции текущего товара в нижней панели, если она развёрнута. Показанное повторно не читается.</summary>
+        private async void ShowOperations()
+        {
+            if (IsDisposed || selectionMode || !c1SplitterPanel3.Visible) return;
+            WhStockRow? product = gridProducts.ItemAt<WhStockRow>(gridProducts.Row);
+            var wanted = (product?.Id ?? 0, placeId, dateFrom, dateTo, stockRequest);
+            if (wanted.Equals(operationsShown)) return;
+            operationsShown = wanted;
+            c1SplitterPanel3.Text = product == null ? "Операции и бронь"
+                : $"Операции и бронь: {product.Name}" + (product.ReservedQty == null ? "  (бронь ведётся по складу, а не по месту)" : string.Empty);
+            await operationsView.ShowProductAsync(product, placeId, dateFrom, dateTo);
+        }
+
+        private void SelectProduct(int id, int locationId)
         {
             for (int r = gridProducts.Rows.Fixed; r < gridProducts.Rows.Count; r++)
             {
-                if (gridProducts.GetModelRow<WhStockRow>(r)?.Id != id) continue;
+                if (gridProducts.GetModelRow<WhStockRow>(r) is not { } row || row.Id != id || row.LocationId != locationId) continue;
                 gridProducts.Row = r;
                 gridProducts.ShowCell(r, Math.Max(gridProducts.Col, gridProducts.Cols.Fixed));
                 return;

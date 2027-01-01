@@ -2,6 +2,7 @@
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contragent;
 using GrpcCommonNet.Service.Models;
+using GrpcCommonNet.Service.Repository;
 using Microsoft.Extensions.Hosting;
 using MySql.Data.MySqlClient;
 using System;
@@ -242,6 +243,7 @@ public class ContragentRepository
             cmd.Parameters.AddWithValue("@target_date", DateTime.Now);
 
             using var rdr = await cmd.ExecuteReaderAsync();
+            Dictionary<string, int>? personColumns = null;
             Contragent contragent = new Contragent();
             if (await rdr.ReadAsync())
             {
@@ -256,7 +258,7 @@ public class ContragentRepository
                         break;
                     case ContragentType.Person:
                         contragent.Person = new Person();
-                        contragent.Person = PersonFill(rdr);
+                        contragent.Person = PersonFill(rdr, personColumns ??= PersonColumns(rdr));
                         break;
                 }
             }
@@ -335,6 +337,7 @@ public class ContragentRepository
                 cmd.Parameters.AddWithValue("@pageSize", pageSize);
             }
             using var rdr = await cmd.ExecuteReaderAsync();
+            Dictionary<string, int>? personColumns = null;
             List<Contragent> contragents = new List<Contragent>();
 
             while (await rdr.ReadAsync())
@@ -346,7 +349,7 @@ public class ContragentRepository
                 {
                     case ContragentType.Person:
                         contragent.Person = new Person();
-                        contragent.Person = PersonFill(rdr);
+                        contragent.Person = PersonFill(rdr, personColumns ??= PersonColumns(rdr));
                         break;
                     case ContragentType.Entity:
                         contragent.Entity = new Entity();
@@ -434,6 +437,7 @@ public class ContragentRepository
                 cmd.Parameters.AddWithValue("@pageSize", pageSize);
             }
             using var rdr = await cmd.ExecuteReaderAsync();
+            Dictionary<string, int>? personColumns = null;
             List<Contragent> contragents = new List<Contragent>();
 
             while (await rdr.ReadAsync())
@@ -445,7 +449,7 @@ public class ContragentRepository
                 //{
                 //    case ContragentType.Person:
                 //        contragent.Person = new Person();
-                //        contragent.Person = PersonFill(rdr);
+                //        contragent.Person = PersonFill(rdr, personColumns ??= PersonColumns(rdr));
                 //        break;
                 //    case ContragentType.Entity:
                 //        contragent.Entity = new Entity();
@@ -577,167 +581,114 @@ public class ContragentRepository
         }
     }
 
+    /// <summary>
+    /// Создание контрагента — юрлица или физлица (global_db.Contragent_Create). Пишутся все заполненные
+    /// поля из ContragentFields. Возвращает контрагента, перечитанного из БД.
+    /// </summary>
     public async Task<Contragent> CreateAsync(Contragent contragent, UserData userData)
     {
-        try
+        if (contragent == null) throw new ArgumentException("Не указан контрагент");
+        if (contragent.Type != ContragentType.Entity && contragent.Type != ContragentType.Person)
+            throw new ArgumentException("Создавать можно только юрлица и физлица");
+
+        string data = ContragentFields.ToJson(contragent, ContragentFields.PathsOf(contragent.Type));
+        int id = 0;
+        await InTransactionAsync(async (conn, tx) =>
         {
-            using var conn = new MySqlConnection(_connectionString);
-            await conn.OpenAsync();
-            using var cmd = conn.CreateCommand();
-
-            cmd.CommandType = CommandType.StoredProcedure;
-
-            switch (contragent.Type)
-            {
-                case ContragentType.Entity:
-                    cmd.CommandText = "global_db.iu_m_entity_new";
-                    int entId = 0;
-                    cmd.Parameters.AddWithValue("_ID_M_ENT", entId);
-
-                    MySqlParameter inpoutId = new MySqlParameter("_ID_M_SUBJ", MySqlDbType.Int32);
-                    inpoutId.Direction = ParameterDirection.InputOutput;
-                    inpoutId.Value = contragent.Id;     // 0 - создается новое ЮЛ 
-                    cmd.Parameters.Add(inpoutId);
-
-                    cmd.Parameters.AddWithValue("_TIN_SUBJ", (int)contragent.Type);
-                    cmd.Parameters.AddWithValue("_TINEXT_SUBJ", contragent.Taxno)  ;
-                    cmd.Parameters.AddWithValue("_MCODE_SUBJ" , contragent.Name);
-                    cmd.Parameters.AddWithValue("_ID_M_COUNTRY", contragent.CountryId);
-                    cmd.Parameters.AddWithValue("_ID_M_GEOCOUNTRY", contragent.Entity.EntityGeocountryId);
-                    cmd.Parameters.AddWithValue("_ID_M_COUNTRY_RSD", 0);
-                    cmd.Parameters.AddWithValue("_ID_M_GEOCOUNTRY_RSD", contragent.Entity.EntityGeocountryIdRsd);
-                    cmd.Parameters.AddWithValue("_DATE_BEG", contragent.Entity.EntityDateActualized);
-                    cmd.Parameters.AddWithValue("_NameOrg", contragent.Entity.EntityName);
-                    cmd.Parameters.AddWithValue("_NameOrgEng", contragent.Entity.EntityLatName);
-                    cmd.Parameters.AddWithValue("_Short" , contragent.Entity.EntityShort);
-                    cmd.Parameters.AddWithValue("_Prefix", contragent.Prefix);
-                    cmd.Parameters.AddWithValue("_Address", contragent.Entity.EntityAddress);
-                    cmd.Parameters.AddWithValue("_Fax", "");
-                    cmd.Parameters.AddWithValue("_EMail", contragent.Entity.EntityEmail);
-                    cmd.Parameters.AddWithValue("_Phone", contragent.Entity.EntityPhone);
-                    cmd.Parameters.AddWithValue("_OKONH", contragent.Entity.EntityOkonh);
-                    cmd.Parameters.AddWithValue("_OKPO", contragent.Entity.EnityOkpo);
-                    cmd.Parameters.AddWithValue("_Comment", contragent.Entity.EnityComment);
-                    cmd.Parameters.AddWithValue("_Site", contragent.Entity.EnitySite);
-                    cmd.Parameters.AddWithValue("_Deal", 0);
-                    cmd.Parameters.AddWithValue("_SOOGU", contragent.Entity.EntitySoogu);
-                    cmd.Parameters.AddWithValue("_SOATO", contragent.Entity.EntitySoato);
-                    cmd.Parameters.AddWithValue("_KFS", contragent.Entity.EntityKfs);
-                    cmd.Parameters.AddWithValue("_KOPF", contragent.Entity.EntityKopf);
-                    cmd.Parameters.AddWithValue("_ID_M_GEO", contragent.Entity.EntityLocationId);
-                    cmd.Parameters.AddWithValue("_ID_M_GEOLOCATIONS", 0);
-                    cmd.Parameters.AddWithValue("_Post", contragent.Entity.EntityContactorPosition);
-                    cmd.Parameters.AddWithValue("_HeadName", "");
-                    cmd.Parameters.AddWithValue("_AccounterName", "");
-                    cmd.Parameters.AddWithValue("_OnBase", "");
-                    cmd.Parameters.AddWithValue("_SignatoryHeadId", 0);
-                    cmd.Parameters.AddWithValue("_SignatoryAccounterId", 0);
-                    cmd.Parameters.AddWithValue("_INNControl", "");
-                    cmd.Parameters.AddWithValue("_FAddress", contragent.Entity.EntityFactAddress);
-                    cmd.Parameters.AddWithValue("_FAddressEng", "");
-                    cmd.Parameters.AddWithValue("_FPhone", contragent.Entity.EntityFactAddress);
-                    cmd.Parameters.AddWithValue("_IsCustom", "");
-                    cmd.Parameters.AddWithValue("_KPP", contragent.Entity.EntityKpp);
-                    cmd.Parameters.AddWithValue("_OGRN", contragent.Entity.EntityOgrn);
-                    cmd.Parameters.AddWithValue("_OKED", contragent.Entity.ClearEntityOked);
-                    cmd.Parameters.AddWithValue("_UserId", 0);
-                    cmd.Parameters.AddWithValue("_NDSRegNum", contragent.Entity.EntityVatNumber);
-                    cmd.Parameters.AddWithValue("_MicrosCode", contragent.Entity);
-                    cmd.Parameters.AddWithValue("_MicrosCodeConfirm", "");
-                    cmd.Parameters.AddWithValue("_RegNum", "");
-                    cmd.Parameters.AddWithValue("_DisplayRegNumb", "");
-                    cmd.Parameters.AddWithValue("_DOpen", contragent.Entity.EntityDateOpen);
-
-                    break;
-                case ContragentType.Person:
-                    cmd.CommandText = "";
-
-                    cmd.Parameters.AddWithValue("@date_actialized", DateTime.UnixEpoch);
-                    break;
-                default:
-                    // Может что-то и понадобиться
-                    break;
-            }
-
-            var rdr = await cmd.ExecuteReaderAsync();
-
-
-            if (await rdr.ReadAsync())
-            {
-                return new Contragent
-                {
-                    Id = rdr.IsDBNull(0) ? 0 : rdr.GetInt32(0),
-                    Name = rdr.IsDBNull(1) ? string.Empty : rdr.GetString(1),
-                    CountryId = rdr.IsDBNull(4) ? 0 : rdr.GetInt32(4),
-                    Prefix = rdr.IsDBNull(5) ? string.Empty : rdr.GetString(5)
-                };
-            }
-            else
-                return new Contragent { };
-        }
-        catch (Exception ex)
-        {
-            throw new Exception("Ошибка в CreateAsync: " + ex.Message);
-        }
+            using var cmd = new MySqlCommand("global_db.Contragent_Create", conn, tx) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_type", (int)contragent.Type);
+            cmd.Parameters.AddWithValue("p_data", data);
+            cmd.Parameters.Add(new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output });
+            await cmd.ExecuteNonQueryAsync();
+            id = Convert.ToInt32(cmd.Parameters["p_id"].Value);
+        });
+        return await GetByIdAsync(id, userData);
     }
 
     /// <summary>
-    /// Изменение общих данных контрагента (global_db.m_subject): наименование, ИНН юрлица или ПИНФЛ
-    /// физлица (Taxno), страна (locations), префикс. Страна и префикс меняются, только если переданы.
-    /// Тип контрагента не меняется. Данные юрлица и физлица (m_entity, m_person — записи с историей
-    /// по датам) здесь не меняются: если они переданы — ошибка. null — контрагент не найден.
+    /// Изменение контрагента по маске (global_db.Contragent_Update); маска обязательна, имена полей —
+    /// в ContragentFields. Тип не меняется. Правится текущая запись данных; если передана другая дата
+    /// «Данные действуют с» — создаётся новая. Возвращает контрагента, перечитанного из БД.
     /// </summary>
-    public async Task<Contragent> UpdateAsync(Contragent contragent, UserData userData)
+    public async Task<Contragent> UpdateAsync(Contragent contragent, IEnumerable<string>? mask, UserData userData)
     {
-        if (contragent == null || contragent.Id <= 0)
-            throw new ArgumentException("Не указан контрагент");
-        if (contragent.Entity != null || contragent.Person != null)
-            throw new NotSupportedException("Изменение данных юридического или физического лица пока не поддерживается");
+        if (contragent == null || contragent.Id <= 0) throw new ArgumentException("Не указан контрагент");
+        List<string> paths = (mask ?? Enumerable.Empty<string>())
+            .Select(p => p.Trim().ToLowerInvariant()).Where(p => p != "").Distinct().ToList();
+        if (paths.Count == 0) throw new ArgumentException("Не указаны изменяемые поля контрагента");
 
-        try
+        string data = ContragentFields.ToJson(contragent, paths);
+        await InTransactionAsync(async (conn, tx) =>
         {
-            using var conn = new MySqlConnection(_connectionString);
-            await conn.OpenAsync();
-
-            var sets = new List<string>
+            // Поля юрлица не должны попасть в физлицо и наоборот: имена полей в процедуре общие
+            using (var check = new MySqlCommand("SELECT TYPE_SUBJ FROM global_db.m_subject WHERE ID_M_SUBJ = @id", conn, tx))
             {
-                "MCODE_SUBJ = @contragentName",
-                "TIN_SUBJ = IF(TYPE_SUBJ = 0, @contragentTaxno, TIN_SUBJ)",
-                "PIN_SUBJ = IF(TYPE_SUBJ = 1, @contragentTaxno, PIN_SUBJ)"
-            };
-            if (contragent.HasCountryId) sets.Add("ID_M_GEOCOUNTRY = @countryId");
-            if (contragent.HasPrefix) sets.Add("Prefix = @prefix");
-
-            using (var cmd = conn.CreateCommand())
-            {
-                cmd.CommandText = "UPDATE global_db.m_subject SET " + string.Join(", ", sets) + " WHERE ID_M_SUBJ = @id;";
-                cmd.Parameters.AddWithValue("@id", contragent.Id);
-                cmd.Parameters.AddWithValue("@contragentName", contragent.Name);
-                cmd.Parameters.AddWithValue("@contragentTaxno", string.IsNullOrWhiteSpace(contragent.Taxno) ? DBNull.Value : contragent.Taxno.Trim());
-                cmd.Parameters.AddWithValue("@countryId", contragent.CountryId > 0 ? contragent.CountryId : DBNull.Value);
-                cmd.Parameters.AddWithValue("@prefix", contragent.Prefix);
-                await cmd.ExecuteNonQueryAsync();
+                check.Parameters.AddWithValue("@id", contragent.Id);
+                object? type = await check.ExecuteScalarAsync();
+                if (type != null && type != DBNull.Value)
+                {
+                    string other = Convert.ToInt32(type) == 0 ? "person." : "entity.";
+                    if (paths.Any(p => p.StartsWith(other)))
+                        throw new ArgumentException("Переданные поля не подходят типу контрагента");
+                }
             }
-
-            Contragent updated = await GetByIdAsync(contragent.Id, userData);
-            return updated == null || updated.Id == 0 ? null! : updated;
-        }
-        catch (Exception ex)
-        {
-            throw new Exception("Ошибка в UpdateAsync: " + ex.Message, ex);
-        }
+            using var cmd = new MySqlCommand("global_db.Contragent_Update", conn, tx) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_id", contragent.Id);
+            cmd.Parameters.AddWithValue("p_data", data);
+            await cmd.ExecuteNonQueryAsync();
+        });
+        return await GetByIdAsync(contragent.Id, userData);
     }
 
+    /// <summary>
+    /// Удаление контрагента (global_db.Contragent_Delete). Используемый не удаляется: ошибка с перечнем,
+    /// где он используется.
+    /// </summary>
     public async Task<bool> DeleteAsync(long contragentId, UserData userData)
     {
-        // Implementation for deleting a contragent from the database
-        throw new NotImplementedException();
+        await InTransactionAsync(async (conn, tx) =>
+        {
+            using var cmd = new MySqlCommand("global_db.Contragent_Delete", conn, tx) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_id", contragentId);
+            await cmd.ExecuteNonQueryAsync();
+        });
+        return true;
     }
 
-    public async Task<List<int>> DeleteIdsAsync(List<int> list, UserData userData)
+    /// <summary>Удаление списка: каждый контрагент отдельно. Возвращает не удалённых с причиной.</summary>
+    public async Task<List<UndeletedItem>> DeleteIdsAsync(List<int> list, UserData userData)
     {
-        // Implementation for checking if a contragent tax number is unique in the database
-        throw new NotImplementedException();
+        var undeleted = new List<UndeletedItem>();
+        foreach (int id in list.Where(i => i > 0).Distinct())
+        {
+            try
+            {
+                await DeleteAsync(id, userData);
+            }
+            catch (MySqlException ex)
+            {
+                _logger.LogWarning(ex, "Контрагент {Id} не удалён", id);
+                undeleted.Add(new UndeletedItem { Id = id, Reason = ex.Message });
+            }
+        }
+        return undeleted;
+    }
+
+    private async Task InTransactionAsync(Func<MySqlConnection, MySqlTransaction, Task> action)
+    {
+        using var conn = new MySqlConnection(_connectionString);
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+        try
+        {
+            await action(conn, tx);
+            await tx.CommitAsync();
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     #endregion
@@ -777,6 +728,7 @@ public class ContragentRepository
             cmd.Parameters.AddWithValue("@target_date", DateTime.Now);
 
             using var rdr = await cmd.ExecuteReaderAsync();
+            Dictionary<string, int>? personColumns = null;
             Contragent contragent = new Contragent();
             if (await rdr.ReadAsync())
             {
@@ -791,7 +743,7 @@ public class ContragentRepository
                         break;
                     case ContragentType.Person:
                         contragent.Person = new Person();
-                        contragent.Person = PersonFill(rdr);
+                        contragent.Person = PersonFill(rdr, personColumns ??= PersonColumns(rdr));
                         break;
                 }
             }
@@ -877,6 +829,7 @@ public class ContragentRepository
             
             
             using var rdr = await cmd.ExecuteReaderAsync();
+            Dictionary<string, int>? personColumns = null;
             List<Contragent> contragents = new List<Contragent>();
 
             while (await rdr.ReadAsync())
@@ -888,7 +841,7 @@ public class ContragentRepository
                 //{
                 //    case ContragentType.Person:
                 //        contragent.Person = new Person();
-                //        contragent.Person = PersonFill(rdr);
+                //        contragent.Person = PersonFill(rdr, personColumns ??= PersonColumns(rdr));
                 //        break;
                 //    case ContragentType.Entity:
                 //        contragent.Entity = new Entity();
@@ -913,7 +866,7 @@ public class ContragentRepository
         Entity entity = new Entity();
 
         entity.EntityId = rdr["ID_M_ENT"] == DBNull.Value  ? 0 : Convert.ToInt32(rdr["ID_M_ENT"]);
-        entity.EntityDateActualized = rdr["DATE_BEG"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DATE_BEG"]).ToLocalTime().ToUniversalTime());
+        entity.EntityDateActualized = rdr["DATE_BEG"] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DATE_BEG"]).ToLocalTime().ToUniversalTime());
         entity.EntityPrefix = rdr["Prefix"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Prefix"]);
         entity.EntityVatNumber = rdr["NDSRegNum"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["NDSRegNum"]);
         entity.EntityTaxInspect = rdr["TaxInspect"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["TaxInspect"]);
@@ -954,8 +907,8 @@ public class ContragentRepository
         //entity.EntityIsVendor = rdr["IsVendor"] == DBNull.Value ? false : Convert.ToBoolean(rdr["IsVendor"]);
         entity.EntityDeal = rdr["Deal"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Deal"]);
 
-        entity.EntityDateOpen = rdr["DOpen"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DOpen"]).ToLocalTime().ToUniversalTime());
-        entity.EntityDateClosed = rdr["DClose"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DClose"]).ToLocalTime().ToUniversalTime());
+        entity.EntityDateOpen = rdr["DOpen"] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DOpen"]).ToLocalTime().ToUniversalTime());
+        entity.EntityDateClosed = rdr["DClose"] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DClose"]).ToLocalTime().ToUniversalTime());
         entity.EntityIsActive = rdr["IsActive"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["IsActive"]);
 
         entity.EntityGeocountryId = rdr["ID_M_GEOCOUNTRY"] == DBNull.Value ? 0 : Convert.ToInt64(rdr["ID_M_GEOCOUNTRY"]);
@@ -965,56 +918,66 @@ public class ContragentRepository
         return entity;
     }
 
-    private Person PersonFill(System.Data.Common.DbDataReader rdr)
+    /// <summary>
+    /// Колонки физлица (p.*) по именам. В запросах перед ними стоят колонки m_subject и m_entity, и часть
+    /// имён совпадает (Address, Phone, EMail, Short, DATE_BEG...): по одному имени читалась бы чужая колонка.
+    /// </summary>
+    private static Dictionary<string, int> PersonColumns(DbDataReader rdr)
+    {
+        var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (int i = rdr.GetOrdinal("ID_M_PERSON"); i < rdr.FieldCount; i++)
+            columns.TryAdd(rdr.GetName(i), i);
+        return columns;
+    }
+
+    private Person PersonFill(DbDataReader rdr, Dictionary<string, int> col)
     {
         Person person = new Person();
-        person.PersonId = rdr["ID_M_PERSON"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_PERSON"]);
-        person.PersonDateActualized = rdr["DATE_BEG"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DATE_BEG"]).ToLocalTime().ToUniversalTime());
-        person.PersonTaxno = rdr["PINFL"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["PINFL"]);
-        person.PersonInps = rdr["INPS"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["INPS"]);
+        person.PersonId = rdr[col["ID_M_PERSON"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["ID_M_PERSON"]]);
+        person.PersonDateActualized = rdr[col["DATE_BEG"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["DATE_BEG"]]).ToLocalTime().ToUniversalTime());
+        person.PersonTaxno = rdr[col["PINFL"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["PINFL"]]);
+        person.PersonInps = rdr[col["INPS"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["INPS"]]);
 
-        person.PersonSex = rdr["Sex"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Sex"]);
-        person.PersonName = rdr["Name"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Name"]);
-        person.PersonFirstName = rdr["Firstname"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Firstname"]);
-        person.PersonSurname = rdr["Surname"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Surname"]);
-        person.PersonPatronymic = rdr["Patronymic"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Patronymic"]);
-        person.PersonLatName = rdr["NameLatin"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["NameLatin"]);
-        person.PersonShort = rdr["Short"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Short"]);
-        person.PersonBirthDate = rdr["BirthDay"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["BirthDay"]).ToLocalTime().ToUniversalTime());
-        person.PersonBirthPlace = rdr["BirthPlace"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["BirthPlace"]);
-        person.PersonFamilyState = rdr["FamilyState"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["FamilyState"]);
+        if (rdr[col["Sex"]] != DBNull.Value) person.PersonSex = Convert.ToInt32(rdr[col["Sex"]]);
+        person.PersonName = rdr[col["Name"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Name"]]);
+        person.PersonFirstName = rdr[col["Firstname"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Firstname"]]);
+        person.PersonSurname = rdr[col["Surname"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Surname"]]);
+        person.PersonPatronymic = rdr[col["Patronymic"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Patronymic"]]);
+        person.PersonLatName = rdr[col["NameLatin"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["NameLatin"]]);
+        person.PersonShort = rdr[col["Short"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Short"]]);
+        person.PersonBirthDate = rdr[col["BirthDay"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["BirthDay"]]).ToLocalTime().ToUniversalTime());
+        person.PersonBirthPlace = rdr[col["BirthPlace"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["BirthPlace"]]);
+        person.PersonFamilyState = rdr[col["FamilyState"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["FamilyState"]]);
 
-        person.PersonPassportNumber = rdr["PassportNumb"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["PassportNumb"]);
-        person.PersonPassportSeries = rdr["PassportSer"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["PassportSer"]);
-        person.PersonPassportDateIssue = rdr["PassportDate"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["PassportDate"]).ToLocalTime().ToUniversalTime());
-        person.PersonPassportIssuedBy = rdr["PassportHand"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["PassportHand"]);
-        person.PersonPassportDateExpired = rdr["PassportEnd"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["PassportEnd"]).ToLocalTime().ToUniversalTime());
+        person.PersonPassportNumber = rdr[col["PassportNumb"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["PassportNumb"]]);
+        person.PersonPassportSeries = rdr[col["PassportSer"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["PassportSer"]]);
+        person.PersonPassportDateIssue = rdr[col["PassportDate"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["PassportDate"]]).ToLocalTime().ToUniversalTime());
+        person.PersonPassportIssuedBy = rdr[col["PassportHand"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["PassportHand"]]);
+        person.PersonPassportDateExpired = rdr[col["PassportEnd"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["PassportEnd"]]).ToLocalTime().ToUniversalTime());
 
-        person.PersonAddressRegistration = rdr["Address"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Address"]);
-        person.PersonAddressResidence = rdr["ADDRESS_TMP_PERS"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["ADDRESS_TMP_PERS"]);
+        person.PersonAddressRegistration = rdr[col["ADDRESS_PASP_PERS"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["ADDRESS_PASP_PERS"]]);
+        person.PersonAddressResidence = rdr[col["Address"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Address"]]);
 
-        person.PersonPhone = rdr["Phone"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Phone"]);
-        person.PersonEmail = rdr["EMail"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["EMail"]);
-        person.PersonNationality = rdr["Nation"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Nation"]);
+        person.PersonPhone = rdr[col["Phone"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Phone"]]);
+        person.PersonEmail = rdr[col["EMail"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["EMail"]]);
+        person.PersonNationality = rdr[col["Nation"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Nation"]]);
 
-        person.PersonEducation = rdr["Education"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Education"]);
-        person.PersonEducationInstitution = rdr["EducCenter"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["EducCenter"]);
-        person.PersonEducationEndDate = rdr["EducEnd"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["EducEnd"]).ToLocalTime().ToUniversalTime());
-        person.PersonEducationKind = rdr["EducKind"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["EducKind"]);
-        person.PersonDiplomNumber = rdr["DiplomNumber"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["DiplomNumber"]);
-        person.PersonDiplomDateIssue = rdr["DiplomDate"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DiplomDate"]).ToLocalTime().ToUniversalTime());
-        person.PersonDiplomaSpeciality = rdr["DiplomSpec"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["DiplomSpec"]);
-        person.PersonDiplomaQualification = rdr["DiplomQual"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["DiplomQual"]);
-        person.PersonMainProfession = rdr["MainSpec"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["MainSpec"]);
-        person.PersonLastWorkPlace = rdr["LastWorkPlace"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["LastWorkPlace"]);
-        person.PersonDischDate = rdr["DischDate"] == DBNull.Value ? new Timestamp { } : Timestamp.FromDateTime(Convert.ToDateTime(rdr["DischDate"]).ToLocalTime().ToUniversalTime());
+        person.PersonEducation = rdr[col["Education"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["Education"]]);
+        person.PersonEducationInstitution = rdr[col["EducCenter"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["EducCenter"]]);
+        person.PersonEducationEndDate = rdr[col["EducEnd"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["EducEnd"]]).ToLocalTime().ToUniversalTime());
+        person.PersonEducationKind = rdr[col["EducKind"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["EducKind"]]);
+        person.PersonDiplomNumber = rdr[col["DiplomNumber"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["DiplomNumber"]]);
+        person.PersonDiplomDateIssue = rdr[col["DiplomDate"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["DiplomDate"]]).ToLocalTime().ToUniversalTime());
+        person.PersonDiplomaSpeciality = rdr[col["DiplomSpec"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["DiplomSpec"]]);
+        person.PersonDiplomaQualification = rdr[col["DiplomQual"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["DiplomQual"]]);
+        person.PersonMainProfession = rdr[col["MainSpec"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["MainSpec"]]);
+        person.PersonLastWorkPlace = rdr[col["LastWorkPlace"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["LastWorkPlace"]]);
+        person.PersonDischDate = rdr[col["DischDate"]] == DBNull.Value ? null : Timestamp.FromDateTime(Convert.ToDateTime(rdr[col["DischDate"]]).ToLocalTime().ToUniversalTime());
 
-        person.PersonPhone = rdr["WorkPhone"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["WorkPhone"]);
+        person.PersonGeocuntryId = rdr[col["ID_M_GEOCOUNTRY"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["ID_M_GEOCOUNTRY"]]);
+        person.PersonGeocountryIdRsd = rdr[col["ID_M_GEOCOUNTRY_RSD"]] == DBNull.Value ? 0 : Convert.ToInt32(rdr[col["ID_M_GEOCOUNTRY_RSD"]]);
 
-        person.PersonGeocuntryId = rdr["ID_M_GEOCOUNTRY"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEOCOUNTRY"]);
-        person.PersonGeocountryIdRsd = rdr["ID_M_GEOCOUNTRY_RSD"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["ID_M_GEOCOUNTRY_RSD"]);
-
-        person.PersonComment = rdr["Rem"] == DBNull.Value ? string.Empty : Convert.ToString(rdr["Rem"]);
+        person.PersonComment = rdr[col["Rem"]] == DBNull.Value ? string.Empty : Convert.ToString(rdr[col["Rem"]]);
 
         return person;  
     }

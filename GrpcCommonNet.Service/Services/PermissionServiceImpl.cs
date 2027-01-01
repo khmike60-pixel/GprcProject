@@ -104,53 +104,121 @@ namespace GrpcCommonNet.Service.Services
 
         public override async Task<RightObjectResponse> EditRightObject(RightObjectRequest request, ServerCallContext context)
         {
-            RightObjectResponse response = new RightObjectResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"EditRightObject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-
-            return response;
+            try
+            {
+                RightObject right = await _repo.EditRightObjectAsync(request, userData);
+                return new RightObjectResponse { Result = new Result { Status = Status.Ok }, RightObject = right };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RightObjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<DeleteRightObjectResponse> DeleteRightObject(DeleteRightObjectRequest request, ServerCallContext context)
         {
-            DeleteRightObjectResponse response = new DeleteRightObjectResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"DeleteRightObject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-
-            return response;
+            try
+            {
+                await _repo.DeleteRightObjectAsync(request, userData);
+                return new DeleteRightObjectResponse { Result = new Result { Status = Status.Ok }, Deleted = true };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DeleteRightObjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<BoolResponse> MoveRightObject(MoveRightObjectRequest request, ServerCallContext context)
         {
-            BoolResponse response = new BoolResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"MoveRightObject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-            return response;
+            try
+            {
+                await _repo.MoveRightObjectAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = true };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<BoolResponse> IsRightObjectNameExists(IsRightObjectNameExistsRequest request, ServerCallContext context)
         {
-            BoolResponse response = new BoolResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"IsRightObjectNameExists called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-            return response;
+            try
+            {
+                bool found = await _repo.IsRightObjectNameExistsAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = found };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<BoolResponse> IsRightObjectCodeExists(IsRightObjectCodeExistsRequest request, ServerCallContext context)
         {
-            BoolResponse response = new BoolResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"IsRightObjectCodeExists called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-            return response;
+            try
+            {
+                bool found = await _repo.IsRightObjectCodeExistsAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = found };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<BoolResponse> IsRightObjectHasForeignKey(IsRightObjectHasForeignKeyRequest request, ServerCallContext context)
         {
-            BoolResponse response = new BoolResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"IsRightObjectHasForeignKey called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-            return response;
+            try
+            {
+                bool found = await _repo.IsRightObjectHasForeignKeyAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = found };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<BoolResponse> IsRightObjectHasChilds(IsRightObjectHasChildsRequest request, ServerCallContext context)
         {
-            BoolResponse response = new BoolResponse();
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"IsRightObjectHasChilds called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
 
-            return response;
+            try
+            {
+                bool found = await _repo.IsRightObjectHasChildsAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = found };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
         }
 
         public override async Task<GetSubjectsResponse> GetSubjects(GetSubjectsRequest request, ServerCallContext context)
@@ -252,17 +320,11 @@ namespace GrpcCommonNet.Service.Services
 
             try
             {
-                RoleResponse response = new RoleResponse();
                 Role role = await _repo.AddRoleAsync(request, userData);
-
-                if (role != null && role.Id != 0)
-                {
-                    response.Role = role;
-                    response.Result = new Result { Status= Status.Ok };
-                }
-                return response;
+                return new RoleResponse { Result = new Result { Status = Status.Ok }, Role = role };
             }
-            catch (Exception ex) {
+            catch (Exception ex)
+            {
                 _logger.LogError(ex, ex.Message);
                 return new RoleResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
             }
@@ -275,15 +337,8 @@ namespace GrpcCommonNet.Service.Services
 
             try
             {
-                RoleResponse response = new RoleResponse();
                 Role role = await _repo.EditRoleAsync(request, userData);
-                if (role != null && role.Id != 0)
-                {
-                    response.Role = role;
-                    response.Result = new Result { Status = Status.Ok };
-                }
-
-                return response;
+                return new RoleResponse { Result = new Result { Status = Status.Ok }, Role = role };
             }
             catch (Exception ex)
             {
@@ -299,9 +354,8 @@ namespace GrpcCommonNet.Service.Services
 
             try
             {
-                UndeleteRoleResponse response = new UndeleteRoleResponse();
-
-                return response;
+                await _repo.DeleteRoleAsync(request, userData);
+                return new UndeleteRoleResponse { Result = new Result { Status = Status.Ok } };
             }
             catch (Exception ex)
             {
@@ -317,15 +371,8 @@ namespace GrpcCommonNet.Service.Services
 
             try
             {
-                RoleResponse response = new RoleResponse();
                 Role role = await _repo.DuplicateRoleAsync(request, userData);
-                if (role != null && role.Id != 0)
-                {
-                    response.Role = role;
-                    response.Result = new Result { Status = Status.Ok };
-                }
-
-                return response;
+                return new RoleResponse { Result = new Result { Status = Status.Ok }, Role = role };
             }
             catch (Exception ex)
             {
@@ -334,6 +381,240 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<RoleRightsResponse> GetRoleRights(GetRoleRightsRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetRoleRights called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                RightsOfRole rights = await _repo.GetRoleRightsAsync(request, userData);
+                return new RoleRightsResponse { Result = new Result { Status = Status.Ok }, Rights = rights };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RoleRightsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<RoleRightsResponse> SetRoleRight(SetRoleRightRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"SetRoleRight called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                RightsOfRole rights = await _repo.SetRoleRightAsync(request, userData);
+                return new RoleRightsResponse { Result = new Result { Status = Status.Ok }, Rights = rights };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RoleRightsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        #endregion
+
+        #region Субъекты
+
+        public override async Task<ListSubjectResponse> GetListSubject(ListSubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetListSubject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<Subject> subjects = await _repo.GetListSubjectAsync(request, userData);
+                return new ListSubjectResponse { Result = new Result { Status = Status.Ok }, Subjects = { subjects } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListSubjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<SubjectSourcesResponse> GetSubjectSources(ListSubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetSubjectSources called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                SubjectSourcesResponse response = await _repo.GetSubjectSourcesAsync(request, userData);
+                response.Result = new Result { Status = Status.Ok };
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new SubjectSourcesResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<SubjectResponse> SaveSubject(SaveSubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"SaveSubject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                Subject subject = await _repo.SaveSubjectAsync(request, userData);
+                return new SubjectResponse { Result = new Result { Status = Status.Ok }, Subject = subject };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new SubjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<BoolResponse> DeleteSubject(SubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"DeleteSubject called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                await _repo.DeleteSubjectAsync(request, userData);
+                return new BoolResponse { Result = new Result { Status = Status.Ok }, Response = true };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new BoolResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<SubjectRolesResponse> GetSubjectRoles(SubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetSubjectRoles called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<SubjectRole> roles = await _repo.GetSubjectRolesAsync(request, userData);
+                return new SubjectRolesResponse { Result = new Result { Status = Status.Ok }, Roles = { roles } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new SubjectRolesResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<SubjectResponse> SetSubjectRole(SetSubjectRoleRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"SetSubjectRole called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                Subject subject = await _repo.SetSubjectRoleAsync(request, userData);
+                return new SubjectResponse { Result = new Result { Status = Status.Ok }, Subject = subject };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new SubjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<ListSubjectResponse> SetSubjectsScope(SetSubjectsScopeRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"SetSubjectsScope called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<Subject> subjects = await _repo.SetSubjectsScopeAsync(request, userData);
+                return new ListSubjectResponse { Result = new Result { Status = Status.Ok }, Subjects = { subjects } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new ListSubjectResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<RoleRightsResponse> GetSubjectRights(SubjectRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetSubjectRights called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                RightsOfRole rights = await _repo.GetSubjectRightsAsync(request, userData);
+                return new RoleRightsResponse { Result = new Result { Status = Status.Ok }, Rights = rights };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new RoleRightsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        #endregion
+
+        #region Права пользователя
+
+        public override async Task<UserRightsResponse> GetUserRights(UserRightsRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetUserRights called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<UserRight> rights = await _repo.GetUserRightsAsync(request.Codes, userData);
+                return new UserRightsResponse { Result = new Result { Status = Status.Ok }, Rights = { rights } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new UserRightsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<DocumentRightsResponse> GetDocumentRights(DocumentRightsRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"GetDocumentRights called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<UserRight> rights = await _repo.GetDocumentRightsAsync(request, userData);
+                return new DocumentRightsResponse
+                {
+                    Result = new Result { Status = Status.Ok },
+                    Value = rights.FirstOrDefault(r => r.Code.Length == 0)?.Value ?? 0,
+                    Actions = { rights.Where(r => r.Code.Length > 0) }
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new DocumentRightsResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
+        public override async Task<AllowedWarehousesResponse> ListAllowedWarehouses(AllowedWarehousesRequest request, ServerCallContext context)
+        {
+            UserData userData = new UserData().GetUserData(context);
+            _logger.LogDebug($"ListAllowedWarehouses called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+            try
+            {
+                List<int> ids = await _repo.GetAllowedWarehousesAsync(request.Code, request.Value, userData);
+                return new AllowedWarehousesResponse { Result = new Result { Status = Status.Ok }, Ids = { ids } };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new AllowedWarehousesResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
 
         #endregion
 

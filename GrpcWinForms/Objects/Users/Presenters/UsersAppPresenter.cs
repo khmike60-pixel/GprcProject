@@ -199,8 +199,19 @@ namespace GrpcWinForms.Objects.Users.Presenters
                     return;
                 }
 
+                using IDisposable busy = GrpcWinForms.Models.Utils.Busy(view);
                 await appUsersRepository.AddApplicationsAsync(user.Id, newIds);
-                await RefreshAppsAsync();
+
+                // Связи получают Id на сервере: читаем их, а в грид добавляем только новые строки
+                int requestId = appsRequestId;
+                List<ApplicationUser> list = await appUsersRepository.GetApplicationUsersAsync(user.Id);
+                if (requestId != appsRequestId) return;         // уже выбран другой пользователь
+
+                HashSet<int> shownIds = currentApplicationUsers.Select(au => au.Id).ToHashSet();
+                List<ApplicationUser> added = list.Where(au => !shownIds.Contains(au.Id)).ToList();
+                foreach (ApplicationUser link in Enumerable.Reverse(added))
+                    view.InsertApplicationUserBeforeCurrent(link);
+                currentApplicationUsers.AddRange(added);
             }
             catch (Exception ex)
             {
@@ -237,7 +248,9 @@ namespace GrpcWinForms.Objects.Users.Presenters
                 if (!view.Confirm(question, "Удаление")) return;
 
                 // Удаляем всегда одним методом: одну связь — списком из одного элемента.
-                List<int> undeletedIds = await appUsersRepository.DeleteApplicationUsersAsync(links.Select(l => l.Id));
+                List<int> undeletedIds;
+                using (GrpcWinForms.Models.Utils.Busy(view))
+                    undeletedIds = await appUsersRepository.DeleteApplicationUsersAsync(links.Select(l => l.Id));
                 var undeleted = new HashSet<int>(undeletedIds);
 
                 List<ApplicationUser> deleted = links.Where(l => !undeleted.Contains(l.Id)).ToList();

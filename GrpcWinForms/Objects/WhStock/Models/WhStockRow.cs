@@ -12,6 +12,19 @@
         /// <summary>Узел каталога — прямой родитель товара.</summary>
         public int ParentId { get; set; }
 
+        public int UnitId { get; set; }
+
+        // Место: только при выборе товара в документ, строка на каждый склад и место
+        /// <summary>Место хранения или сам склад (товар без места); 0 — товара нигде нет.</summary>
+        public int LocationId { get; set; }
+        public string PlaceName { get; set; } = string.Empty;
+        public int WarehouseId { get; set; }
+        public string WarehouseName { get; set; } = string.Empty;
+
+        /// <summary>Наличие по складу в целом: бронь ведётся по складу, и свободное считается от него. null — строка по всем местам.</summary>
+        public decimal? WarehouseStockQty { get; set; }
+        public decimal? BeginWarehouseStockQty { get; set; }
+
         /// <summary>Наличие на начало периода.</summary>
         public decimal BeginStockQty { get; set; }
 
@@ -19,7 +32,7 @@
         public decimal? BeginReservedQty { get; set; }
 
         /// <summary>Свободно на начало периода. null — у места хранения.</summary>
-        public decimal? BeginFreeQty => BeginStockQty - BeginReservedQty;
+        public decimal? BeginFreeQty => (BeginWarehouseStockQty ?? BeginStockQty) - BeginReservedQty;
 
         /// <summary>Приход за период.</summary>
         public decimal IncomeQty { get; set; }
@@ -34,6 +47,6 @@
         public decimal? ReservedQty { get; set; }
 
         /// <summary>Свободно на конец периода: наличие минус занятое. null — у места хранения.</summary>
-        public decimal? FreeQty => StockQty - ReservedQty;
+        public decimal? FreeQty => (WarehouseStockQty ?? StockQty) - ReservedQty;
     }
 }

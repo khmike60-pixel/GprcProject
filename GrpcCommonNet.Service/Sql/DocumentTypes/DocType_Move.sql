@@ -6,7 +6,8 @@ begin
 -- Под новым родителем поддерево получает его вид документа; если вид
 -- меняется, а в поддереве есть документы — перенос запрещён.
 -- Статусы и переходы узла и поддерева не меняются.
--- Зависит от: DocType__RebuildSubtree, DocType__SetKind
+-- Проверенный или утверждённый тип не переносится (DocType__Changed).
+-- Зависит от: DocType__RebuildSubtree, DocType__SetKind, DocType__Changed
 -- Используется: DocumentTypeRepository.MoveDocumentTypeAsync
 -- ---------------------------------------------------------------------
   DECLARE v_dummy INT;
@@ -20,6 +21,7 @@ begin
   IF v_dummy IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа не найден';
   END IF;
+  CALL hubtrade.DocType__Changed(p_id);
 
   IF p_new_parent_id IS NOT NULL THEN
     SET v_dummy = NULL;

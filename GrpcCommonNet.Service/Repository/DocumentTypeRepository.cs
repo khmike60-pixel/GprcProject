@@ -129,9 +129,10 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("p_view_detail", DbNullIfEmpty(documentType.ViewDetail));
                 cmd.Parameters.AddWithValue("p_is_default", documentType.IsDefault);
                 cmd.Parameters.AddWithValue("p_is_contract", documentType.IsContract);
-                cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
-                cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
-                cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
+                // Новый тип не утверждён: отметки ставит только SetStateAsync
+                cmd.Parameters.AddWithValue("p_approved_user_id", DBNull.Value);
+                cmd.Parameters.AddWithValue("p_approved_by", DBNull.Value);
+                cmd.Parameters.AddWithValue("p_approved_date", DBNull.Value);
                 cmd.Parameters.AddWithValue("p_doc_kind", DbNullIfEmpty(documentType.DocKind));   // учитывается только у типа в корне
                 var pId = cmd.Parameters.Add("p_id", MySqlDbType.Int32);
                 pId.Direction = System.Data.ParameterDirection.Output;
@@ -175,9 +176,10 @@ namespace GrpcCommonNet.Service.Repository
                 cmd.Parameters.AddWithValue("p_view_detail", DbNullIfEmpty(documentType.ViewDetail));
                 cmd.Parameters.AddWithValue("p_is_default", documentType.IsDefault);
                 cmd.Parameters.AddWithValue("p_is_contract", documentType.IsContract);
-                cmd.Parameters.AddWithValue("p_approved_user_id", DbNullIfZero(documentType.Approved?.Id ?? 0));
-                cmd.Parameters.AddWithValue("p_approved_by", DbNullIfEmpty(documentType.Approved?.Symbol));
-                cmd.Parameters.AddWithValue("p_approved_date", TimestampToDb(documentType.Approved?.Date));
+                // Отметки меняет только SetStateAsync: процедура эти параметры не учитывает
+                cmd.Parameters.AddWithValue("p_approved_user_id", DBNull.Value);
+                cmd.Parameters.AddWithValue("p_approved_by", DBNull.Value);
+                cmd.Parameters.AddWithValue("p_approved_date", DBNull.Value);
                 cmd.Parameters.AddWithValue("p_doc_kind", DbNullIfEmpty(documentType.DocKind));   // учитывается только у типа в корне
 
                 // Процедура возвращает тип в том же виде, что GetByIdAsync (t.*, ParentName)
@@ -227,6 +229,36 @@ namespace GrpcCommonNet.Service.Repository
         }
 
         /// <summary>
+        /// «Проверить» и «Утвердить» через hubtrade.DocType_SetState; null — отметка не меняется.
+        /// Кто и когда — по пользователю запроса. Возвращает типы из списка.
+        /// </summary>
+        public async Task<List<DocumentType>> SetStateAsync(IEnumerable<int> ids, bool? isChecked, bool? approved, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("hubtrade.DocType_SetState", conn);
+                cmd.CommandType = System.Data.CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_ids", string.Join(",", ids.Distinct()));
+                cmd.Parameters.AddWithValue("p_checked", isChecked.HasValue ? isChecked.Value : DBNull.Value);
+                cmd.Parameters.AddWithValue("p_approved", approved.HasValue ? approved.Value : DBNull.Value);
+                DocStatusProcedures.AddUser(cmd, user);
+
+                var docTypes = new List<DocumentType>();
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    docTypes.Add(FillDocType(rdr));
+                return docTypes;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in SetStateAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
         /// Удаление одного типа через hubtrade.DocType_Delete.
         /// false — записи нет. Если тип не удалён (есть подчинённые типы или ссылки из документов) — исключение.
         /// </summary>
@@ -247,7 +279,9 @@ namespace GrpcCommonNet.Service.Repository
 
                 var undeleted = await DeleteIdsProcedure.ExecuteAsync(conn, "hubtrade.DocType_Delete", new[] { id });
                 if (undeleted.Count > 0)
-                    throw new InvalidOperationException("Тип документа не удалён: у него есть подчинённые типы или на него ссылаются документы");
+                    throw new InvalidOperationException(undeleted[0].Reason.Length > 0
+                        ? "Тип документа не удалён: " + undeleted[0].Reason
+                        : "Тип документа не удалён: у него есть подчинённые типы или на него ссылаются документы");
                 return true;
             }
             catch (Exception ex)
@@ -260,7 +294,7 @@ namespace GrpcCommonNet.Service.Repository
         /// <summary>
         /// Групповое удаление одним вызовом hubtrade.DocType_Delete.
         /// Родитель и его потомки из одного списка удаляются за раз.
-        /// Возвращает не удалённые id (причина пока не передаётся).
+        /// Возвращает не удалённые id (с причиной, если тип утверждён).
         /// </summary>
         public async Task<List<UndeletedItem>> DeleteIdsAsync(IEnumerable<int> ids)
         {
@@ -308,22 +342,23 @@ namespace GrpcCommonNet.Service.Repository
             docType.DocKind = HasColumn(rdr, "Doc_Kind") && rdr["Doc_Kind"] != DBNull.Value
                 ? rdr["Doc_Kind"].ToString() ?? "" : "";
 
-            // Утверждение: заполняется, если есть хоть одно из полей, иначе Update затрёт его
-            if (rdr["Approved_UserId"] != DBNull.Value || rdr["Approved_By"] != DBNull.Value || rdr["Approved_Date"] != DBNull.Value)
-            {
-                docType.Approved = new Checked
-                {
-                    Id = rdr["Approved_UserId"] == DBNull.Value ? 0 : Convert.ToInt32(rdr["Approved_UserId"]),
-                    Symbol = rdr["Approved_By"] == DBNull.Value ? "" : rdr["Approved_By"].ToString() ?? "",
-                    Date = rdr["Approved_Date"] == DBNull.Value
-                        ? null
-                        : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr["Approved_Date"]), DateTimeKind.Local).ToUniversalTime())
-                };
-            }
+            docType.Approved = FillChecked(rdr, "Approved_UserId", "Approved_By", "Approved_Date");
+            // Колонки Checked_* — со скрипта 78
+            if (HasColumn(rdr, "Checked_Date"))
+                docType.Checked = FillChecked(rdr, "Checked_UserId", "Checked_By", "Checked_Date");
 
             return docType;
 
         }
+
+        /// <summary>Отметка «проверено» или «утверждено»; нет даты — нет отметки (null).</summary>
+        private static Checked? FillChecked(DbDataReader rdr, string idColumn, string byColumn, string dateColumn) =>
+            rdr[dateColumn] == DBNull.Value ? null : new Checked
+            {
+                Id = rdr[idColumn] == DBNull.Value ? 0 : Convert.ToInt32(rdr[idColumn]),
+                Symbol = rdr[byColumn] == DBNull.Value ? "" : rdr[byColumn].ToString() ?? "",
+                Date = Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(rdr[dateColumn]), DateTimeKind.Local).ToUniversalTime())
+            };
 
         // 0 — нет ссылки: в БД пишется NULL
         private static object DbNullIfZero(int value) => value == 0 ? DBNull.Value : value;
@@ -342,10 +377,6 @@ namespace GrpcCommonNet.Service.Repository
         // Struct → JSON-строка; пустая структура — NULL
         private static object StructToDb(Struct? value) =>
             value == null || value.Fields.Count == 0 ? DBNull.Value : value.ToString();
-
-        // Timestamp (UTC) → местное время, как в ContractRepository
-        private static object TimestampToDb(Timestamp? value) =>
-            value == null ? DBNull.Value : value.ToDateTime().ToLocalTime();
 
         #endregion
     }

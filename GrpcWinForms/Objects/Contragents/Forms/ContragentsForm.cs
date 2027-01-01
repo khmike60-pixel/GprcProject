@@ -1,8 +1,10 @@
-﻿using Google.Protobuf.WellKnownTypes;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contragent;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
+using GrpcWinForms.Objects.Contragents.Repositories;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -18,16 +20,38 @@ namespace GrpcWinForms.Objects.Contragents.Forms
     public partial class ContragentsForm : Form
     {
         private static ContragentServices.ContragentServicesClient _service;
-        int row = -1;
+        private BindingList<Contragent> contragents = new BindingList<Contragent>();
+        private int shownId;                 // чьи данные показаны справа
+        private int detailsRequest;          // устаревшие ответы отбрасываются
 
         public bool ModeEdit { get; set; } = false;
         public Contragent SelectedContragent { get; set; } = null;
+
+        protected override string? RightCode => GlobalRights.Contragents;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+        }
 
         public ContragentsForm()
         {
             InitializeComponent();
 
             c1SplitterPanel2.Collapsed = true;
+            entityControlMain.ReadOnly = personControlMain.ReadOnly = unknowControl.ReadOnly = true;
+
+            var newMenu = new ContextMenuStrip();
+            newMenu.Items.Add("Юридическое лицо", null, (s, e) => Create(ContragentForm.ForNew(ContragentType.Entity)));
+            newMenu.Items.Add("Физическое лицо", null, (s, e) => Create(ContragentForm.ForNew(ContragentType.Person)));
+            toolStripButtonNew.Click += (s, e) => newMenu.Show(toolStrip1, toolStripButtonNew.Bounds.Left, toolStripButtonNew.Bounds.Bottom);
+            Disposed += (s, e) => newMenu.Dispose();
+            toolStripButtonDouble.Click += async (s, e) => await CopyAsync();
+            toolStripButtonEdit.Click += (s, e) => EditCurrent();
+            toolStripButtonDelete.Click += async (s, e) => await DeleteAsync();
         }
 
         private void ContragentsForm_Load(object sender, EventArgs e)
@@ -66,7 +90,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
                 );
 
 
-                BindingList<Contragent> contragents = new BindingList<Contragent>(response.Contragents);
+                contragents = new BindingList<Contragent>(response.Contragents);
                 smartGrid1.BindList(contragents);
 
                 toolStrip1.Enabled = panel1.Enabled = true;
@@ -76,9 +100,9 @@ namespace GrpcWinForms.Objects.Contragents.Forms
             }
             catch (Exception ex)
             {
-                MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 toolStrip1.Enabled = panel1.Enabled = true;
                 Utils.SetBusy(false, sender);
+                MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
 
                 return false;
                 // test
@@ -93,119 +117,146 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
         private async void smartGrid_AfterSelChange(object sender, C1.Win.FlexGrid.RangeEventArgs e)
         {
-            if (smartGrid1.RowSel <= smartGrid1.Rows.Fixed - 1) return;
-            
-
             Contragent contragent = smartGrid1.ItemAt<Contragent>(smartGrid1.RowSel);
-            if(contragent == null) return;
-            if (row == smartGrid1.Row) return;
-            else row = smartGrid1.Row;
+            if (contragent == null || contragent.Id == shownId) return;
 
-            contragent = await GetContragent(contragent.Id);
+            shownId = contragent.Id;
+            int request = ++detailsRequest;
+            IDisposable busy = Utils.Busy(this);
             try
             {
-                if (contragent.Type == ContragentType.Entity)
-                {
-                    EntityControlFill(contragent);
-                    c1DockingTabPageEntity.TabVisible = true;
-                    c1DockingTabPagePerson.TabVisible = false;
-                    c1DockingTabPageUnknow.TabVisible = false;
-                }
-                else if (contragent.Type == ContragentType.Person)
-                {
-                    PersonControlFill(contragent);
-                    c1DockingTabPageEntity.TabVisible = false;
-                    c1DockingTabPagePerson.TabVisible = true;
-                    c1DockingTabPageUnknow.TabVisible = false;
-                }
-                else
-                {
-                    UnknowComtrolFill(contragent);
-                    c1DockingTabPageEntity.TabVisible = false;
-                    c1DockingTabPagePerson.TabVisible = false;
-                    c1DockingTabPageUnknow.TabVisible = true;
-                }
+                Contragent full = await ContragentsRepository.GetAsync(contragent.Id);
+                if (request == detailsRequest && !IsDisposed) ShowDetails(full);
             }
             catch (Exception ex)
             {
+                busy.Dispose();
+                if (request != detailsRequest || IsDisposed) return;
+                shownId = 0;
                 MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
-
             }
-            return;
-
-            /*
-            entityControlMain.textBoxTaxno.Text = smartGrid[smartGrid.Row, "Taxno"].ToString();
-            entityControlMain.textBoxName.Text = smartGrid[smartGrid.Row, "Name"].ToString();
-            entityControlMain.textBoxId.Text = smartGrid[smartGrid.Row, "Id"].ToString();
-            entityControlMain.textBoxPrefix.Text = smartGrid[smartGrid.Row, "PrefixCode"].ToString();
-            entityControlMain.c1DropDownControlCountry.Text = smartGrid[smartGrid.Row, "CountrySymbol"].ToString();
-            entityControlMain.dateTimePickerDateActualized.Value = (DateTime)smartGrid[smartGrid.Row, "CreateDate"];
-            entityControlMain.textBoxNameFull.Text = smartGrid[smartGrid.Row, "NameFull"].ToString();
-            */
-        }
-
-        private async Task<Contragent> GetContragent(int id)
-        {
-
-            ContragentRequest request = new ContragentRequest()
+            finally
             {
-                Id = id
-                //FieldMask = new FieldMask() { Paths = { "id", "name", "taxno", "type", "country_symbol", "enity" } }
-            };
-            ContragentResponse response = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.Contragent.GetContragentAsync(request).ResponseAsync
-            );
-
-            return response.Contragent;
+                busy.Dispose();
+            }
         }
 
-        private void EntityControlFill(Contragent contragent)
+        /// <summary>Данные контрагента справа от списка.</summary>
+        private void ShowDetails(Contragent contragent)
         {
-            entityControlMain.textBoxName.Text = contragent.Name;
-            entityControlMain.textBoxId.Text = contragent.Id.ToString();
-            entityControlMain.textBoxTaxno.Text = contragent.Taxno;
-            entityControlMain.textBoxVatCode.Text = contragent.Entity.HasEntityVatNumber ? contragent.Entity.EntityVatNumber : string.Empty;
-            entityControlMain.textBoxNameFull.Text = contragent.Entity.EntityName;
-            entityControlMain.textBoxNameLat.Text = contragent.Entity.HasEntityLatName ? contragent.Entity.EntityLatName : string.Empty;
-            entityControlMain.dateTimePickerDateActualized.Text = contragent.Entity.EntityDateActualized == null ? "01.01.2000" : contragent.Entity.EntityDateActualized.ToDateTime().ToString();
-            entityControlMain.textBoxPrefix.Text = contragent.Prefix;
-            entityControlMain.c1DropDownControlCountry.Text = contragent.CountrySymbol; // Исправлять
-            entityControlMain.textBoxAddress.Text = contragent.Entity.EntityAddress;
-            entityControlMain.textBoxAddressLat.Text = contragent.Entity.HasEntityLatAddress ? contragent.Entity.EntityLatAddress : string.Empty;
-            entityControlMain.textBoxAddressFact.Text = contragent.Entity.HasEntityFactAddress ? contragent.Entity.EntityFactAddress : string.Empty;
-            entityControlMain.textBoxEntityPhone.Text = contragent.Entity.EntityPhone;
-            entityControlMain.textBoxEmail.Text = contragent.Entity.EntityEmail;
-            entityControlMain.textBoxSite.Text = contragent.Entity.HasEnitySite ? contragent.Entity.EnitySite : string.Empty;
-            entityControlMain.textBoxContactor.Text = contragent.Entity.HasEntityContactor ? contragent.Entity.EntityContactor : string.Empty;
-            entityControlMain.textBoxContactorPosition.Text = contragent.Entity.HasEntityContactorPosition ? contragent.Entity.EntityContactorPosition : string.Empty;
-            entityControlMain.textBoxContactorPhone.Text = contragent.Entity.HasEntityContactorPhone ? contragent.Entity.EntityContactorPhone : string.Empty;
-            entityControlMain.textBoxComment.Text = contragent.Entity.HasEnityComment ? contragent.Entity.EnityComment : string.Empty;
-
+            shownId = contragent.Id;
+            if (contragent.Type == ContragentType.Entity) entityControlMain.ShowContragent(contragent);
+            else if (contragent.Type == ContragentType.Person) personControlMain.ShowContragent(contragent);
+            else unknowControl.ShowContragent(contragent);
+            c1DockingTabPageEntity.TabVisible = contragent.Type == ContragentType.Entity;
+            c1DockingTabPagePerson.TabVisible = contragent.Type == ContragentType.Person;
+            c1DockingTabPageUnknow.TabVisible = contragent.Type == ContragentType.Unknown;
         }
 
-        private void PersonControlFill(Contragent contragent)
+        #region Создание, изменение, удаление
+
+        /// <summary>Открывает форму нового контрагента; созданный встаёт перед текущей строкой.</summary>
+        private void Create(ContragentForm form)
         {
-            personControlMain.textBoxSurName.Text = contragent.Person.PersonSurname;
-            personControlMain.textBoxFirstName.Text = contragent.Person.PersonFirstName;
-            personControlMain.textBoxPatronymic.Text = contragent.Person.PersonPatronymic;
-            personControlMain.textBoxName.Text = contragent.Name;
-            personControlMain.textBoxNameLat.Text = contragent.Person.PersonLatName;
-            personControlMain.textBoxNameShort.Text = contragent.Name;
-            personControlMain.textBoxPrefix.Text = contragent.Prefix;
-            personControlMain.textBoxPassportNumber.Text = contragent.Person.PersonPassportNumber;
-            personControlMain.dateTimePickerPassportDate.Text = contragent.Person.PersonPassportDateIssue == null ? string.Empty : contragent.Person.PersonPassportDateIssue.ToDateTime().ToString();
-            personControlMain.dateTimePickerExpiredDate.Text = contragent.Person.PersonPassportDateExpired == null ? string.Empty : contragent.Person.PersonPassportDateExpired.ToDateTime().ToString();
-            personControlMain.textBoxIssuedBy.Text = contragent.Person.PersonPassportIssuedBy;
-            personControlMain.textBoxAddress.Text = contragent.Person.PersonAddressRegistration;
-            personControlMain.textBoxAddressResidence.Text = contragent.Person.PersonAddressResidence;
-
+            using (form)
+            {
+                if (form.ShowDialog(this) != DialogResult.OK || form.SavedContragent == null) return;
+                detailsRequest++;
+                ShowDetails(form.SavedContragent);
+                smartGrid1.InsertBeforeCurrent(contragents, form.SavedContragent);
+            }
         }
 
-        private void UnknowComtrolFill(Contragent contragent)
+        private async Task CopyAsync()
         {
-            unknowControl.textBoxName.Text = contragent.Name;
-            unknowControl.textBoxId.Text = contragent.Id.ToString();
+            Contragent current = CurrentForCopy();
+            if (current == null) return;
+
+            Contragent full;
+            IDisposable busy = Utils.Busy(this);
+            try
+            {
+                full = await ContragentsRepository.GetAsync(current.Id);
+            }
+            catch (Exception ex)
+            {
+                busy.Dispose();
+                MessageBox.Show(this, ex.Message, "Дублировать", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                busy.Dispose();
+            }
+            if (!IsDisposed) Create(ContragentForm.ForCopy(full));
         }
+
+        private void EditCurrent()
+        {
+            Contragent current = smartGrid1.ItemAt<Contragent>(smartGrid1.Row);
+            if (current == null) return;
+
+            using ContragentForm form = ContragentForm.ForEdit(current);
+            form.ViewOnly = !CanEdit;
+            if (form.ShowDialog(this) != DialogResult.OK || form.SavedContragent == null) return;
+            smartGrid1.ReplaceItem(contragents, current, form.SavedContragent);
+            detailsRequest++;
+            ShowDetails(form.SavedContragent);
+        }
+
+        /// <summary>Текущий контрагент — юрлицо или физлицо; иначе сообщение и null.</summary>
+        private Contragent CurrentForCopy()
+        {
+            Contragent current = smartGrid1.ItemAt<Contragent>(smartGrid1.Row);
+            if (current == null) return null;
+            if (current.Type != ContragentType.Unknown) return current;
+            MessageBox.Show(this, "Дублировать можно только юрлица и физлица.", "Дублировать", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return null;
+        }
+
+        /// <summary>Удаляет помеченных, без пометок — текущего. Используемые остаются: показывается, где они используются.</summary>
+        private async Task DeleteAsync()
+        {
+            List<Contragent> items = smartGrid1.MarkedItems<Contragent>();
+            if (items.Count == 0 && smartGrid1.ItemAt<Contragent>(smartGrid1.Row) is { } current) items.Add(current);
+            if (items.Count == 0) return;
+
+            string question = items.Count == 1 ? $"Удалить контрагента «{items[0].Name}»?" : $"Удалить помеченных контрагентов: {items.Count}?";
+            if (MessageBox.Show(this, question, "Удаление", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
+
+            List<UndeletedItem> undeleted;
+            toolStrip1.Enabled = false;
+            IDisposable busy = Utils.Busy(this);
+            try
+            {
+                undeleted = await ContragentsRepository.DeleteAsync(items.Select(c => c.Id));
+            }
+            catch (Exception ex)
+            {
+                busy.Dispose();
+                MessageBox.Show(this, ex.Message, "Удаление", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                busy.Dispose();
+                toolStrip1.Enabled = true;
+            }
+            if (IsDisposed) return;
+
+            Dictionary<int, string> reasons = undeleted.ToDictionary(u => u.Id, u => u.Reason);
+            smartGrid1.RemoveItems(contragents, items.Where(c => !reasons.ContainsKey(c.Id)).ToList());
+            if (reasons.Count == 0) return;
+
+            const int shown = 10;
+            IEnumerable<string> lines = items.Where(c => reasons.ContainsKey(c.Id)).Take(shown).Select(c => $"«{c.Name}»: {reasons[c.Id]}");
+            MessageBox.Show(this, "Не удалены:" + Environment.NewLine + string.Join(Environment.NewLine, lines)
+                + (reasons.Count > shown ? $"{Environment.NewLine}и ещё {reasons.Count - shown}" : string.Empty),
+                "Удаление", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        #endregion
 
         private void smartGrid_AfterResizeColumn(object sender, C1.Win.FlexGrid.RowColEventArgs e)
         {
@@ -240,7 +291,12 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
-            if (!ModeEdit) return;
+            if (smartGrid1.ItemAt<object>(smartGrid1.MouseRow) == null) return;       // заголовок, итоги или пустое место
+            if (!ModeEdit)
+            {
+                EditCurrent();
+                return;
+            }
             SelectedContragent = smartGrid1.ItemAt<Contragent>(smartGrid1.Row);
             this.DialogResult = DialogResult.OK;
             this.Close();

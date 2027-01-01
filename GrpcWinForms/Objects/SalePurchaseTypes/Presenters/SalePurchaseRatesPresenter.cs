@@ -1,307 +1,172 @@
-﻿    using System;
-    using System.Collections.Generic;
-    using System.ComponentModel;
-    using System.Linq;
-    using System.Threading;
-using System.Threading.Tasks;
-using Google.Protobuf.WellKnownTypes;
-using GrpcCommonNet.Library.SalePurchaseType;
-using GrpcCommonNet.Library.Common;
-using GrpcWinForms.GrpcUtils;
-using GrpcWinForms.GrpcClients;
-using GrpcWinForms.Objects.SalePurchaseTypes.Views;
-using GrpcWinForms.Objects.SalePurchaseTypes.Models;
+﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Models;
 using GrpcWinForms.Objects.SalePurchaseTypes.Mapping;
+using GrpcWinForms.Objects.SalePurchaseTypes.Models;
+using GrpcWinForms.Objects.SalePurchaseTypes.Repositories;
+using GrpcWinForms.Objects.SalePurchaseTypes.Views;
+using System.ComponentModel;
 
 namespace GrpcWinForms.Objects.SalePurchaseTypes.Presenters
 {
     public class SalePurchaseRatesPresenter
     {
         private readonly ISalePurchaseRatesView _view;
-        private BindingList<RateRow> _rates = new BindingList<RateRow>();
+        private int _request;               // номер последнего запроса: ответы на старые отбрасываются
 
         public SalePurchaseRatesPresenter(ISalePurchaseRatesView view)
         {
             _view = view ?? throw new ArgumentNullException(nameof(view));
-
-            // Подписываемся на события View
-            _view.OnLoadAsync += HandleLoadAsync;
-            _view.OnCommitEditAsync += HandleCommitEditAsync;
-            _view.OnAppendAsync += HandleAppendAsync;
-            _view.OnDeleteAsync += HandleDeleteAsync;
-            _view.OnRefreshAsync += HandleRefreshAsync;
         }
 
-        private async Task HandleLoadAsync(CancellationToken ct)
+        /// <summary>Загрузка и «Обновить»: типы (их валюты могли измениться) и курсы выбранного типа.</summary>
+        public async Task LoadAsync()
         {
-            // Прочитать головную запись типа
-            await RefreshAsync(ct).ConfigureAwait(false);
-        }
-
-        private async Task HandleRefreshAsync(CancellationToken ct)
-        {
-            await RefreshAsync(ct).ConfigureAwait(false);
-        }
-
-        private async Task RefreshAsync(CancellationToken ct)
-        {
+            string? error = null;
             try
             {
-                _view.SetBusy(true);
+                using (Utils.Busy(_view)) _view.SetTypes(await SalePurchaseTypesRepository.ListAsync());
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            if (error != null)
+            {
+                _view.ShowError("Ошибка при получении типов продаж/покупок: " + error);
+                return;
+            }
+            await RefreshRatesAsync();
+        }
 
-                var requestType = new SalePurchaseTypeRequest() { Id = 1 };
-                var responseType = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.SalePurchaseType.GetSalePurchaseTypeAsync(requestType).ResponseAsync
-                ).ConfigureAwait(false);
+        /// <summary>Курсы выбранного типа за период.</summary>
+        public async Task RefreshRatesAsync()
+        {
+            int request = ++_request;
+            SalePurchaseType? type = _view.CurrentType;
+            _view.ShowType(type);
+            if (type?.Id == null)
+            {
+                _view.Rates = new BindingList<RateRow>();
+                return;
+            }
 
-                if (responseType.Result.Status == Status.Ok)
+            string error;
+            try
+            {
+                List<SalePurchaseRate> rates;
+                using (Utils.Busy(_view))
+                    rates = await SalePurchaseTypesRepository.ListRatesAsync(type.Id.Value, _view.DateStart, _view.DateEnd);
+                if (request != _request) return;             // уже выбран другой тип
+                _view.Rates = new BindingList<RateRow>(rates.Select(r => Row(r, type)).ToList());
+                return;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            if (request == _request) _view.ShowError("Ошибка при получении курсов: " + error);
+        }
+
+        /// <summary>Новые курсы: значения берутся из текущей строки, дата — сегодня.</summary>
+        public void New()
+        {
+            SalePurchaseType? type = _view.CurrentType;
+            if (type == null)
+            {
+                _view.ShowMessage("Выберите тип продажи/покупки.");
+                return;
+            }
+            if (type.CurrenciesUsing.Count == 0)
+            {
+                _view.ShowMessage("У типа нет используемых валют. Добавьте их в форме «Типы продаж (покупок)».");
+                return;
+            }
+            SalePurchaseRate? saved = _view.EditRate(type, _view.CurrentRate?.Source, true);
+            if (saved != null) _view.InsertRate(Row(saved, type));
+        }
+
+        /// <summary>Правка текущей записи; проверенная или утверждённая открывается для просмотра.</summary>
+        public void Edit()
+        {
+            SalePurchaseType? type = _view.CurrentType;
+            RateRow? row = _view.CurrentRate;
+            if (type == null || row == null) return;
+            SalePurchaseRate? saved = _view.EditRate(type, row.Source, false);
+            if (saved != null) _view.ReplaceRate(row, Row(saved, type));
+        }
+
+        public async Task DeleteAsync()
+        {
+            IReadOnlyList<RateRow> rows = _view.SelectedRates;
+            if (rows.Count == 0) return;
+            if (!_view.Confirm(rows.Count == 1 ? $"Удалить курсы на {rows[0].Date:dd.MM.yyyy}?" : $"Удалить отмеченные курсы ({rows.Count})?"))
+                return;
+
+            string error;
+            try
+            {
+                HashSet<int> undeleted;
+                string reasons;
+                using (Utils.Busy(_view))
+                    (undeleted, reasons) = await SalePurchaseTypesRepository.DeleteRatesAsync(rows.Select(r => r.Id));
+                _view.RemoveRates(rows.Where(r => !undeleted.Contains(r.Id)).ToList());
+                if (undeleted.Count > 0) _view.ShowMessage("Не удалены:" + Environment.NewLine + reasons);
+                return;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            _view.ShowError("Ошибка при удалении: " + error);
+        }
+
+        /// <summary>
+        /// «Утвердить» (approve) или «Проверить» для отмеченных записей, а без отметок — для текущей;
+        /// value = false — снять. Записи, где отметка уже такая, пропускаются: её автор и дата не меняются.
+        /// </summary>
+        public async Task SetStateAsync(bool approve, bool value)
+        {
+            SalePurchaseType? type = _view.CurrentType;
+            IReadOnlyList<RateRow> selected = _view.SelectedRates;
+            if (type == null || selected.Count == 0) return;
+
+            List<RateRow> rows = selected.Where(r => ((approve ? r.Confirmed : r.Checked) != 0) != value).ToList();
+            if (rows.Count == 0)
+            {
+                string state = approve ? (value ? "уже утверждены" : "не утверждены") : (value ? "уже проверены" : "не проверены");
+                _view.ShowMessage($"Курсы {state}.");
+                return;
+            }
+
+            string action = approve ? (value ? "Утвердить" : "Снять утверждение:") : (value ? "Проверить" : "Снять проверку:");
+            string what = rows.Count == 1 ? $"курсы на {rows[0].Date:dd.MM.yyyy}" : $"отмеченные курсы ({rows.Count})";
+            bool stillLocked = rows.Any(r => (approve ? r.Checked : r.Confirmed) != 0);      // осталась другая отметка
+            string note = Environment.NewLine + (value
+                ? "Изменить и удалить их будет нельзя."
+                : stillLocked
+                    ? $"Чтобы изменить курсы, снимите ещё и {(approve ? "проверку" : "утверждение")}."
+                    : "Их снова можно будет изменить и удалить.");
+            if ((approve || rows.Count > 1) && !_view.Confirm($"{action} {what}?{note}")) return;
+
+            var changed = new List<(RateRow Old, RateRow New)>();
+            var errors = new List<string>();
+            using (Utils.Busy(_view))
+                foreach (RateRow row in rows)
                 {
-                    _view.CountryCode = responseType.SalePurchaseType.Country.Code2;
-                    _view.CurrencyCode = responseType.SalePurchaseType.Currency.Abbrev;
-                }
-                else return;
-
-                var request = new ListSalePurchaseRateRequest()
-                {
-                    DateStart = _view.DateStart.ToUniversalTime().ToTimestamp(),
-                    DateEnd = _view.DateEnd.ToUniversalTime().ToTimestamp(),
-                    SalePurchaseType = new SalePurchaseType() { Id = _view.SalePurchaseTypeId }
-                };
-
-                var response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.SalePurchaseType.ListSalePurchaseRateAsync(request).ResponseAsync
-                ).ConfigureAwait(false);
-
-                var list = new List<RateRow>();
-                if (response?.Rates != null)
-                {
-                    foreach (var r in response.Rates)
+                    try
                     {
-                        var a = r.Json?.Fields;
-                        RateRow row = new RateRow();
-                        row = SalePurchaseRateToRateRowMapper.Map(r);
-                        list.Add(row);
+                        changed.Add((row, Row(await SalePurchaseTypesRepository.SetRateStateAsync(row.Id, approve, value), type)));
+                    }
+                    catch (Exception ex)
+                    {
+                        errors.Add($"{row.Date:dd.MM.yyyy}: {ex.Message}");
                     }
                 }
-
-                _rates = new BindingList<RateRow>(list);
-                _view.ShowRates(_rates);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowError("Ошибка при получении курсов: " + ex.Message);
-            }
-            finally
-            {
-                _view.SetBusy(false);
-            }
+            _view.ReplaceRates(changed);
+            if (errors.Count > 0) _view.ShowError("Не выполнено:" + Environment.NewLine + string.Join(Environment.NewLine, errors));
         }
 
-        // Если view передаёт объект, реализующий ITrackChanges, сделаем частичное обновление FieldMask; иначе - полное обновление.
-        private async Task HandleCommitEditAsync(RateRow model, CancellationToken ct)
-        {
-            if (model == null) return;
-
-            try
-            {
-                _view.SetBusy(true);
-
-                // Создание если Id пустой
-                if (model.Id == null || model.Id == 0)
-                {
-                    var created = await CreateRateAsync(model, ct).ConfigureAwait(false);
-                    if (created != null) ReplaceOrAdd(model, created);
-                    _view.ShowRates(_rates);
-                    return;
-                }
-
-                // Попытка частичного обновления
-                if (model is ITrackChanges track && !string.IsNullOrEmpty(track.ChangedPath))
-                {
-                    var updateReq = new UpdateSalePurchaseRateRequest
-                    {
-                        Rate = new SalePurchaseRate { Id = model.Id }
-                    };
-                    var mask = new FieldMask();
-
-                    switch (track.ChangedPath)
-                    {
-                        case "Rate":
-                            //updateReq.Rate.Rate = Convert.ToInt32(track.ChangedValue);
-                            mask.Paths.Add("rate");
-                            break;
-                        case "Date":
-                            var dt = (DateTime)track.ChangedValue;
-                            updateReq.Rate.Date = Timestamp.FromDateTime(dt.ToUniversalTime());
-                            mask.Paths.Add("date");
-                            break;
-                        case "CurrencyId":
-                            //updateReq.Rate.CurrencyId = Convert.ToInt32(track.ChangedValue);
-                            mask.Paths.Add("currency_id");
-                            break;
-                        default:
-                            // если неизвестный путь — сделать полное обновление
-                            await FullUpdate(model, ct).ConfigureAwait(false);
-                            return;
-                    }
-
-                    //updateReq.UpdateMask = mask;
-
-                    var resp = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.SalePurchaseType.UpdateSalePurchaseRateAsync(updateReq).ResponseAsync
-                    ).ConfigureAwait(false);
-
-                    if (resp?.Rate != null)
-                    {
-                        ApplyProtoToModel(resp.Rate);
-                    }
-                }
-                else
-                {
-                    // Полное обновление
-                    await FullUpdate(model, ct).ConfigureAwait(false);
-                }
-
-                _view.ShowRates(_rates);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowError("Ошибка при сохранении: " + ex.Message);
-            }
-            finally
-            {
-                _view.SetBusy(false);
-            }
-        }
-
-        private async Task FullUpdate(RateRow model, CancellationToken ct)
-        {
-            var req = new UpdateSalePurchaseRateRequest
-            {
-                Rate = new SalePurchaseRate
-                {
-                    Id = model.Id,
-                    Date = Timestamp.FromDateTime(model.Date.ToUniversalTime())
-                }
-            };
-
-            var resp = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.SalePurchaseType.UpdateSalePurchaseRateAsync(req).ResponseAsync
-            ).ConfigureAwait(false);
-
-            if (resp?.Rate != null)
-            {
-                ApplyProtoToModel(resp.Rate);
-            }
-        }
-
-        private async Task HandleAppendAsync(RateRow model, CancellationToken ct)
-        {
-            if (model == null) return;
-
-            try
-            {
-                _view.SetBusy(true);
-                var created = await CreateRateAsync(model, ct).ConfigureAwait(false);
-                if (created != null) ReplaceOrAdd(model, created);
-                _view.ShowRates(_rates);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowError("Ошибка при создании: " + ex.Message);
-            }
-            finally
-            {
-                _view.SetBusy(false);
-            }
-        }
-
-        private async Task<RateRow> CreateRateAsync(RateRow model, CancellationToken ct)
-        {
-            var req = new CreateSalePurchaseRateRequest
-            {
-                Rate = new SalePurchaseRate
-                {
-                    Date = Timestamp.FromDateTime(model.Date.ToUniversalTime())
-                }
-            };
-
-            var resp = await GrpcRetry.CallAsync(() =>
-                GrpcClients.GrpcClients.SalePurchaseType.CreateSalePurchaseRateAsync(req).ResponseAsync
-            ).ConfigureAwait(false);
-
-            if (resp?.Rate == null) return null;
-
-            RateRow rateRow = SalePurchaseRateToRateRowMapper.Map(resp.Rate);
-            return rateRow;
-        }
-
-        private async Task HandleDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct)
-        {
-            if (ids == null || ids.Count == 0) return;
-
-            try
-            {
-                _view.SetBusy(true);
-
-                var req = new DeleteSalePurchaseRateRequest();
-                req.Ids.AddRange(ids);
-
-                var resp = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.SalePurchaseType.DeleteSalePurchaseRateAsync(req).ResponseAsync
-                ).ConfigureAwait(false);
-
-                var undeleted = resp?.UndeletedIds?.ToList() ?? new List<int>();
-                //var toRemove = _rates.Where(r => r.Id..HasValue && !undeleted.Contains(r.Id.Value) && ids.Contains(r.Id.Value)).ToList();
-                //foreach (var r in toRemove) _rates.Remove(r);
-
-                if (undeleted.Count > 0)
-                    _view.ShowError("Некоторые элементы не удалось удалить: " + string.Join(", ", undeleted));
-
-                _view.ShowRates(_rates);
-            }
-            catch (Exception ex)
-            {
-                _view.ShowError("Ошибка при удалении: " + ex.Message);
-            }
-            finally
-            {
-                _view.SetBusy(false);
-            }
-        }
-
-        private void ReplaceOrAdd(RateRow original, RateRow created)
-        {
-            int indexGridRow = _view.Grid.Row;                      // текущий номер строки в гриде
-            int indexRow = indexGridRow - _view.Grid.Rows.Fixed;    // текущий номер строки данных
-            var existing = _rates.FirstOrDefault(r => ReferenceEquals(r, original));
-            if (existing != null)
-            {
-                var idx = _rates.IndexOf(existing);
-                _rates[idx] = created;
-            }
-            else
-            {
-                _rates.Insert(indexRow, created);
-                _view.Grid.Row = indexGridRow;
-                //_rates.Add(created);
-            }
-        }
-
-        private void ApplyProtoToModel(SalePurchaseRate proto)
-        {
-            var existing = _rates.FirstOrDefault(r => r.Id == proto.Id);
-            if (existing != null)
-            {
-                existing = SalePurchaseRateToRateRowMapper.Map(proto);
-            }
-        }
-    }
-
-    // Интерфейс для передачи информации о только что изменённом поле (опционально — View может передать Wrapper)
-    public interface ITrackChanges
-    {
-        string ChangedPath { get; }
-        object ChangedValue { get; }
+        private static RateRow Row(SalePurchaseRate rate, SalePurchaseType type) =>
+            SalePurchaseRateToRateRowMapper.Map(rate, type.CurrenciesUsing);
     }
 }

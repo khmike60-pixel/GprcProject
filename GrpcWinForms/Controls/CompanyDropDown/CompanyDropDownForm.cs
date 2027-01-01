@@ -91,6 +91,7 @@ namespace GrpcWinForms.Objects.Contragents.Components
 
         private void smart_DoubleClick(object sender, EventArgs e)
         {
+            if (smart1.ItemAt<object>(smart1.MouseRow) == null) return;       // заголовок, итоги или пустое место
             buttonOk_Click(sender, e);
         }
         

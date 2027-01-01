@@ -26,7 +26,7 @@ namespace GrpcWinForms.Objects.Statuses.Models
     ///     порядком): документ возвращается в ближайший такой статус, отметки после него снимаются.
     ///   * Статусы впереди (переходы в статус с большим порядком) доступны: отметка — переход в этот статус.
     ///   * Одна операция — один переход: после выбора остальные статусы недоступны; вернуть отметку —
-    ///     отказаться от перехода. Дата нового статуса редактируется (по умолчанию — сейчас).
+    ///     отказаться от перехода. Дата и время нового статуса редактируются (по умолчанию — сейчас).
     ///   * Дата черновика всегда равна дате документа и не редактируется (так же ставит её сервер).
     /// </summary>
     public sealed class StatusFormModel
@@ -113,17 +113,29 @@ namespace GrpcWinForms.Objects.Statuses.Models
         }
 
         /// <summary>
-        /// Дата из редактора (без времени): сегодня — текущий момент; день текущего статуса — не раньше
-        /// его даты и времени; другой день — начало дня.
+        /// Дата и время из редактора — как введены. Редактор показывает минуты, поэтому правка в пределах
+        /// той же минуты не меняет дату, а минута текущего статуса означает его точное время.
+        /// Выбран другой день без времени (0:00 — из календаря) — остаётся прежнее время, но не раньше
+        /// текущего статуса и не позже текущего момента; 0:00 можно указать следующей правкой.
         /// </summary>
         public void SetSelectedDate(DateTime date)
         {
             if (SelectedIsDraft) return;
-            DateTime day = date.Date;
-            if (day == now().Date) SelectedDate = now();
-            else if (CurrentDate.HasValue && day == CurrentDate.Value.Date) SelectedDate = CurrentDate.Value;
-            else SelectedDate = day;
+            if (Minute(date) == Minute(SelectedDate)) return;
+
+            if (date.TimeOfDay == TimeSpan.Zero && date.Date != SelectedDate.Date)
+            {
+                DateTime moment = now();
+                DateTime value = date.Date + SelectedDate.TimeOfDay;
+                if (value > moment && date.Date == moment.Date) value = moment;
+                if (CurrentDate.HasValue && value < CurrentDate.Value && date.Date == CurrentDate.Value.Date) value = CurrentDate.Value;
+                SelectedDate = value;
+                return;
+            }
+            SelectedDate = CurrentDate.HasValue && Minute(date) == Minute(CurrentDate.Value) ? CurrentDate.Value : date;
         }
+
+        private static DateTime Minute(DateTime value) => value.Date.AddMinutes(Math.Floor(value.TimeOfDay.TotalMinutes));
 
         /// <summary>Отметка или снятие флажка статуса.</summary>
         public void Toggle(int statusId, bool isChecked)

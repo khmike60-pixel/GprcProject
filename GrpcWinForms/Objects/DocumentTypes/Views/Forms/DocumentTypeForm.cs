@@ -13,6 +13,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         /// <summary>false — только просмотр.</summary>
         public bool EditMode { get; set; } = false;
 
+        /// <summary>Показывать признак «это Контракт» (ветка контрактов). Скрытый признак не меняется. Задаётся до показа.</summary>
+        public bool ShowIsContract { get; set; } = true;
+
         public event EventHandler? ViewLoaded;
         public event EventHandler? OkClicked;
         public event EventHandler? CancelClicked;
@@ -115,7 +118,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         public bool IsContractVisible
         {
-            set => chkIsContract.Visible = value;
+            set => chkIsContract.Visible = value && ShowIsContract;
         }
 
         /// <summary>Виды документов (document_kinds): код — наименование.</summary>

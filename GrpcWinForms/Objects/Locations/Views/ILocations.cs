@@ -13,6 +13,9 @@ namespace GrpcWinForms.Objects.Locations.Views
     {
         bool DialogMode { get; set; }
 
+        /// <summary>Есть право на редактирование; без него карточка открывается для просмотра.</summary>
+        bool CanEdit { get; }
+
         /// <summary>
         /// Текущий объект (на  котором стоит курсор)
         /// </summary>

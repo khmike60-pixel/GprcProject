@@ -2,7 +2,8 @@
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using System.ComponentModel;
-using ProductsFormView = GrpcWinForms.Objects.Products.ProductsForm.ProductsForm;
+using GrpcWinForms.Objects.WhStock.Models;
+using GrpcWinForms.Objects.WhStock.Views;
 using GrpcWinForms.Models;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
@@ -10,7 +11,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
     /// <summary>
     /// Строки складского документа. Сам грид ничего не сохраняет: он сообщает о добавлении, изменении
     /// и удалении строк событиями, а презентер формы сразу сохраняет их на сервере и показывает
-    /// строки, перечитанные из БД (SetLines).
+    /// строки, перечитанные из БД (SetLines): в гриде обновляются только изменившиеся.
     /// «Новая строка» — выбор товаров из каталога (можно несколько помеченных сразу);
     /// наименование, кол-во, цена и % НДС правятся в ячейках, суммы пересчитываются.
     /// Он же — нижняя панель списка документов: только просмотр, без кнопок (ShowToolbar = false).
@@ -24,6 +25,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         private bool placesEditable;
         private bool showToolbar = true;
         private List<Location> places = new();             // места хранения склада для выбора в колонке места
+        private bool placeRequired;                        // место обязательно: пустого в списке выбора нет
 
         /// <summary>Колонки мест хранения (привязаны к WhDocumentLineRow.PlaceFromId / PlaceToId).</summary>
         private const string PlaceFromColumn = "PlaceFromId";
@@ -61,14 +63,39 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             }
         }
 
+        /// <summary>Откуда выбирать товар (дата и склад документа); спрашивается при каждом выборе.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Func<StockSelection>? SelectionSource { get; set; }
+
+        /// <summary>Есть просмотр остатков. Без него товар в документ не добавить: он выбирается из остатков.</summary>
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool StockAllowed
+        {
+            get => stockAllowed;
+            set
+            {
+                stockAllowed = value;
+                btnNew.ToolTipText = value ? "Добавить товар из остатков" : "Добавить товар: нужно право «Просмотр» на «Остатки»";
+                ApplyReadOnly();
+            }
+        }
+
+        private bool stockAllowed;
+
         /// <summary>Добавить строки (выбранные товары или копия строки); номер строки 0 — в конец документа.</summary>
         public event EventHandler<LinesEventArgs>? AddRequested;
 
         /// <summary>Строка изменена в ячейке (значения уже пересчитаны).</summary>
         public event EventHandler<LineEditedEventArgs>? LineEdited;
 
+        /// <summary>Массовое изменение помеченных строк (пользователь подтвердил; значения уже пересчитаны).</summary>
+        public event EventHandler<LinesEditedEventArgs>? LinesEdited;
+
         /// <summary>Удалить строки (пользователь подтвердил).</summary>
         public event EventHandler<LinesEventArgs>? DeleteRequested;
+
+        /// <summary>«Обновить»: перечитать строки документа и показать их заново (с сортировкой).</summary>
+        public event EventHandler? RefreshRequested;
 
         /// <summary>Только просмотр: документ ещё не создан или не в статусе DRAFT.</summary>
         [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -123,25 +150,63 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             grid.ValidateEdit += Grid_ValidateEdit;
             grid.AfterEdit += Grid_AfterEdit;
 
-            btnNew.Click += (s, e) => AddFromCatalog();
+            // Правая кнопка → «Массовое изменение»; доступно только в колонках, которые сейчас можно править
+            grid.MassEditColumns = new[] { PlaceFromColumn, PlaceToColumn, "Price", "VatPrc" };
+            grid.MassEdit += Grid_MassEdit;
+            grid.ZeroVisibleColumns = new[] { "VatPrc" };           // НДС 0 % — значимая ставка
+
+            btnNew.Click += (s, e) => AddFromStock();
             btnDuplicate.Click += (s, e) => DuplicateCurrent();
             btnEdit.Click += (s, e) => EditCurrent();
             btnDelete.Click += (s, e) => DeleteMarked();
-            btnRefresh.Visible = false;
+            btnRefresh.Click += (s, e) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         }
 
         #region Данные
 
-        /// <summary>Показывает строки (копии); текущая строка и колонка по возможности сохраняются. Порядок — по номеру строки.</summary>
-        public void SetLines(IEnumerable<WhDocumentLine>? lines)
+        /// <summary>
+        /// Показывает строки (копии). Тот же документ — обновляются только отличия: изменённая строка
+        /// остаётся на своём месте, новая встаёт перед текущей, удалённая убирается. Другой документ или
+        /// full = true («Обновить») — список показывается заново, по сортировке или по номеру строки.
+        /// </summary>
+        public void SetLines(IEnumerable<WhDocumentLine>? lines, bool full = false)
+        {
+            List<WhDocumentLine> list = (lines ?? Enumerable.Empty<WhDocumentLine>()).OrderBy(l => l.Order).ToList();
+            if (list.Count == 0 && rows.Count == 0) return;
+
+            // Id строк не повторяются в разных документах: есть общая строка — документ тот же
+            var shown = rows.Select(r => r.Line.Id).Where(id => id > 0).ToHashSet();
+            if (!full && list.Any(l => shown.Contains(l.Id)))
+                UpdateLines(list, shown);
+            else
+                ShowAllLines(list);
+        }
+
+        /// <summary>Обновляет в гриде только отличающиеся строки.</summary>
+        private void UpdateLines(List<WhDocumentLine> list, HashSet<int> shown)
+        {
+            var saved = list.ToDictionary(l => l.Id);
+
+            grid.RemoveItems(rows, rows.Where(r => !saved.ContainsKey(r.Line.Id)).ToList());
+
+            grid.ReplaceItems(rows, rows
+                .Where(r => !r.Line.Equals(saved[r.Line.Id]))
+                .Select(r => (r, new WhDocumentLineRow(saved[r.Line.Id].Clone())))
+                .ToList());
+
+            // С последней: каждая встаёт перед текущей, и порядок новых строк сохраняется
+            foreach (WhDocumentLine line in list.Where(l => !shown.Contains(l.Id)).Reverse())
+                grid.InsertBeforeCurrent(rows, new WhDocumentLineRow(line.Clone()));
+
+            UpdatePlaceMaps();
+        }
+
+        /// <summary>Показывает список заново; текущая строка и колонка по возможности сохраняются.</summary>
+        private void ShowAllLines(List<WhDocumentLine> list)
         {
             int row = grid.Row, col = grid.Col;
             int lineId = CurrentRow?.Line.Id ?? 0;
-            rows = new BindingList<WhDocumentLineRow>(
-                (lines ?? Enumerable.Empty<WhDocumentLine>())
-                    .OrderBy(l => l.Order)
-                    .Select(l => new WhDocumentLineRow(l.Clone()))
-                    .ToList());
+            rows = new BindingList<WhDocumentLineRow>(list.Select(l => new WhDocumentLineRow(l.Clone())).ToList());
             grid.BindList(rows);
             UpdatePlaceMaps();                                  // места строк могут быть вне загруженного списка
 
@@ -155,9 +220,12 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         }
 
         /// <summary>Места хранения склада для выбора в колонке места (тип 3; показываются как «A-C-1  Полка»).</summary>
-        public void SetPlaces(IEnumerable<Location>? list)
+        /// <param name="warehouse">Место обязательно (ордера приёма): вместо пустого места — сам склад.</param>
+        public void SetPlaces(IEnumerable<Location>? list, Location? warehouse = null)
         {
             places = (list ?? Enumerable.Empty<Location>()).Where(p => p.Type == LocationType.LocationStorage).ToList();
+            placeRequired = warehouse != null && warehouse.Id > 0;
+            if (placeRequired) places.Insert(0, warehouse!);
             UpdatePlaceMaps();
         }
 
@@ -165,21 +233,32 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
 
         #region Кнопки
 
-        /// <summary>Выбор товаров из каталога; каждый выбранный товар — новая строка.</summary>
-        private void AddFromCatalog()
+        /// <summary>
+        /// Выбор товаров из остатков; каждая выбранная строка (товар и место) — новая строка документа.
+        /// Место подставляется, если оно показано в строках этого документа и относится к его складу.
+        /// </summary>
+        private void AddFromStock()
         {
-            if (readOnly) return;
+            if (readOnly || !stockAllowed) return;
             try
             {
-                List<Product> products;
-                using (var form = new ProductsFormView { DialogMode = true, StartPosition = FormStartPosition.CenterParent })
+                StockSelection source = SelectionSource?.Invoke() ?? new StockSelection(DateTime.Today, 0, false);
+                List<WhStockRow> products;
+                using (var form = new WhStockForm { StartPosition = FormStartPosition.CenterParent })
                 {
+                    form.SetupSelection(source.Date, source.WarehouseId, source.OnlyPresent);
                     if (form.ShowDialog(FindForm()) != DialogResult.OK) return;
                     products = form.SelectedProducts;
                 }
 
-                // Единица измерения — из товара (каталог отдаёт её вместе с товаром)
-                var lines = products.Select(p => WhDocumentLineRow.FromProduct(p, p.Unit).Line).ToList();
+                var lines = products.Select(p =>
+                {
+                    WhDocumentLineRow row = WhDocumentLineRow.FromStock(p);
+                    bool hasPlace = p.LocationId > 0 && p.LocationId != p.WarehouseId && p.WarehouseId == source.WarehouseId;
+                    if (hasPlace && placeMode == LinePlaceMode.From) row.PlaceFromId = p.LocationId;
+                    if (hasPlace && placeMode == LinePlaceMode.To) row.PlaceToId = p.LocationId;
+                    return row.Line;
+                }).ToList();
 
                 if (lines.Count > 0) AddRequested?.Invoke(this, new LinesEventArgs(lines));
             }
@@ -189,7 +268,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             }
         }
 
-        /// <summary>Копия текущей строки — новой строкой в конец документа.</summary>
+        /// <summary>Копия текущей строки: номер — последний в документе, в гриде — перед текущей.</summary>
         private void DuplicateCurrent()
         {
             if (readOnly) return;
@@ -241,15 +320,57 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
             if (e.Row < grid.Rows.Fixed || grid.ItemAt<WhDocumentLineRow>(e.Row) is not { } row) return;
             if (Equals(valueBeforeEdit, grid[e.Row, e.Col])) return;           // значение не изменилось
 
-            string[]? fields = grid.Cols[e.Col].Name switch
-            {
-                PlaceFromColumn => new[] { "place_from" },
-                PlaceToColumn => new[] { "place_to" },
-                "Name" => new[] { "name" },
-                "Quantity" or "Price" or "VatPrc" => GrpcWinForms.Objects.WhDocuments.Repositories.WhDocumentsRepository.LineAmountFields,
-                _ => null
-            };
+            string[]? fields = FieldsOf(grid.Cols[e.Col].Name);
             if (fields != null) LineEdited?.Invoke(this, new LineEditedEventArgs(row.Line.Clone(), fields));
+        }
+
+        /// <summary>Поля строки, которые меняет колонка (имена как в proto WhDocumentLine); null — колонка не сохраняется.</summary>
+        private static string[]? FieldsOf(string column) => column switch
+        {
+            PlaceFromColumn => new[] { "place_from" },
+            PlaceToColumn => new[] { "place_to" },
+            "Name" => new[] { "name" },
+            "Quantity" or "Price" or "VatPrc" => GrpcWinForms.Objects.WhDocuments.Repositories.WhDocumentsRepository.LineAmountFields,
+            _ => null
+        };
+
+        /// <summary>Устанавливает значение в помеченных строках; строки, где оно уже стоит, не сохраняются.</summary>
+        private void Grid_MassEdit(object? sender, SmartLib.MassEditEventArgs e)
+        {
+            string column = e.Column.Name;
+            string[]? fields = FieldsOf(column);
+            if (fields == null) return;
+
+            var lines = new List<WhDocumentLine>();
+            foreach (int r in e.Rows)
+            {
+                if (grid.ItemAt<WhDocumentLineRow>(r) is not { } row) continue;
+                var copy = new WhDocumentLineRow(row.Line.Clone());
+                bool changed;
+                switch (column)
+                {
+                    case PlaceFromColumn:
+                        copy.PlaceFromId = Convert.ToInt32(e.Value ?? 0);
+                        changed = copy.PlaceFromId != row.PlaceFromId;
+                        break;
+                    case PlaceToColumn:
+                        copy.PlaceToId = Convert.ToInt32(e.Value ?? 0);
+                        changed = copy.PlaceToId != row.PlaceToId;
+                        break;
+                    case "Price":
+                        copy.Price = Convert.ToDecimal(e.Value ?? 0m);
+                        changed = copy.Price != row.Price;
+                        break;
+                    case "VatPrc":
+                        copy.VatPrc = Convert.ToDecimal(e.Value ?? 0m);
+                        changed = copy.VatPrc != row.VatPrc;
+                        break;
+                    default:
+                        return;
+                }
+                if (changed) lines.Add(copy.Line);
+            }
+            if (lines.Count > 0) LinesEdited?.Invoke(this, new LinesEditedEventArgs(lines, fields));
         }
 
         /// <summary>Неверное значение (отрицательное кол-во, % НДС вне 0..100) — правка отменяется с сообщением.</summary>
@@ -320,7 +441,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
                     ? placeEditable
                     : !readOnly && EditableColumns.Contains(name);
             }
-            btnNew.Enabled = btnDuplicate.Enabled = btnEdit.Enabled = btnDelete.Enabled = !readOnly;
+            btnNew.Enabled = !readOnly && stockAllowed;
+            btnDuplicate.Enabled = btnEdit.Enabled = btnDelete.Enabled = !readOnly;
         }
 
         /// <summary>Колонка места хранения: выбор из списка мест (DataMap), по умолчанию скрыта.</summary>
@@ -349,9 +471,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         private void SetPlaceMap(string columnName, IEnumerable<Location?> linePlaces)
         {
             if (!grid.Cols.Contains(columnName)) return;
-            var map = new System.Collections.Specialized.ListDictionary { { 0, string.Empty } };
+            linePlaces = linePlaces.ToList();
+            var map = new System.Collections.Specialized.ListDictionary();
+            // Пустое место; если место обязательно — только пока оно есть в строках (иначе в ячейке был бы «0»)
+            if (!placeRequired || linePlaces.Any(p => p == null || p.Id <= 0)) map.Add(0, string.Empty);
             foreach (Location place in places.Concat(linePlaces.Where(p => p != null && p.Id > 0).Select(p => p!)))
                 if (!map.Contains(place.Id)) map.Add(place.Id, PlaceText(place));
+            // Список не изменился — колонку не трогаем (замена DataMap перерисовывает весь грид)
+            if (grid.Cols[columnName].DataMap is System.Collections.IDictionary old && old.Count == map.Count
+                && map.Keys.Cast<object>().All(id => old.Contains(id) && Equals(old[id], map[id]))) return;
             grid.Cols[columnName].DataMap = map;
         }
 
@@ -364,6 +492,10 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         #endregion
     }
 
+
+    /// <summary>Отбор при выборе товара из остатков: период — от даты документа, первым открывается его склад.</summary>
+    /// <param name="OnlyPresent">Только товары с остатком (расход); для прихода — весь каталог.</param>
+    public sealed record StockSelection(DateTime Date, int WarehouseId, bool OnlyPresent);
 
     /// <summary>Какое место хранения показывать и выбирать в строках документа.</summary>
     public enum LinePlaceMode
@@ -380,13 +512,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
     public static class LinePlaceModes
     {
         /// <summary>
-        /// Место отбора — в ордерах отгрузки, списания и отгрузки на другой склад, приёмки — в ордерах приёма,
-        /// оприходования и приёма с другого склада; в заявках, брони и акте — нет.
+        /// Место отбора — в заявках на отгрузку и бронь, ордерах отгрузки, списания и отгрузки на другой склад;
+        /// приёмки — в ордерах приёма, оприходования и приёма с другого склада; в заявке на поступление и акте — нет.
         /// </summary>
         /// <param name="typeCode">Код представления (ордера), а если его нет — типа документа.</param>
         public static LinePlaceMode Of(string? typeCode) => typeCode switch
         {
-            "Order_Output" or "Order_WriteOff" or "Order_TransferOut" => LinePlaceMode.From,
+            "Request_Shipment" or "Request_Reserve" or "Order_Output" or "Order_Reserve" or "Order_WriteOff" or "Order_TransferOut" => LinePlaceMode.From,
             "Order_Input" or "Order_Surplus" or "Order_TransferIn" => LinePlaceMode.To,
             _ => LinePlaceMode.None
         };
@@ -413,5 +545,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls
         }
     }
 
-
+    /// <summary>Строки, изменённые массово, и изменённые поля (имена как в proto WhDocumentLine).</summary>
+    public class LinesEditedEventArgs : EventArgs
+    {
+        public IReadOnlyList<WhDocumentLine> Lines { get; }
+        public IReadOnlyList<string> Fields { get; }
+        public LinesEditedEventArgs(IReadOnlyList<WhDocumentLine> lines, IReadOnlyList<string> fields)
+        {
+            Lines = lines;
+            Fields = fields;
+        }
+    }
 }

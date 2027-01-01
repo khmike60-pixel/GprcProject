@@ -1,4 +1,5 @@
-﻿using C1.Win.FlexGrid;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using C1.Win.FlexGrid;
 using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Product;
@@ -45,6 +46,22 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
         #endregion
 
+        protected override string? RightCode => GlobalRights.Products;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            btnProductNew.Enabled = canEdit;
+            btnProductDuplicate.Enabled = canEdit;
+            btnProductDelete.Enabled = canEdit;
+
+            // Каталог
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonEdit.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+        }
+
         public ProductsForm()
         {
             InitializeComponent();
@@ -70,12 +87,11 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             toolStrip1.Items.Add(btnSelect);
 
             // Двойной щелчок по товару: в режиме выбора — выбрать, иначе — изменить товар
-            gridProducts.DoubleClick += async (s, e) =>
+            gridProducts.DoubleClick += (s, e) =>
             {
-                HitTestInfo hit = gridProducts.HitTest(gridProducts.PointToClient(Control.MousePosition));
-                if (hit.Row < gridProducts.Rows.Fixed) return;
+                if (gridProducts.ItemAt<object>(gridProducts.MouseRow) == null) return;       // заголовок, итоги или пустое место
                 if (DialogMode) SelectAndClose(true);
-                else await EditProductAsync();
+                else EditProduct();
             };
 
             // Enter в списке товаров: помеченные товары, если пометок нет — текущий
@@ -195,6 +211,9 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
 
         #endregion
 
+        /// <summary>Товары правого грида; добавленный и изменённый товар обновляет только свою строку.</summary>
+        private System.ComponentModel.BindingList<Product> products = new();
+
         /// <summary>Поля товара для списка и строк документа (полный товар не нужен, а весь каталог — это тысячи строк).</summary>
         private static readonly string[] ProductListFields = { "id", "name", "name_our", "producer_code", "unit_id", "unit", "parent_id" };
 
@@ -228,10 +247,7 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
                     throw new InvalidOperationException(string.IsNullOrWhiteSpace(response.Result.Message)
                         ? "сервер не вернул список товаров" : response.Result.Message);
 
-                var products = response.Products.ToList();
-
-                if (request != productsRequest) return;
-
+                products = new System.ComponentModel.BindingList<Product>(response.Products.ToList());
                 gridProducts.BindList(products);
 
                 // После перехода к узлу товара — снова встать на этот товар
@@ -451,25 +467,25 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
         }
 
-        private async void btnProductNew_Click(object sender, EventArgs e)
+        private void btnProductNew_Click(object sender, EventArgs e)
         {
-            await NewProductAsync();
+            NewProduct();
         }
 
         private void btnProductDuplicate_Click(object sender, EventArgs e)
         {
-            MessageBox.Show("Метод не реализован");
+            DuplicateProduct();
         }
 
-        private async void btnProductEdit_Click(object sender, EventArgs e)
+        private void btnProductEdit_Click(object sender, EventArgs e)
         {
-            await EditProductAsync();
+            EditProduct();
         }
 
         #region Добавление и изменение товара
 
-        /// <summary>Новый товар в текущем виде товара каталога (форма ProductForm); затем список перечитывается.</summary>
-        private async Task NewProductAsync()
+        /// <summary>Новый товар в текущем виде товара каталога (форма ProductForm); в списке — новая строка перед текущей.</summary>
+        private void NewProduct()
         {
             TreeCatalog? node = smartGrid1.GetModelRow<TreeCatalog>(smartGrid1.Row);
             if (node == null || !node.IsProductKind)
@@ -483,12 +499,28 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             form.StartPosition = FormStartPosition.CenterParent;
             if (form.ShowDialog(this) != DialogResult.OK || form.SavedProduct == null) return;
 
-            pendingProductId = form.SavedProduct.Id;            // после перечитывания встать на новый товар
-            await LoadProductsAsync();
+            gridProducts.InsertBeforeCurrent(products, form.SavedProduct);
         }
 
-        /// <summary>Изменение текущего товара (форма ProductForm); затем список перечитывается.</summary>
-        private async Task EditProductAsync()
+        /// <summary>Копия текущего товара в том же виде товара; в списке — новая строка перед текущей.</summary>
+        private void DuplicateProduct()
+        {
+            Product? product = gridProducts.GetModelRow<Product>(gridProducts.Row);
+            if (product == null)
+            {
+                MessageBox.Show(this, "Выберите товар в списке справа.", "Товар", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var form = GrpcWinForms.Objects.Products.Forms.ProductForm.ForCopy(product.Id);
+            form.StartPosition = FormStartPosition.CenterParent;
+            if (form.ShowDialog(this) != DialogResult.OK || form.SavedProduct == null) return;
+
+            gridProducts.InsertBeforeCurrent(products, form.SavedProduct);
+        }
+
+        /// <summary>Изменение текущего товара (форма ProductForm); в списке обновляется только его строка.</summary>
+        private void EditProduct()
         {
             Product? product = gridProducts.GetModelRow<Product>(gridProducts.Row);
             if (product == null)
@@ -498,11 +530,11 @@ namespace GrpcWinForms.Objects.Products.ProductsForm
             }
 
             using var form = GrpcWinForms.Objects.Products.Forms.ProductForm.ForEdit(product.Id);
+            form.ViewOnly = !CanEdit;
             form.StartPosition = FormStartPosition.CenterParent;
-            if (form.ShowDialog(this) != DialogResult.OK) return;
+            if (form.ShowDialog(this) != DialogResult.OK || form.SavedProduct == null) return;
 
-            pendingProductId = product.Id;
-            await LoadProductsAsync();
+            gridProducts.ReplaceItem(products, product, form.SavedProduct);
         }
 
         #endregion

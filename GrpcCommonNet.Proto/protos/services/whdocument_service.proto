@@ -42,12 +42,18 @@ service WhDocumentServices {
 
 	// Остатки товаров за период: наличие и бронь на начало и конец (WhStock_Get), приход и расход (WhStock_Turnover) с данными товара для списка
 	rpc ListWhStock(ListWhStockRequest) returns (ListWhStockResponse);
+	// Из чего сложилась строка остатков: операции и брони одного товара за период (WhStock_Operations)
+	rpc ListWhStockOperations(ListWhStockOperationsRequest) returns (ListWhStockOperationsResponse);
+	// Перенос подтверждённых остатков всех складов на конец указанного дня, вперёд или назад (WhStock_Transfer)
+	rpc TransferWhStock(TransferWhStockRequest) returns (TransferWhStockResponse);
 
 	// Строки сохранённого документа (только DRAFT). Каждый метод возвращает документ, перечитанный из БД.
 	// Добавление строк в конец документа (order = 0 — следующий номер)
 	rpc CreateWhDocumentLines(CreateWhDocumentLinesRequest) returns (WhDocumentResponse);
 	// Изменение одной строки: поля из field_mask (order, name, quantity, price, amount, vat_prc, sum_vat, sum, comment)
 	rpc UpdateWhDocumentLine(UpdateWhDocumentLineRequest) returns (WhDocumentResponse);
+	// Массовое изменение: одни и те же поля нескольких строк документа, все или ни одной
+	rpc UpdateWhDocumentLines(UpdateWhDocumentLinesRequest) returns (WhDocumentResponse);
 	// Удаление строк документа по списку Id; не удалённые возвращаются с причиной
 	rpc DeleteIdsWhDocumentLine(DeleteIdsWhDocumentLineRequest) returns (DeleteIdsWhDocumentLineResponse);
 }
@@ -108,6 +114,12 @@ message UpdateWhDocumentLineRequest {
 	google.protobuf.FieldMask field_mask = 2;			// какие поля менять; пусто — все изменяемые
 }
 
+message UpdateWhDocumentLinesRequest {
+	int32 document_id = 1;
+	repeated Common.WhDocumentLine lines = 2;			// Id строк и новые значения
+	google.protobuf.FieldMask field_mask = 3;			// какие поля менять (обязательно)
+}
+
 message RevertWhDocumentStatusRequest {
 	int32 document_id = 1;
 	string expected_code = 2;							// устарело: категория статуса, который видел пользователь (если expected_status_id = 0)
@@ -143,6 +155,7 @@ message ListWhStockRequest {
 	google.protobuf.Timestamp date_from = 5;			// начало периода (включительно); нет — с начала учёта
 	google.protobuf.Timestamp date_to = 4;				// конец периода (включительно); нет или позже текущего — сейчас
 	bool only_present = 3;								// true — только товары с остатком, бронью или движением за период; false — весь каталог
+	bool by_location = 6;								// true — отдельная строка на каждый склад и место, где лежит товар (выбор товара в документ)
 }
 
 message WhStockItem {
@@ -158,12 +171,60 @@ message WhStockItem {
 	Common.DecimalValue begin_reserved_qty = 10;		// занято на начало периода; нет — 0
 	Common.DecimalValue income_qty = 11;				// приход за период; нет — 0
 	Common.DecimalValue outcome_qty = 12;				// расход за период (положительное число); нет — 0
+	int32 unit_id = 13;
+	// Только при by_location: reserved_qty и begin_reserved_qty — по складу в целом
+	int32 location_id = 14;								// место хранения или сам склад (товар без места); 0 — товара нигде нет
+	string location_name = 15;							// место хранения; пусто — без места
+	int32 warehouse_id = 16;
+	string warehouse_name = 17;
+	Common.DecimalValue warehouse_stock_qty = 18;		// наличие по складу в целом на конец периода; нет — 0
+	Common.DecimalValue begin_warehouse_stock_qty = 19;	// то же на начало
+}
+
+message ListWhStockOperationsRequest {
+	int32 location_id = 1;								// склад или место хранения (с вложенными); 0 — все доступные склады
+	int32 product_id = 2;
+	google.protobuf.Timestamp date_from = 3;			// начало периода (включительно); нет — с начала учёта
+	google.protobuf.Timestamp date_to = 4;				// конец периода (включительно); нет или позже текущего — сейчас
+}
+
+// Операция (приход или расход) или бронь
+message WhStockOperation {
+	google.protobuf.Timestamp date = 1;					// дата операции; у брони — начало
+	google.protobuf.Timestamp date_end = 2;				// у брони — окончание (не входит); нет — не закончилась
+	Common.DecimalValue qty = 3;						// приход +, расход -; у брони — количество
+	string warehouse_name = 4;
+	string place_name = 5;								// место хранения; пусто — без места
+	Common.WhDocument document = 6;						// id, номер, тип с формой, статус
+	string contragent_name = 7;							// у прихода — отправитель, у расхода и брони — получатель
+	string user_by = 8;
+	bool at_begin = 9;									// бронь действовала на начало периода
+	bool at_end = 10;									// бронь действовала на конец периода
+}
+
+message ListWhStockOperationsResponse {
+	Common.Result result = 1;
+	repeated WhStockOperation operations = 2;			// по дате
+	repeated WhStockOperation reserves = 3;				// у места хранения пусто: бронь ведётся по складу
 }
 
 message ListWhStockResponse {
 	Common.Result result = 1;
 	repeated WhStockItem items = 2;						// в порядке каталога
 	bool has_reserved = 3;								// false — выбрано место хранения: бронь ведётся только по складу
+	google.protobuf.Timestamp confirmed_at = 4;			// на какой момент остатки подтверждены; нет — не подтверждались
+}
+
+message TransferWhStockRequest {
+	google.protobuf.Timestamp date = 1;					// день (начало дня); только прошедший
+}
+
+message TransferWhStockResponse {
+	Common.Result result = 1;
+	google.protobuf.Timestamp confirmed_at = 2;			// новый момент подтверждённых остатков
+	google.protobuf.Timestamp previous_at = 3;			// прежний; нет — не подтверждались
+	int32 row_count = 4;								// записано остатков (вместе с нулевыми)
+	int32 negative_count = 5;							// из них отрицательных
 }
 
 message CreateShipmentFromReserveRequest {

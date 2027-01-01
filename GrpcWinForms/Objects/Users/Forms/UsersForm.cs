@@ -1,5 +1,4 @@
 using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Controls;
 using GrpcWinForms.Objects.Users.Presenters;
 using GrpcWinForms.Objects.Users.Views;
 using System.ComponentModel;
@@ -113,6 +112,7 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
+            if (smartGrid.ItemAt<object>(smartGrid.MouseRow) == null) return;       // заголовок, итоги или пустое место
             int row = smartGrid.Row;
             if (row < smartGrid.Rows.Fixed || row >= smartGrid.Rows.Count) return;
 

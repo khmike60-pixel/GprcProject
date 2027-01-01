@@ -122,6 +122,7 @@ namespace GrpcWinForms.Objects.Departaments.Presenters
                 using (var form = new DepartmentForm())
                 {
                     form.Department = current;
+                    form.ViewOnly = !_view.CanEdit;
                     if (form.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
 
                     var request = new UpdateDepartmentRequest { Department = form.Department };

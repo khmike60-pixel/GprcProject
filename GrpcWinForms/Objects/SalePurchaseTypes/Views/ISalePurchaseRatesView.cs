@@ -1,33 +1,39 @@
-﻿using System;
-using System.ComponentModel;
-using System.Threading;
-using System.Threading.Tasks;
-using SmartLib;
+﻿using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.SalePurchaseTypes.Models;
-using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace GrpcWinForms.Objects.SalePurchaseTypes.Views
 {
     public interface ISalePurchaseRatesView
     {
-        // События: презентер подписывается, view только вызывает
-        event Func<CancellationToken, Task> OnLoadAsync;
-        event Func<RateRow, CancellationToken, Task> OnCommitEditAsync; // создаёт/обновляет запись после редактирования в строке
-        event Func<IReadOnlyList<int>, CancellationToken, Task> OnDeleteAsync;
-        event Func<RateRow, CancellationToken, Task> OnAppendAsync;
-        event Func<CancellationToken, Task> OnRefreshAsync;
-
-        // UI объекты
         DateTime DateStart { get; }
         DateTime DateEnd { get; }
-        string CountryCode { get; set; }
-        string CurrencyCode { get; set; }
-        int SalePurchaseTypeId { get; }
 
-        // UI утилиты
-        void SetBusy(bool busy);
+        /// <summary>Выбранный тип продажи/покупки.</summary>
+        SalePurchaseType? CurrentType { get; }
+
+        /// <summary>Список типов; выбор сохраняется, при первом показе выбирается тип «по умолчанию».</summary>
+        void SetTypes(IReadOnlyList<SalePurchaseType> types);
+
+        /// <summary>Колонки курсов — по валютам типа; страна и валюта типа в заголовке формы.</summary>
+        void ShowType(SalePurchaseType? type);
+
+        BindingList<RateRow> Rates { get; set; }
+        RateRow? CurrentRate { get; }
+
+        /// <summary>Отмеченные записи, а если отметок нет — текущая.</summary>
+        IReadOnlyList<RateRow> SelectedRates { get; }
+
+        void InsertRate(RateRow rate);
+        void ReplaceRate(RateRow oldRate, RateRow newRate);
+        void ReplaceRates(IReadOnlyList<(RateRow Old, RateRow New)> rates);
+        void RemoveRates(IReadOnlyList<RateRow> rates);
+
+        /// <summary>Карточка курсов. isNew — новая запись по образцу rate. Возвращает сохранённую запись или null.</summary>
+        SalePurchaseRate? EditRate(SalePurchaseType type, SalePurchaseRate? rate, bool isNew);
+
+        bool Confirm(string question);
+        void ShowMessage(string message);
         void ShowError(string message);
-        void ShowRates(BindingList<RateRow> rates);
-        SmartGrid Grid { get; }
     }
 }

@@ -7,7 +7,7 @@
         public static readonly string[] Full =
         {
             "id", "parent", "ids", "parents", "name", "code", "form", "currency_type", "data",
-            "country_currency_id", "view_master", "view_detail", "is_default", "approved", "kind_id", "is_contract",
+            "country_currency_id", "view_master", "view_detail", "is_default", "approved", "checked", "kind_id", "is_contract",
             "base_type_id"
         };
 

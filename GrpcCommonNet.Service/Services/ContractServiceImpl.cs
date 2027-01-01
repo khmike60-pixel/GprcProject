@@ -260,6 +260,23 @@ public class ContractServiceImpl : ContractServices.ContractServicesBase
 
     }
 
+    public override async Task<ListContractLinesResponse> UpdateContractLines(UpdateContractLinesRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"UpdateContractLines called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+        try
+        {
+            var response = new ListContractLinesResponse { Result = new Result { Status = Status.Ok } };
+            response.Lines.AddRange(await _repo.UpdateLinesAsync(request, userData));
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in UpdateContractLines: " + ex.Message);
+            return new ListContractLinesResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
     public override async Task<ListContractLinesResponse> GetListContractLines(ContractLineRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);

@@ -2,7 +2,8 @@
 {
     /// <summary>
     /// Посредник события «остатки изменились» (по образцу WhDocumentEventService).
-    /// Порождают ордера: исполнение и откат, подтверждение и отмена отгрузки на другой склад, снятие брони.
+    /// Порождают ордера: исполнение и откат, подтверждение и отмена отгрузки на другой склад, снятие брони;
+    /// а также перенос остатков.
     /// Подписана форма остатков. Событие действует внутри этой программы: об изменениях
     /// с других рабочих мест не сообщает.
     /// </summary>
@@ -15,7 +16,7 @@
         /// <summary>Изменились наличие или бронь.</summary>
         public event EventHandler<WhStockChangedEventArgs>? WhStockChanged;
 
-        /// <param name="documentId">Документ, который изменил остатки.</param>
+        /// <param name="documentId">Документ, который изменил остатки; 0 — перенос остатков.</param>
         public void RaiseWhStockChanged(int documentId) =>
             WhStockChanged?.Invoke(this, new WhStockChangedEventArgs(documentId));
     }

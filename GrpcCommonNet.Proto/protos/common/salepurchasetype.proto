@@ -44,12 +44,13 @@ message SalePurchaseType{
 	MetaData meta_data  = 10;					// Мета данные подтверждения/проверки
 	google.protobuf.Struct data = 11;			// Перечень валют, по которым хранятся утвержденные курсы (json)
 	repeated CurrencyUsing currencies_using = 12;			
+	bool checked = 13;							// Признак проверки записи. Проверенный или утверждённый тип закрыт для изменений
 
 }
 
 message SalePurchaseRate {
 	google.protobuf.Int32Value id = 1;
-	SalePurchaseType sale_purchase_type = 2;
+	SalePurchaseType sale_purchase_type = 2;		// id типа; currencies_using — валюты с курсами rate1 и rate2
 	google.protobuf.Timestamp date = 3;				// Дата установки параметров
 	google.protobuf.Struct json = 4;				// JSON-объект с валютами и курсами (id - id валюты, code - аббревиатура валюты, rate1 - курс прайс-листа, rate2 - курс конвертации)
 	Common.DecimalValue rate_cb =5;					// Курс валюты ЦБ
@@ -63,6 +64,7 @@ message SalePurchaseRate {
 	MetaData meta_data = 13;						// Мета-данные
 	bool checked = 14;
 	bool confirmed = 15;
+	string comment = 16;
 }
 
 

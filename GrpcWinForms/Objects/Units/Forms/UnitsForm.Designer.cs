@@ -127,6 +127,7 @@
             smartGrid.SortingType = SmartLib.SortingType.Descending;
             smartGrid.StyleInfo = resources.GetString("smartGrid.StyleInfo");
             smartGrid.TabIndex = 3;
+            smartGrid.DoubleClick += smartGrid_DoubleClick;
             // 
             // toolStrip1
             // 
@@ -157,6 +158,7 @@
             toolStripButtonDouble.Name = "toolStripButtonDouble";
             toolStripButtonDouble.Size = new Size(28, 28);
             toolStripButtonDouble.Text = "Дублировать";
+            toolStripButtonDouble.Click += toolStripButtonDouble_Click;
             // 
             // toolStripButtonEdit
             // 

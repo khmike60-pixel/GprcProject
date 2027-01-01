@@ -17,9 +17,11 @@ begin
 --   * Ссылки на объединяемую запись во всех таблицах (документы, остатки,
 --     бухгалтерия и т.д.) переводятся на основную
 --     (UpdatePlacesForeignKeys); строки точек остатков
---     wh_balance_register на одну дату по одному товару складываются.
+--     wh_balance_register на одну дату по одному товару складываются; если
+--     точка есть только у одной записи, второй она рассчитывается.
 --   * Объединяемая запись удаляется, пути пересчитываются.
 -- Одна транзакция. Результат: строка основной записи.
+-- Зависит от: hubtrade.WhStock__NodeQty
 -- Используется: LocationRepository.MergeAsync
 -- ---------------------------------------------------------------------
   DECLARE v_ids       TEXT DEFAULT REPLACE(IFNULL(p_ids, ''), ' ', '');
@@ -141,6 +143,21 @@ begin
     UPDATE global_db.locations
        SET location_ParentId = p_main_id
      WHERE location_ParentId = v_id;
+
+    -- Подтверждённый остаток есть только у одной из двух записей: второй — рассчитанный
+    -- на ту же дату, иначе её операции до этой даты выпали бы из остатка
+    INSERT INTO hubtrade.wh_balance_register
+           (Location_Id, MGoodGroupId, BalanceReg_DateTime, BalanceReg_Qty, BalanceReg_Comment, create_at)
+    SELECT n.Other_Id, n.MGoodGroupId, n.BalanceReg_DateTime, n.Qty, 'Объединение складов или мест', NOW()
+      FROM (SELECT o.Other_Id, b.MGoodGroupId, b.BalanceReg_DateTime,
+                   hubtrade.WhStock__NodeQty(o.Other_Id, b.MGoodGroupId, b.BalanceReg_DateTime) AS Qty
+              FROM hubtrade.wh_balance_register b
+              JOIN (SELECT p_main_id AS This_Id, v_id AS Other_Id
+                     UNION ALL
+                    SELECT v_id, p_main_id) o ON o.This_Id = b.Location_Id
+              LEFT JOIN hubtrade.wh_balance_register x
+                     ON x.Location_Id = o.Other_Id AND x.MGoodGroupId = b.MGoodGroupId
+             WHERE x.BalanceReg_Id IS NULL) n;
 
     -- Точки остатков на одну дату по одному товару: складываем в строку основной
     UPDATE hubtrade.wh_balance_register m

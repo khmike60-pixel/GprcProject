@@ -1,15 +1,16 @@
 ﻿namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
     /// <summary>
-    /// Форма документа с периодом брони (заявка и ордер на бронь — одна запись).
-    /// WhDocumentPresenter заполняет и сохраняет даты, если форма реализует этот интерфейс.
+    /// Форма документа со сроком брони (заявка и ордер на бронь — одна запись). Срок задают в заявке,
+    /// период от даты бронирования ставит сервер. WhDocumentPresenter заполняет и сохраняет срок,
+    /// если форма реализует этот интерфейс.
     /// </summary>
     public interface IReserveDatesView
     {
-        /// <summary>Бронь с (дата).</summary>
-        DateTime? ReserveDateFrom { get; set; }
+        /// <summary>Срок брони, дней; 0 — не указан.</summary>
+        int ReserveDays { get; set; }
 
-        /// <summary>Бронь по (дата включительно).</summary>
-        DateTime? ReserveDateTo { get; set; }
+        /// <summary>Период брони (даты включительно); null — товар ещё не забронирован.</summary>
+        void ShowReservePeriod(DateTime? from, DateTime? to);
     }
 }

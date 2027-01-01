@@ -1,4 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.DocumentStatus;
 using GrpcCommonNet.Service.Models;
 using MySql.Data.MySqlClient;
 using System.Data;
@@ -212,6 +213,43 @@ namespace GrpcCommonNet.Service.Repository
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in SetTransitionsAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Перенос статусов и переходов типа в другие типы того же вида (hubtrade.DocStatus_Transfer):
+        /// одна транзакция — во все типы или ни в один.
+        /// </summary>
+        /// <returns>Что изменилось в каждом получателе.</returns>
+        public async Task<List<StatusTransferItem>> TransferAsync(int fromTypeId, IEnumerable<int> toTypeIds, bool withNames)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("hubtrade.DocStatus_Transfer", conn);
+                cmd.CommandType = CommandType.StoredProcedure;
+                cmd.Parameters.AddWithValue("p_from_id", fromTypeId);
+                cmd.Parameters.AddWithValue("p_to_ids", string.Join(",", toTypeIds.Distinct()));
+                cmd.Parameters.AddWithValue("p_with_names", withNames);
+
+                var result = new List<StatusTransferItem>();
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                    result.Add(new StatusTransferItem
+                    {
+                        DocumentTypeId = Convert.ToInt32(rdr["DocumentType_Id"]),
+                        DocumentTypeName = rdr["DocumentType_Name"] as string ?? "",
+                        Created = Convert.ToInt32(rdr["Created"]),
+                        Deleted = Convert.ToInt32(rdr["Deleted"]),
+                        Kept = rdr["Kept"] as string ?? ""
+                    });
+                return result;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in TransferAsync: " + ex.Message);
                 throw;
             }
         }

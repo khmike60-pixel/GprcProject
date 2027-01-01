@@ -8,7 +8,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
     /// Ордер приёма на склад (тип Order_Input, DocumentType_Form = OrderInputForm).
     /// Дата операции ордера — дата проведения.
     /// </summary>
-    public partial class OrderInputForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView, IActualDateView
+    public partial class OrderInputForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView, IViaContragentView, IActualDateView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -38,7 +38,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
-                tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
+                tbNo, tbDate, tbDateOperation, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment, personViaContragent);
         }
 
         #region IWhDocumentEditView
@@ -83,6 +83,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public Controls.ProductsGrid LinesGrid => productsGrid1;
 
+        /// <summary>Через кого (физлицо).</summary>
+        public Contragent? ViaContragent
+        {
+            get => personViaContragent.SelectedPerson;
+            set => personViaContragent.SelectedPerson = value;
+        }
+
+        public bool ViaContragentReadOnly { set => personViaContragent.ReadOnly = value; }
+
         /// <summary>Комментарий к документу.</summary>
         public string Comment
         {
@@ -108,6 +117,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public bool RevertStatusEnabled { set => btnRevertStatus.Enabled = value; }
 
         public void ShowStatus(string text, string toolTip)
         {

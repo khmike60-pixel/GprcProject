@@ -1,4 +1,5 @@
-﻿using Google.Protobuf.WellKnownTypes;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.Statuses.Models;
 using GrpcWinForms.Objects.WhDocuments.Models;
@@ -54,8 +55,18 @@ namespace GrpcWinForms.Objects.Statuses.Sources
         {
             DocumentStatusInfo info = await WhDocumentsRepository.GetStatusAsync(document.Id, viewTypeId);
             fromCode = info.Current?.Code ?? fromCode;
+
+            // Переходы, на которые у пользователя нет права, в форме недоступны
+            DocumentRights rights = await Rights.OfDocumentAsync(document);
+            List<DocumentStatus> closed = info.Transitions.Where(t => !rights.Can(t.Code)).ToList();
+            foreach (DocumentStatus status in closed) info.Transitions.Remove(status);
+            RightsHint = closed.Count == 0
+                ? string.Empty
+                : "Нет права на переход: " + string.Join(", ", closed.Select(s => $"«{s.Name}»")) + ".";
             return info;
         }
+
+        public string RightsHint { get; private set; } = string.Empty;
 
         /// <summary>Нехватка товара, чужая бронь, место хранения не указано (проверяет сервер).</summary>
         public async Task<IReadOnlyList<StatusRemark>> CheckAsync(int toStatusId, DateTime date) =>

@@ -75,6 +75,7 @@ namespace GrpcWinForms.Objects.Employees.Forms
 
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
+            if (smartGrid.ItemAt<object>(smartGrid.MouseRow) == null) return;       // заголовок, итоги или пустое место
             if (!DialogMode) return;
             int row = smartGrid.Row;
             Employee employee = smartGrid.ItemAt<Employee>(row);

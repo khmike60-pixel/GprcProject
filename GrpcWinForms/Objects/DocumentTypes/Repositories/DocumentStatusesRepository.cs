@@ -94,5 +94,20 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
 
             return response.Transitions.ToList();
         }
+
+        public async Task<List<StatusTransferItem>> TransferAsync(int fromTypeId, IEnumerable<int> toTypeIds, bool withNames)
+        {
+            var request = new TransferDocumentStatusesRequest { FromTypeId = fromTypeId, WithNames = withNames };
+            request.ToTypeIds.AddRange(toTypeIds);
+
+            TransferDocumentStatusesResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.DocumentStatus.TransferDocumentStatusesAsync(request).ResponseAsync);
+
+            response.Result.EnsureOk(
+                "Перенести статусы не удалось.",
+                "Ошибка при переносе статусов");
+
+            return response.Items.ToList();
+        }
     }
 }

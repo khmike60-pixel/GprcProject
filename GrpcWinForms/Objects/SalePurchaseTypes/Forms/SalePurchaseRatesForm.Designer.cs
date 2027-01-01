@@ -55,6 +55,9 @@
             txtCountryCode = new C1.Win.Input.C1TextBox();
             cbName = new SmartLib.Base.SmartBox.SmartBox(components);
             lblName = new C1.Win.Input.C1Label();
+            btnApprove = new ToolStripButton();
+            btnChecked = new ToolStripButton();
+            toolStripSeparator2 = new ToolStripSeparator();
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridRates).BeginInit();
             toolStrip1.SuspendLayout();
@@ -90,16 +93,16 @@
             gridRates.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
             aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
             aggregateDefinition1.Caption = "Всего: ";
-            aggregateDefinition1.Column = 4;
+            aggregateDefinition1.Column = 2;
             footerDescription1.Aggregates.Add(aggregateDefinition1);
             gridRates.Footers.Descriptions.Add(footerDescription1);
             gridRates.Footers.Fixed = true;
             stringItem1.Name = "Заголовок 1";
             stringItem1.Value = resources.GetString("stringItem1.Value");
             stringItem2.Name = "Заголовок 2";
-            stringItem2.Value = "...;Статус;Дата;Курс ЦБ;Прайс-лист;Конверт.;Прайс-лист;Конверт.;Прайс-лист;Конверт.;Курс выдачи;БН -> Нал;БН -> Нал;Нал -> БН;НДС (%);Накладные расходы (%);Рентаб. (%);ФИО;Дата;ФИО;Дата;Комментарий";
+            stringItem2.Value = resources.GetString("stringItem2.Value");
             stringItem3.Name = "Заголовок 3";
-            stringItem3.Value = "...;Статус;Дата;Курс ЦБ;Прайс-лист;Конверт.;Прайс-лист;Конверт.;Прайс-лист;Конверт.;Курс выдачи;Резидент;Нерезидент;Нал -> БН;НДС (%);Накладные расходы (%);Рентаб. (%);ФИО;Дата;ФИО;Дата;Комментарий";
+            stringItem3.Value = resources.GetString("stringItem3.Value");
             gridRates.Headers.Add(stringItem1);
             gridRates.Headers.Add(stringItem2);
             gridRates.Headers.Add(stringItem3);
@@ -118,7 +121,7 @@
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDouble, btnEdit, btnDelete, btnRefresh, toolStripSeparator1, btnView });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { btnNew, btnDouble, btnEdit, btnDelete, btnRefresh, toolStripSeparator1, btnApprove, btnChecked, toolStripSeparator2, btnView });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(1056, 31);
@@ -188,14 +191,18 @@
             // 
             // btnRates
             // 
+            btnRates.Checked = true;
+            btnRates.CheckState = CheckState.Checked;
             btnRates.Name = "btnRates";
-            btnRates.Size = new Size(160, 22);
+            btnRates.Size = new Size(180, 22);
             btnRates.Text = "Курсы";
             // 
             // btnCoefficients
             // 
+            btnCoefficients.Checked = true;
+            btnCoefficients.CheckState = CheckState.Checked;
             btnCoefficients.Name = "btnCoefficients";
-            btnCoefficients.Size = new Size(160, 22);
+            btnCoefficients.Size = new Size(180, 22);
             btnCoefficients.Text = "Коэффициенты";
             // 
             // panel1
@@ -228,6 +235,7 @@
             periodBox.Name = "periodBox";
             periodBox.Period.From = new DateTime(2026, 6, 25, 13, 40, 0, 543);
             periodBox.Period.To = new DateTime(2026, 9, 23, 13, 40, 0, 543);
+            periodBox.TabIndex = 14;
             // 
             // lblCurrency
             // 
@@ -248,7 +256,7 @@
             txtCurrency.Size = new Size(69, 23);
             txtCurrency.TabIndex = 10;
             txtCurrency.TextAlign = HorizontalAlignment.Center;
-            txtCurrency.Value = "UZS";
+            txtCurrency.Value = "";
             // 
             // txtCountryCode
             // 
@@ -259,13 +267,11 @@
             txtCountryCode.Size = new Size(28, 23);
             txtCountryCode.TabIndex = 9;
             txtCountryCode.TextAlign = HorizontalAlignment.Center;
-            txtCountryCode.Value = "UZ";
+            txtCountryCode.Value = "";
             // 
             // cbName
             // 
             cbName.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            cbName.ButtonsSettings.CustomButton.Visible = true;
-            cbName.ButtonsSettings.ModalButton.Visible = true;
             cbName.Location = new Point(206, 33);
             cbName.Name = "cbName";
             cbName.Size = new Size(373, 23);
@@ -280,6 +286,31 @@
             lblName.Size = new Size(182, 21);
             lblName.TabIndex = 0;
             lblName.Text = "Тип продажи/покупки, страна:";
+            // 
+            // btnApprove
+            // 
+            btnApprove.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnApprove.Image = Properties.Resources.icons8_checkmark_50;
+            btnApprove.ImageTransparentColor = Color.Magenta;
+            btnApprove.Name = "btnApprove";
+            btnApprove.Size = new Size(28, 28);
+            btnApprove.Text = "Утвердить";
+            btnApprove.ToolTipText = "Утвердить.\r\nСнять утверждение - с Ctrl";
+            // 
+            // btnChecked
+            // 
+            btnChecked.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            btnChecked.Image = Properties.Resources.icons8_plus_50;
+            btnChecked.ImageTransparentColor = Color.Magenta;
+            btnChecked.Name = "btnChecked";
+            btnChecked.Size = new Size(28, 28);
+            btnChecked.Text = "Проверить";
+            btnChecked.ToolTipText = "Проверить\r\nСнять Проверно - с Ctrl";
+            // 
+            // toolStripSeparator2
+            // 
+            toolStripSeparator2.Name = "toolStripSeparator2";
+            toolStripSeparator2.Size = new Size(6, 31);
             // 
             // SalePurchaseRatesForm
             // 
@@ -329,5 +360,8 @@
         private ToolStripMenuItem btnCoefficients;
         private C1.Win.Input.C1Label lblPeriod;
         private SmartLib.PeriodBox periodBox;
+        private ToolStripButton btnApprove;
+        private ToolStripButton btnChecked;
+        private ToolStripSeparator toolStripSeparator2;
     }
 }

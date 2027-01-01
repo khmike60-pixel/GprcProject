@@ -13,11 +13,11 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
     {
         /// <summary>
         /// Поля шапки, которые меняет форма документа (маска Update).
-        /// Строки сохраняются отдельно и сразу: AddLinesAsync, UpdateLineAsync, DeleteLinesAsync.
+        /// Строки сохраняются отдельно и сразу: AddLinesAsync, UpdateLineAsync, UpdateLinesAsync, DeleteLinesAsync.
         /// </summary>
         public static readonly string[] HeaderMask =
         {
-            "number", "date", "date_plan", "reserve_date_from", "reserve_date_to",
+            "number", "date", "date_plan", "reserve_days",
             "contragent_from", "contragent_to", "via_contragent", "location_from", "location_to", "comment"
         };
 
@@ -177,6 +177,21 @@ namespace GrpcWinForms.Objects.WhDocuments.Repositories
             request.FieldMask.Paths.AddRange(fields);
             WhDocumentResponse response = await GrpcRetry.CallAsync(() =>
                 GrpcClients.GrpcClients.WhDocument.UpdateWhDocumentLineAsync(request).ResponseAsync);
+            Check(response.Result);
+            return response.Document;
+        }
+
+        /// <summary>
+        /// Изменяет одни и те же поля нескольких строк документа — все или ни одной.
+        /// Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public static async Task<WhDocument> UpdateLinesAsync(int documentId, IEnumerable<WhDocumentLine> lines, IEnumerable<string> fields)
+        {
+            var request = new UpdateWhDocumentLinesRequest { DocumentId = documentId, FieldMask = new FieldMask() };
+            request.Lines.AddRange(lines);
+            request.FieldMask.Paths.AddRange(fields);
+            WhDocumentResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.WhDocument.UpdateWhDocumentLinesAsync(request).ResponseAsync);
             Check(response.Result);
             return response.Document;
         }

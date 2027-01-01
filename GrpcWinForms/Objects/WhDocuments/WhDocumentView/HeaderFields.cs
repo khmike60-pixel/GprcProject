@@ -19,6 +19,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 control.TextChanged += (s, e) => changed();
                 if (control is C1DateEdit dateEdit)
                     dateEdit.ValueChanged += (s, e) => changed();
+                if (control is SmartLib.Base.SmartBox.SmartBox box)
+                    box.SelectedValueChanged += (s, e) => changed();
             }
         }
 

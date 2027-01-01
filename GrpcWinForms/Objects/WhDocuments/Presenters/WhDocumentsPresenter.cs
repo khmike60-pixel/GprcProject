@@ -1,4 +1,5 @@
-﻿using C1.Win.TreeView;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using C1.Win.TreeView;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.WhDocument;
 using GrpcWinForms.Controls.TreeBox;
@@ -25,6 +26,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
         /// <summary>Типы документов списка (ветка Type), с формой документа. Заполняется при загрузке дерева типов.</summary>
         private readonly List<DocumentType> _documentTypes = new();
+
+        /// <summary>Виды документов списка, которые пользователь может создавать, править и удалять (хотя бы на одном складе).</summary>
+        private HashSet<string> _editableTypes = new();
 
         /// <summary>Типы веток «Приходные» и «Расходные» — для колонок «Приход» / «Расход». Загружаются один раз.</summary>
         private HashSet<int>? _incomingTypeIds;
@@ -90,6 +94,13 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             if (types.Count == 0)
             {
                 _view.ShowMessage("Для документов этого вида не задана форма (поле «Форма» в справочнике типов документов).", "Новый документ");
+                return;
+            }
+
+            types = types.Where(t => _editableTypes.Contains(t.Code)).ToList();
+            if (types.Count == 0)
+            {
+                _view.ShowMessage("Нет права создавать документы этого вида.", "Новый документ");
                 return;
             }
 
@@ -261,6 +272,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
                     _view.ShowMessage(text + "\n\nОстальные документы будут удалены после подтверждения.", "Удаление");
                 }
 
+                documents = await WithDeleteRightAsync(documents);
+                if (documents.Count == 0) return;
+
                 string question = documents.Count == 1
                     ? $"Удалить документ «{Caption(documents[0])}»?"
                     : $"Удалить помеченные документы ({documents.Count})?";
@@ -292,6 +306,28 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             {
                 _view.ShowMessage("Ошибка при удалении: " + ex.Message, "Удаление");
             }
+        }
+
+        /// <summary>
+        /// Документы, которые пользователь вправе удалить (по складу и организации каждого).
+        /// Об остальных сообщается.
+        /// </summary>
+        private async Task<List<WhDocument>> WithDeleteRightAsync(List<WhDocument> documents)
+        {
+            var allowed = new List<WhDocument>();
+            var denied = new List<WhDocument>();
+            using (Utils.Busy(_view))
+            {
+                // Права одинаковы у документов одного вида, складов и организаций: читаем один раз
+                foreach (var group in documents.GroupBy(d => (d.Type?.Code, d.LocationFrom?.Id, d.LocationTo?.Id,
+                                                              d.ContragentFrom?.Id, d.ContragentTo?.Id)))
+                    ((await Rights.OfDocumentAsync(group.First())).CanEdit ? allowed : denied).AddRange(group);
+            }
+
+            if (denied.Count > 0)
+                _view.ShowMessage("Нет права удалять:\n" + string.Join("\n", denied.Select(Caption))
+                    + (allowed.Count > 0 ? "\n\nОстальные документы будут удалены после подтверждения." : string.Empty), "Удаление");
+            return allowed;
         }
 
         private static string Caption(WhDocument d) =>
@@ -373,7 +409,8 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
         /// <summary>
         /// Строки документа заменяются по месту: строка с тем же представлением — заменой элемента,
-        /// лишние — удалением (RemoveRows), новые — вставкой перед строками документа (или в начало).
+        /// лишние — удалением (RemoveRows), новые — вставкой перед строками документа,
+        /// а у нового документа — перед текущей строкой.
         /// Грид целиком не обновляется.
         /// </summary>
         private void ReplaceDocumentRows(int documentId, List<WhDocumentRow> newRows)
@@ -403,22 +440,32 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
 
             if (unused.Count > 0)
             {
-                int position = 0;
-                for (int i = 0; i < list.Count; i++)
-                    if (list[i].Id == documentId) { position = i; break; }
-                foreach (WhDocumentRow row in unused)
-                    list.Insert(Math.Min(position++, list.Count), row);
+                int position = -1;
+                for (int i = 0; i < list.Count && position < 0; i++)
+                    if (list[i].Id == documentId) position = i;
+
+                if (position >= 0)
+                {
+                    foreach (WhDocumentRow row in unused) list.Insert(position++, row);
+                }
+                else
+                {
+                    // С последней: каждая встаёт перед текущей, порядок сохраняется
+                    foreach (WhDocumentRow row in Enumerable.Reverse(unused)) _view.InsertBeforeCurrent(row);
+                    _ = LoadLinesAsync();       // текущей стала новая строка
+                }
             }
         }
 
         /// <summary>
         /// Заменяет строки документа (строку документа и строки его ордеров) строками, полученными с сервера
         /// по фильтру этого списка. Нет строк в ответе — документ из списка убирается.
-        /// Новые строки встают на место прежних, у нового документа — в начало списка.
+        /// Новые строки встают на место прежних, у нового документа — перед текущей строкой.
         /// </summary>
         private async Task RefreshDocumentRowsAsync(int documentId)
         {
             if (_filter == null || documentId <= 0) return;
+            IDisposable busy = Utils.Busy(_view);
             try
             {
                 WhDocumentFilterRequest filter = _filter.Clone();
@@ -430,7 +477,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             catch (Exception ex)
             {
                 _view.RunOnUiThread(() =>
-                    _view.ShowMessage("Ошибка при обновлении документа в списке: " + ex.Message, "Складские документы"));
+                {
+                    busy.Dispose();
+                    _view.ShowMessage("Ошибка при обновлении документа в списке: " + ex.Message, "Складские документы");
+                });
+            }
+            finally
+            {
+                _view.RunOnUiThread(busy.Dispose);
             }
         }
 
@@ -443,6 +497,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             try
             {
                 await LoadDirectionsAsync();
+                await LoadRightsAsync();
 
                 var filter = new WhDocumentFilterRequest
                 {
@@ -476,6 +531,20 @@ namespace GrpcWinForms.Objects.WhDocuments.Presenters
             {
                 busy.Dispose();
             }
+        }
+
+        /// <summary>Права на виды документов списка: перечитываются при каждой загрузке («Обновить»).</summary>
+        private async Task LoadRightsAsync()
+        {
+            IReadOnlyDictionary<string, int> rights = await Rights.GetAsync(_documentTypes.Select(t => Rights.CodeOf(t.Code)));
+
+            // Создаются и удаляются только сами документы: виды-ордера и папки не в счёт
+            _editableTypes = _documentTypes
+                .Where(t => t.BaseTypeId <= 0 && WhDocumentFormFactory.HasForm(t)
+                    && rights.TryGetValue(Rights.CodeOf(t.Code), out int value) && value >= Rights.Edit)
+                .Select(t => t.Code).ToHashSet();
+            _view.CreateEnabled = _editableTypes.Any(code => !SystemCreatedTypeCodes.Contains(code));
+            _view.DeleteEnabled = _editableTypes.Count > 0;
         }
 
         private WhDocumentRow ToRow(WhDocument document)

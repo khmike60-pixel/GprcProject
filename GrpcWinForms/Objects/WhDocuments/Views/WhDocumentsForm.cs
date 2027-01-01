@@ -95,6 +95,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         #endregion
 
+        public bool CreateEnabled { set => NewToolStripButton.Enabled = value; }
+        public bool DeleteEnabled { set => DeleteToolStripButton.Enabled = value; }
+
         public event EventHandler? CreateRequested;
         public event EventHandler? EditRequested;
         public event EventHandler? DeleteRequested;
@@ -116,6 +119,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
             StatusesToolStripButton.Click += (s, e) => StatusesRequested?.Invoke(this, EventArgs.Empty);
             gridStockOperation.DoubleClick += gridStockOperation_DoubleClick;
             FormClosed += (s, e) => _presenter.Dispose();       // отписка от событий документов
+            Disposed += (s, e) => _presenter.Dispose();         // форма не показана (нет прав)
         }
 
         private void Setup()
@@ -134,6 +138,10 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 gridStockOperation.Cols[c].Name = names[c];
 
             linesGrid.ReadOnly = true;                  // нижняя панель — только просмотр
+
+            // До чтения прав создавать и удалять нельзя
+            CreateEnabled = false;
+            DeleteEnabled = false;
 
             gridStockOperation.AfterRowColChange += (s, e) =>
             {
@@ -169,16 +177,14 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 PlaceTo = new Location() { Id = 0 }; // Ограничение для складов (должно быть пусто)
 
                 List<TreePlace> itemsTo  = await _presenter.GetPlace(PlaceTo);
-                //itemsTo.Insert(0, new TreePlace() { Name = "Во вне", Id = -1, ParentId = 0 });
+                
                 tbPlaceTo.BuildTree(itemsTo, false); // Для отгрузки во вне корень в дереве не нужен
-                //TreePlace treeItemTo = new TreePlace() { Id = -1, Name = "Во вне" }; // Текущее значение
-                //tbPlaceTo.InitialNode = treeItemTo;
+                
 
                 PlaceFrom = new Location() { Id = 0 }; // Ограничение по складу "А. Каххара, 19/21 (Полиграфия)"
                 List<TreePlace> itemsFrom = await _presenter.GetPlace(PlaceFrom);
                 tbPlaceFrom.BuildTree(itemsFrom); // Для фильтра по реальным местам хранения корень нужен
-                //TreePlace treeItemFrom = new TreePlace() { Id = 338, ParentId = -1 }; // Текущее значение
-                //tbPlaceFrom.InitialNode = treeItemFrom;
+                
 
             }
             finally
@@ -227,6 +233,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
                 }
             return false;
         }
+
+        public void InsertBeforeCurrent(WhDocumentRow row) =>
+            gridStockOperation.InsertBeforeCurrent(_documents, row);
 
         public IList<WhDocument> MarkedDocuments
         {
@@ -301,8 +310,7 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         private void gridStockOperation_DoubleClick(object? sender, EventArgs e)
         {
-            HitTestInfo hit = gridStockOperation.HitTest(gridStockOperation.PointToClient(Control.MousePosition));
-            if (hit.Row < gridStockOperation.Rows.Fixed) return;
+            if (gridStockOperation.ItemAt<object>(gridStockOperation.MouseRow) == null) return;       // заголовок, итоги или пустое место
             if (CurrentDocument == null) return;
 
             EditRequested?.Invoke(this, EventArgs.Empty);

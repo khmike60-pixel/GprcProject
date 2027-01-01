@@ -308,10 +308,10 @@
             // 
             // personControlMain
             // 
-            personControlMain.Dock = DockStyle.Top;
+            personControlMain.Dock = DockStyle.Fill;
             personControlMain.Location = new Point(0, 0);
             personControlMain.Name = "personControlMain";
-            personControlMain.Size = new Size(511, 324);
+            personControlMain.Size = new Size(511, 465);
             personControlMain.TabIndex = 0;
             // 
             // c1DockingTabPageUnknow

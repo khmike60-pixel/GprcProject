@@ -59,8 +59,106 @@ namespace GrpcWinForms.Forms
             GlobalConfig.SubjectId = MainClass.User.Id;
         }
 
+        #region Права в меню
+
+        /// <summary>
+        /// Пункты меню и их объекты прав — те же коды, с которыми открываются формы. Складские списки берут код
+        /// из Tag (тип документа). Пункт, которого здесь нет, доступен всегда.
+        /// </summary>
+        private Dictionary<ToolStripMenuItem, string> MenuRights()
+        {
+            var codes = new Dictionary<ToolStripMenuItem, string>
+            {
+                // Общие справочники
+                [ContragentsToolStripMenuItem] = GlobalRights.Contragents,                  // Контрагенты
+                [ContragentsShortToolStripMenuItem] = GlobalRights.Contragents,             // Контрагенты краткая форма
+                [OurCompanyToolStripMenuItem] = GlobalRights.OurCompanies,                  // Наши организации
+                [BanksToolStripMenuItem] = GlobalRights.Banks,                              // Банки
+                [DepartmentsToolStripMenuItem] = GlobalRights.Departments,                  // Подразделения
+                [EmployeeToolStripMenuItem] = GlobalRights.Employees,                       // Сотрудники
+                [ProductsToolStripMenuItem] = GlobalRights.Products,                        // Каталог товаров (номенклатура)
+                [UnitsToolStripMenuItem] = GlobalRights.Units,                              // Единицы измерения
+                [CurrenciesToolStripMenuItem] = GlobalRights.Currencies,                    // Справочник валют
+                [RatesToolStripMenuItem] = GlobalRights.CurrencyRates,                      // Курсы валют ЦБ РУз
+                [SalePurchaseTypesToolStripMenuItem] = GlobalRights.SalePurchaseTypes,      // Тип продажи ?
+                [SalePurchaseRatesToolStripMenuItem] = GlobalRights.SalePurchaseRates,      // Курсы ?
+                [LocationToolStripMenuItem] = GlobalRights.Locations,                       // Страны, городы, регионы
+                [PlacesToolStripMenuItem] = GlobalRights.Warehouses,                        // Склады, места
+
+                // Пользователи и приложения
+                [UsersToolStripMenuItem] = GlobalRights.Users,                              // Глобальные  пользователи
+                [ApplicationsToolStripMenuItem] = GlobalRights.Applications,                // Приложения
+                [UsersOfAppToolStripMenuItem] = GlobalRights.ApplicationUsers,              // Пользователи приложений
+
+                // Глобальные и локальные права
+                [SubjectsRightsToolStripMenuItem] = GlobalRights.RightSubjects,             // Субъекты: Глобавльные права
+                [RolesRightsToolStripMenuItem] = GlobalRights.Roles,                        // Роли: Глобавльные права
+                [ObjectsRightsToolStripMenuItem] = GlobalRights.RightObjects,               // Объекты: Глобавльные права
+                [LocalSubjectsToolStripMenuItem] = "LocalRightSubjects",                    // Субъекты: Локальные права
+                [LocalRolesToolStripMenuItem] = "LocalRightRoles",                          // Роли: Локальные права
+                [LocalObjectsToolStripMenuItem] = "LocalRightObjects",                      // Объекты: Локальные права
+
+                // Контракты и типы документов
+                [AllContrtactsToolStripMenuItemAllContrtacts] = GrpcWinForms.Controls.PermissionManager.Rights.CodeOf("Contracts"),
+                [типыКонтрактовToolStripMenuItem] = DocumentTypesForm.Right,
+                [WhDocumentTypesToolStripMenuItem] = DocumentTypesForm.Right,
+                [DocumentTypesToolStripMenuItem] = DocumentTypesForm.Right,
+
+                // Складские операции
+                [WhStockToolStripMenuItem] = "WhStock"                                      // Складские операции ?
+            };
+            AddDocumentLists(StockOperationsToolStripMenuItem, codes);
+            return codes;
+        }
+
+        private static void AddDocumentLists(ToolStripMenuItem group, Dictionary<ToolStripMenuItem, string> codes)
+        {
+            foreach (ToolStripMenuItem item in group.DropDownItems.OfType<ToolStripMenuItem>())
+            {
+                if (item.Tag is string type) codes[item] = GrpcWinForms.Controls.PermissionManager.Rights.CodeOf(type);
+                AddDocumentLists(item, codes);
+            }
+        }
+
+        /// <summary>
+        /// Закрывает пункты меню, формы которых пользователю недоступны. Права читаются один раз, при входе.
+        /// Не прочитались — меню остаётся открытым: форма всё равно проверяет право при открытии.
+        /// </summary>
+        private async Task ApplyMenuRightsAsync()
+        {
+            try
+            {
+                Dictionary<ToolStripMenuItem, string> codes = MenuRights();
+                IReadOnlyDictionary<string, int> rights =
+                    await GrpcWinForms.Controls.PermissionManager.Rights.GetAsync(codes.Values);
+                if (IsDisposed) return;
+
+                foreach ((ToolStripMenuItem item, string code) in codes)
+                    item.Enabled = !rights.TryGetValue(code, out int right)
+                        || right >= GrpcWinForms.Controls.PermissionManager.Rights.View;
+                foreach (ToolStripMenuItem group in menuStrip1.Items.OfType<ToolStripMenuItem>()) CloseEmptyGroups(group);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Права меню не прочитаны: " + ex.Message);
+            }
+        }
+
+        /// <summary>Группа недоступна, если недоступны все её пункты.</summary>
+        private static void CloseEmptyGroups(ToolStripMenuItem group)
+        {
+            List<ToolStripMenuItem> items = group.DropDownItems.OfType<ToolStripMenuItem>().ToList();
+            if (items.Count == 0) return;
+            foreach (ToolStripMenuItem item in items) CloseEmptyGroups(item);
+            group.Enabled = items.Any(item => item.Enabled);
+        }
+
+        #endregion
+
         private async void MainForm_Load(object sender, EventArgs e)
         {
+            using (Utils.Busy(this)) await ApplyMenuRightsAsync();
+
             try
             {
                 GrpcWinForms.Controls.PermissionManager.GlobalConfig.Enabled = true;
@@ -99,7 +197,7 @@ namespace GrpcWinForms.Forms
                 if (child is CurrenciesForm) { child.Activate(); return; }
             }
             var f = new CurrenciesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Currencies);
         }
 
         private void UnitsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -109,7 +207,7 @@ namespace GrpcWinForms.Forms
                 if (child is UnitsForm) { child.Activate(); return; }
             }
             var f = new UnitsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Units);
 
         }
 
@@ -120,7 +218,7 @@ namespace GrpcWinForms.Forms
                 if (child is ApplicationsForm) { child.Activate(); return; }
             }
             var f = new ApplicationsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Applications);
 
         }
 
@@ -131,7 +229,7 @@ namespace GrpcWinForms.Forms
                 if (child is ContragentsForm) { child.Activate(); return; }
             }
             var f = new ContragentsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Contragents);
 
         }
 
@@ -147,7 +245,7 @@ namespace GrpcWinForms.Forms
                 if (child is RatesForm) { child.Activate(); return; }
             }
             var f = new RatesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.CurrencyRates);
         }
 
         private void ProductsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -157,7 +255,7 @@ namespace GrpcWinForms.Forms
                 if (child is ProductsForm) { child.Activate(); return; }
             }
             var f = new ProductsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Products);
         }
 
         private void UsersOfAppToolStripMenuItem_Click(object sender, EventArgs e)
@@ -167,7 +265,7 @@ namespace GrpcWinForms.Forms
                 if (child is UsersAppForm) { child.Activate(); return; }
             }
             var f = new UsersAppForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.ApplicationUsers);
         }
 
         private void тестоваяФормаToolStripMenuItem_Click(object sender, EventArgs e)
@@ -188,7 +286,7 @@ namespace GrpcWinForms.Forms
                 if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
             var f = new DocumentTypesForm { MdiParent = this, HeadCode = headCode };
-            f.Show();
+            f.ShowWithPermission(DocumentTypesForm.Right);
         }
 
         private void ContractTypesToolStripMenuItem_Click(object sender, EventArgs e)
@@ -199,7 +297,7 @@ namespace GrpcWinForms.Forms
                 if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
             var f = new DocumentTypesForm { MdiParent = this, HeadCode = "Contracts" };
-            f.Show();
+            f.ShowWithPermission(DocumentTypesForm.Right);
 
         }
 
@@ -210,7 +308,7 @@ namespace GrpcWinForms.Forms
                 if (child is DepartamentsForm) { child.Activate(); return; }
             }
             var f = new DepartamentsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Departments);
         }
 
         private void OurCompanyToolStripMenuItem_Click(object sender, EventArgs e)
@@ -220,7 +318,7 @@ namespace GrpcWinForms.Forms
                 if (child is OurCompaniesForm) { child.Activate(); return; }
             }
             var f = new OurCompaniesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.OurCompanies);
 
         }
 
@@ -231,7 +329,7 @@ namespace GrpcWinForms.Forms
                 if (child is BanksForm) { child.Activate(); return; }
             }
             var f = new BanksForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Banks);
 
         }
 
@@ -242,7 +340,7 @@ namespace GrpcWinForms.Forms
                 if (child is EmployeesForm) { child.Activate(); return; }
             }
             var f = new EmployeesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Employees);
         }
 
         private void UsersToolStripMenuItem_Click(object sender, EventArgs e)
@@ -252,7 +350,7 @@ namespace GrpcWinForms.Forms
                 if (child is UsersForm) { child.Activate(); return; }
             }
             var f = new UsersForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Users);
         }
 
         private void ContragentsShortToolStripMenuItem_Click(object sender, EventArgs e)
@@ -262,7 +360,7 @@ namespace GrpcWinForms.Forms
                 if (child is ContragentsShortForm) { child.Activate(); return; }
             }
             var f = new ContragentsShortForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Contragents);
 
         }
 
@@ -273,7 +371,7 @@ namespace GrpcWinForms.Forms
                 if (child is SalePurchaseTypesForm) { child.Activate(); return; }
             }
             var f = new SalePurchaseTypesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.SalePurchaseTypes);
 
         }
 
@@ -284,7 +382,7 @@ namespace GrpcWinForms.Forms
                 if (child is SalePurchaseRatesForm) { child.Activate(); return; }
             }
             var f = new SalePurchaseRatesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.SalePurchaseRates);
         }
 
         private void AllContrtactsToolStripMenuItem_Click(object sender, EventArgs e)
@@ -294,7 +392,7 @@ namespace GrpcWinForms.Forms
                 if (child is ContractsForm) { child.Activate(); return; }
             }
             var f = new ContractsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GrpcWinForms.Controls.PermissionManager.Rights.CodeOf("Contracts"));
 
         }
 
@@ -306,7 +404,7 @@ namespace GrpcWinForms.Forms
                 if (child is DocumentTypesForm && ((DocumentTypesForm)child).HeadCode == headCode) { child.Activate(); return; }
             }
             var f = new DocumentTypesForm { MdiParent = this, HeadCode = "WhDocuments" };
-            f.Show();
+            f.ShowWithPermission(DocumentTypesForm.Right);
 
         }
 
@@ -332,7 +430,7 @@ namespace GrpcWinForms.Forms
                 if (child is Objects.Locations.Views.LocationsForm) { child.Activate(); return; }
             }
             var f = new Objects.Locations.Views.LocationsForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Locations);
 
         }
 
@@ -343,29 +441,69 @@ namespace GrpcWinForms.Forms
                 if (child is Objects.Locations.Views.WarehousesForm) { child.Activate(); return; }
             }
             var f = new Objects.Locations.Views.WarehousesForm { MdiParent = this };
-            f.Show();
+            f.ShowWithPermission(GlobalRights.Warehouses);
         }
 
         private void LocalObjectsToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
             {
-                if (child is RightObjectsManagerForm) { child.Activate(); return; }
+                if (child is RightObjectsManagerForm { Scope.IsGlobal: false }) { child.Activate(); return; }
             }
-            var f = new RightObjectsManagerForm("LocalRightObjects") { MdiParent = this };
-            f.ShowWithPermission();
+            var f = new RightObjectsManagerForm("LocalRightObjects", GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Local) { MdiParent = this };
+            f.ShowWithPermission("LocalRightObjects");
 
         }
 
+
+        private void LocalSubjectsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is SubjectsManagerForm { Scope.IsGlobal: false }) { child.Activate(); return; }
+            }
+            var f = new SubjectsManagerForm("LocalRightSubjects", GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Local) { MdiParent = this };
+            f.ShowWithPermission("LocalRightSubjects");
+        }
 
         private void LocalRolesToolStripMenuItem_Click(object sender, EventArgs e)
         {
             foreach (Form child in MdiChildren)
             {
-                if (child is RolesManagerForm) { child.Activate(); return; }
+                if (child is RolesManagerForm { Scope.IsGlobal: false }) { child.Activate(); return; }
             }
-            var f = new RolesManagerForm("LocalRightRoles") { MdiParent = this };
-            f.ShowWithPermission();
+            var f = new RolesManagerForm("LocalRightRoles", GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Local) { MdiParent = this };
+            f.ShowWithPermission("LocalRightRoles");
+        }
+
+        private void ObjectsRightsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is RightObjectsManagerForm { Scope.IsGlobal: true }) { child.Activate(); return; }
+            }
+            var f = new RightObjectsManagerForm(GlobalRights.RightObjects, GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Global) { MdiParent = this };
+            f.ShowWithPermission(GlobalRights.RightObjects);
+        }
+
+        private void SubjectsRightsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is SubjectsManagerForm { Scope.IsGlobal: true }) { child.Activate(); return; }
+            }
+            var f = new SubjectsManagerForm(GlobalRights.RightSubjects, GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Global) { MdiParent = this };
+            f.ShowWithPermission(GlobalRights.RightSubjects);
+        }
+
+        private void RolesRightsToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            foreach (Form child in MdiChildren)
+            {
+                if (child is RolesManagerForm { Scope.IsGlobal: true }) { child.Activate(); return; }
+            }
+            var f = new RolesManagerForm(GlobalRights.Roles, GrpcWinForms.Controls.UserPermissionsUI.Models.RightsScope.Global) { MdiParent = this };
+            f.ShowWithPermission(GlobalRights.Roles);
         }
 
         /// <summary>
@@ -390,7 +528,7 @@ namespace GrpcWinForms.Forms
                 Text = item.Text,
                 MdiParent = this
             };
-            f.ShowWithPermission();
+            f.ShowWithPermission(GrpcWinForms.Controls.PermissionManager.Rights.CodeOf(code));
         }
 
         private void WhStockToolStripMenuItem_Click(object sender, EventArgs e)
@@ -400,7 +538,7 @@ namespace GrpcWinForms.Forms
                 if (child is WhStockForm) { child.Activate(); return; }
             }
             var f = new WhStockForm { MdiParent = this };
-            f.ShowWithPermission();
+            f.ShowWithPermission("WhStock");
         }
 
         private void TestFormToolStripMenuItem_Click(object sender, EventArgs e)
@@ -410,7 +548,7 @@ namespace GrpcWinForms.Forms
                 if (child is InventoryActForm_New) { child.Activate(); return; }
             }
             var f = new InventoryActForm_New() { MdiParent = this };
-            f.ShowWithPermission();
+            f.Show();
         }
     }
 }

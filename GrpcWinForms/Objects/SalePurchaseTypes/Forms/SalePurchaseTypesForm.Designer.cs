@@ -42,6 +42,8 @@
             toolStripButtonDelete = new ToolStripButton();
             toolStripButtonRefresh = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
+            toolStripButtonApprove = new ToolStripButton();
+            toolStripButtonChecked = new ToolStripButton();
             panel1 = new Panel();
             c1SplitContainer1 = new C1.Win.SplitContainer.C1SplitContainer();
             c1SplitterPanel2 = new C1.Win.SplitContainer.C1SplitterPanel();
@@ -97,13 +99,14 @@
             gridSalePurchaseTypes.SortingType = SmartLib.SortingType.Descending;
             gridSalePurchaseTypes.StyleInfo = resources.GetString("gridSalePurchaseTypes.StyleInfo");
             gridSalePurchaseTypes.TabIndex = 3;
+            gridSalePurchaseTypes.DoubleClick += gridSalePurchaseTypes_DoubleClick;
             gridSalePurchaseTypes.RowColChange += gridSalePurchaseTypes_RowColChange;
             gridSalePurchaseTypes.GetUnboundValue += gridSalePurchaseTypes_GetUnboundValue;
             // 
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1 });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonApprove, toolStripButtonChecked });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(567, 31);
@@ -138,6 +141,7 @@
             toolStripButtonEdit.Name = "toolStripButtonEdit";
             toolStripButtonEdit.Size = new Size(28, 28);
             toolStripButtonEdit.Text = "Редактировать";
+            toolStripButtonEdit.Click += toolStripButtonEdit_Click;
             // 
             // toolStripButtonDelete
             // 
@@ -157,11 +161,32 @@
             toolStripButtonRefresh.Name = "toolStripButtonRefresh";
             toolStripButtonRefresh.Size = new Size(89, 28);
             toolStripButtonRefresh.Text = "Обновить";
+            toolStripButtonRefresh.Click += toolStripButtonRefresh_Click;
             // 
             // toolStripSeparator1
             // 
             toolStripSeparator1.Name = "toolStripSeparator1";
             toolStripSeparator1.Size = new Size(6, 31);
+            // 
+            // toolStripButtonApprove
+            // 
+            toolStripButtonApprove.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonApprove.Image = Properties.Resources.icons8_checkmark_50;
+            toolStripButtonApprove.ImageTransparentColor = Color.Magenta;
+            toolStripButtonApprove.Name = "toolStripButtonApprove";
+            toolStripButtonApprove.Size = new Size(28, 28);
+            toolStripButtonApprove.Text = "Утвердить";
+            toolStripButtonApprove.ToolTipText = "Утвердить.\r\nСнять утверждение - с Ctrl";
+            // 
+            // toolStripButtonChecked
+            // 
+            toolStripButtonChecked.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonChecked.Image = Properties.Resources.icons8_plus_50;
+            toolStripButtonChecked.ImageTransparentColor = Color.Magenta;
+            toolStripButtonChecked.Name = "toolStripButtonChecked";
+            toolStripButtonChecked.Size = new Size(28, 28);
+            toolStripButtonChecked.Text = "Проверить";
+            toolStripButtonChecked.ToolTipText = "Проверить.\r\nСнять проверку - с Ctrl";
             // 
             // panel1
             // 
@@ -237,6 +262,7 @@
             toolStripButton2.Name = "toolStripButton2";
             toolStripButton2.Size = new Size(28, 28);
             toolStripButton2.Text = "Новый";
+            toolStripButton2.Click += toolStripButton2_Click;
             // 
             // toolStripButton3
             // 
@@ -251,6 +277,7 @@
             // toolStripButton4
             // 
             toolStripButton4.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButton4.Enabled = false;
             toolStripButton4.Image = Properties.Resources.icons8_редактирование_файла_50;
             toolStripButton4.ImageTransparentColor = Color.Magenta;
             toolStripButton4.Name = "toolStripButton4";
@@ -265,6 +292,7 @@
             toolStripButton5.Name = "toolStripButton5";
             toolStripButton5.Size = new Size(28, 28);
             toolStripButton5.Text = "Удалить";
+            toolStripButton5.Click += toolStripButton5_Click;
             // 
             // toolStripButton6
             // 
@@ -274,6 +302,7 @@
             toolStripButton6.Name = "toolStripButton6";
             toolStripButton6.Size = new Size(89, 28);
             toolStripButton6.Text = "Обновить";
+            toolStripButton6.Click += toolStripButton6_Click;
             // 
             // toolStripSeparator2
             // 
@@ -328,6 +357,8 @@
         private ToolStripButton toolStripButtonDelete;
         private ToolStripButton toolStripButtonRefresh;
         private ToolStripSeparator toolStripSeparator1;
+        private ToolStripButton toolStripButtonApprove;
+        private ToolStripButton toolStripButtonChecked;
         private Panel panel1;
         private C1.Win.SplitContainer.C1SplitContainer c1SplitContainer1;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel1;

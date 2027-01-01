@@ -23,10 +23,12 @@ BEGIN
 -- Вид документа меняется только у типа в корне и переходит на всё
 -- поддерево; если в поддереве есть документы — ошибка (DocType__SetKind).
 -- У подчинённого типа p_doc_kind не учитывается (вид наследуется).
+-- Проверенный или утверждённый тип не меняется (DocType__Changed).
+-- p_approved_* не учитываются: утверждение — только DocType_SetState.
 -- При смене названия пересчитывает Parents у всего поддерева.
 -- Ссылочные параметры со значением 0 и пустые строки записываются как NULL.
 -- Результат: одна строка — тип (t.*, ParentName).
--- Зависит от: DocType__RebuildSubtree, DocType__SetKind
+-- Зависит от: DocType__RebuildSubtree, DocType__SetKind, DocType__Changed
 -- Используется: DocumentTypeRepository.UpdateDocumentTypeAsync
 -- =====================================================================
   DECLARE v_old_name VARCHAR(500);
@@ -51,6 +53,7 @@ BEGIN
   IF v_found = 0 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Тип документа не найден';
   END IF;
+  CALL hubtrade.DocType__Changed(p_id);
 
   UPDATE hubtrade.documenttypes
      SET DocumentType_Name       = TRIM(p_name),
@@ -63,10 +66,7 @@ BEGIN
          ViewMaster              = NULLIF(TRIM(p_view_master), ''),
          ViewDetail              = NULLIF(TRIM(p_view_detail), ''),
          DocumentType_IsDefault  = COALESCE(p_is_default, 0),
-         IsContract              = COALESCE(p_is_contract, 0),
-         Approved_UserId         = NULLIF(p_approved_user_id, 0),
-         Approved_By             = NULLIF(TRIM(p_approved_by), ''),
-         Approved_Date           = p_approved_date
+         IsContract              = COALESCE(p_is_contract, 0)
    WHERE DocumentType_Id = p_id;
 
   IF v_parent IS NULL THEN

@@ -103,7 +103,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         private void gridMatrix_MouseClick(object? sender, MouseEventArgs e)
         {
-            if (e.Button != MouseButtons.Left) return;
+            if (e.Button != MouseButtons.Left || ViewOnly) return;
 
             HitTestInfo hit = gridMatrix.HitTest(e.Location);
             int r = hit.Row, c = hit.Column;

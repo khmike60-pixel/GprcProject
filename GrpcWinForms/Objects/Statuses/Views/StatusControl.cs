@@ -7,7 +7,7 @@ namespace GrpcWinForms.Objects.Statuses.Views
     ///   lNameStatus — наименование статуса в представлении; текущий статус — жирным.
     ///   chkSelected — статус пройден или выбран как новый. Text — аббревиатура того, кто перевёл
     ///       (у выбранного сейчас — текущего пользователя).
-    ///   dtSelected  — дата статуса. Редактируется только у выбранного нового статуса.
+    ///   dtSelected  — дата и время статуса (у черновика — только дата). Редактируется только у выбранного нового статуса.
     ///   dtAuditInfo — когда реально записан переход (create_at), только чтение. Подсказка — кто, система, причина.
     /// Состояние задаёт Bind (из StatusFormModel); действия пользователя — события CheckChanged / DateChanged.
     /// Наименование статуса видно всегда (сам контрол не отключается).
@@ -56,6 +56,10 @@ namespace GrpcWinForms.Objects.Statuses.Views
                 chkSelected.Enabled = row.CheckEnabled;
 
                 boundDate = row.Date;
+                // Дата черновика — дата документа, времени у неё нет
+                dtSelected.DisplayFormat.FormatType = row.Code == "DRAFT"
+                    ? C1.Win.Input.FormatType.ShortDate
+                    : C1.Win.Input.FormatType.ShortDateShortTime;
                 dtSelected.Value = row.Date.HasValue ? row.Date.Value : DBNull.Value;
                 dtSelected.ReadOnly = !row.DateEditable;
 

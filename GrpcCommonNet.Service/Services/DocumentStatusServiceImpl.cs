@@ -129,6 +129,23 @@ namespace GrpcCommonNet.Service.Services
             }
         }
 
+        public override async Task<TransferDocumentStatusesResponse> TransferDocumentStatuses(TransferDocumentStatusesRequest request, ServerCallContext context)
+        {
+            LogCall(nameof(TransferDocumentStatuses), request, context);
+
+            try
+            {
+                var response = new TransferDocumentStatusesResponse { Result = new Result { Status = Status.Ok } };
+                response.Items.AddRange(await _repo.TransferAsync(request.FromTypeId, request.ToTypeIds, request.WithNames));
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, ex.Message);
+                return new TransferDocumentStatusesResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+            }
+        }
+
         public override async Task<DocumentStatusInfoResponse> GetDocumentStatusInfo(DocumentStatusRequest request, ServerCallContext context)
         {
             LogCall(nameof(GetDocumentStatusInfo), request, context);

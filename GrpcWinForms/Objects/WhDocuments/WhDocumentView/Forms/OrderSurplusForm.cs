@@ -107,6 +107,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
 
+        public bool RevertStatusEnabled { set => btnRevertStatus.Enabled = value; }
+
         public void ShowStatus(string text, string toolTip)
         {
             btnStatusesToolStrip.Text = text;

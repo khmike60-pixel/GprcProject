@@ -44,6 +44,7 @@ message RightObject {
 	string code = 6;
 	bool is_group = 7;
 	bool check_and_approve_enable = 8;
+	bool is_action = 9;					// Действие: разрешено (EDIT) или нет (NONE)
 }
 
 message Role {
@@ -71,6 +72,24 @@ message Subject {
 	int32 id = 1;
 	Common.User user = 2;
 	bool is_admin = 3;
+	int32 location_id = 4;				// Склад, город, регион или страна; 0 — любой склад
+	string location_name = 5;			// Полное наименование места
+	int32 our_company_id = 6;			// Своя организация; 0 — любая
+	string our_company_name = 7;
+	string role_names = 8;				// Роли через запятую (только чтение)
+}
+
+// Роль и назначена ли она субъекту
+message SubjectRole {
+	Role role = 1;
+	bool is_assigned = 2;
+}
+
+// Элемент списка выбора в форме субъекта
+message SubjectSource {
+	int32 id = 1;
+	string name = 2;
+	string note = 3;
 }
 
 message RightValueValue {

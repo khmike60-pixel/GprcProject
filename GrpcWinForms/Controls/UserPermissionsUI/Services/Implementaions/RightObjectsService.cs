@@ -14,346 +14,134 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Services.Implementaions
 {
     public class RightObjectsService : IRightObjectsService
     {
-        //private IMapper<DataRow, RightObjectTreeModel> _rightObjectTreeMapper;
         private readonly PermissionDbSources _dbSources = new()
         {
             LocalDbName = "hubtrade",
             GlobalDbName = "global_db"
         };
-        private readonly string _sourceDbName;
         private readonly DbType _typeSource;
 
-        private readonly string _proc_GetRightObjects = "GetRightObjects";
-        private readonly string _proc_AddRightObject = "AddRightObject";
-        private readonly string _proc_EditRightObject = "EditRightObject";
-        private readonly string _proc_DeleteRightObject = "DeleteRightObject";
-        private readonly string _proc_MoveRightObject = "MoveRightObject";
-
-        private readonly string _func_IsRightObjectNameExists = "IsRightObjectNameExists";
-        private readonly string _func_IsRightObjectCodeExists = "IsRightObjectCodeExists";
-        private readonly string _func_IsRightObjectHasForeignKey = "IsRightObjectHasForeignKey";
-        private readonly string _func_IsRightObjectHasChilds = "IsRightObjectHasChilds";
-
-        public RightObjectsService(string sourceDbName)
+        public RightObjectsService(RightsScope scope)
         {
-            _sourceDbName = sourceDbName;
-            //_rightObjectTreeMapper = new RightObjectTreeModelMapper();
+            _typeSource = scope.IsGlobal ? DbType.DbGlobal : DbType.DbLocal;
         }
 
-        public RightObjectsService(DbType source)
+        public async Task<List<RightObjectTreeModel>> GetAsync()
         {
-            _typeSource = source;
-            //_rightObjectTreeMapper = new RightObjectTreeModelMapper();
+            GetRightObjectsRequest request = new() { DbSources = _dbSources, DbType = _typeSource };
+            GetRightObjectsResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.GetRightObjectsAsync(request));
+            Check(response.Result);
+            return response.RightObjects.Select(ToRightObjectTreeModel).ToList();
         }
 
-
-        /// <summary> Возвращает список объектов прав. </summary>
-        public IEnumerable<RightObjectTreeModel> Get()
+        public async Task<RightObjectTreeModel> AddAsync(int parentId)
         {
-            return GetAsync().Result;
-        }
-
-        public async Task<IEnumerable<RightObjectTreeModel>> GetAsync()
-        {
-            try
+            RightObjectRequest request = new()
             {
-                GetRightObjectsRequest request = new GetRightObjectsRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource
-                };
-
-                GetRightObjectsResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.GetRightObjectsAsync(request));
-
-
-                if (response == null || response.RightObjects == null) 
-                    return new List<RightObjectTreeModel>();
-
-                return response.RightObjects.AsEnumerable().Select(r => ToRightObjectTreeModel(r));
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return new List<RightObjectTreeModel>();
-            }
-        }
-
-        /// <summary> Добавляет новый объект права. </summary>
-        public RightObjectTreeModel Add(int parentId)
-        {
-            return AddAsync(parentId).GetAwaiter().GetResult();
-        }
-
-        private async Task<RightObjectTreeModel> AddAsync(int parentId)
-        {
-            try
-            {
-                RightObject newRightObject = new RightObject()
+                DbSources = _dbSources,
+                DbType = _typeSource,
+                RightObject = new RightObject()
                 {
                     Parent = new() { Id = parentId },
-                    Name = (await GenerateUniqueName()),
-                    Code = (await GenerateUniqueCode())
-                };
-                RightObjectRequest request = new RightObjectRequest()
-                {
-                    DbSources = _dbSources,
-                    RightObject = newRightObject,
-                    DbType = _typeSource
-                };
-
-                RightObjectResponse response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.Permission.AddRightObjectAsync(request));
-                if (response == null || response.RightObject == null) return new RightObjectTreeModel();
-                return ToRightObjectTreeModel(response.RightObject);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return new RightObjectTreeModel();
-            }
-
+                    Name = await GenerateUniqueAsync("Новое имя", IsNameExistsAsync),
+                    Code = await GenerateUniqueAsync("New code", IsCodeExistsAsync)
+                }
+            };
+            RightObjectResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.AddRightObjectAsync(request));
+            Check(response.Result);
+            return ToRightObjectTreeModel(response.RightObject);
         }
 
-        /// <summary> Редактирование объекта права. </summary>
-        public void Edit(RightObjectTreeModel model)
+        public async Task EditAsync(RightObjectTreeModel model)
         {
-            EditAsync(model).GetAwaiter().GetResult();
-        }
-
-        private async Task EditAsync(RightObjectTreeModel model)
-        {
-            try
+            RightObjectRequest request = new()
             {
-                RightObject newRightObject = new RightObject()
+                DbSources = _dbSources,
+                DbType = _typeSource,
+                RightObject = new RightObject()
                 {
                     Id = model.Id,
                     Parent = new() { Id = model.ParentId },
                     Name = model.Name,
                     Code = model.Code,
                     CheckAndApproveEnable = model.CheckAndApproveEnable
-                };
-                RightObjectRequest request = new RightObjectRequest()
-                {
-                    DbSources = _dbSources,
-                    RightObject = newRightObject,
-                    DbType = _typeSource
-                };
-
-                RightObjectResponse response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.Permission.EditRightObjectAsync(request));
-                return;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-            }
+                }
+            };
+            RightObjectResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.EditRightObjectAsync(request));
+            Check(response.Result);
         }
 
-        /// <summary> Удаление объекта права. </summary>
-        public void Delete(RightObjectTreeModel model)
+        public async Task DeleteAsync(int id)
         {
-            DeleteAsync(model).GetAwaiter().GetResult();
+            DeleteRightObjectRequest request = new() { DbSources = _dbSources, DbType = _typeSource, Id = id };
+            DeleteRightObjectResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.DeleteRightObjectAsync(request));
+            Check(response.Result);
         }
 
-        private async Task DeleteAsync(RightObjectTreeModel model)
+        public async Task MoveAsync(int id, int parentId)
         {
-            try
+            MoveRightObjectRequest request = new()
             {
-                DeleteRightObjectRequest request = new DeleteRightObjectRequest()
-                {
-                    DbSources = _dbSources,
-                    Id = model.Id,
-                    DbType = _typeSource
-                };
-                DeleteRightObjectResponse response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.Permission.DeleteRightObjectAsync(request));
-                return;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-            }
+                DbSources = _dbSources,
+                DbType = _typeSource,
+                Id = id,
+                ParentId = parentId
+            };
+            BoolResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.MoveRightObjectAsync(request));
+            Check(response.Result);
         }
 
-        /// <summary> Перемешение объекта по иерархии. </summary>
-        /// <param name="model">Перемещаемый объект.</param>
-        /// <param name="parentModel">Родительский объект. NULL если нужно переместить в корень.</param>
-        public void Move(RightObjectTreeModel model, RightObjectTreeModel parentModel)
+        private async Task<bool> IsNameExistsAsync(string name)
         {
-            MoveAsync(model, parentModel).GetAwaiter().GetResult();
+            IsRightObjectNameExistsRequest request = new()
+            {
+                DbSources = _dbSources,
+                DbType = _typeSource,
+                Name = name,
+                ExcludeId = -1
+            };
+            BoolResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.IsRightObjectNameExistsAsync(request));
+            Check(response.Result);
+            return response.Response;
         }
 
-        private async Task MoveAsync(RightObjectTreeModel model, RightObjectTreeModel parentModel)
+        private async Task<bool> IsCodeExistsAsync(string code)
         {
-            try
+            IsRightObjectCodeExistsRequest request = new()
             {
-                MoveRightObjectRequest request = new MoveRightObjectRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource,
-                    Id = model.Id,
-                    ParentId = parentModel.Id
-                };
-
-                BoolResponse response = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.Permission.MoveRightObjectAsync(request));
-                if (response == null) throw new ApplicationException();
-                return;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-            }
+                DbSources = _dbSources,
+                DbType = _typeSource,
+                Code = code,
+                ExcludeId = -1
+            };
+            BoolResponse response = await GrpcRetry.CallAsync(() =>
+                GrpcClients.GrpcClients.Permission.IsRightObjectCodeExistsAsync(request));
+            Check(response.Result);
+            return response.Response;
         }
 
-        /// <summary>
-        /// Возвразает true если имя уже существует.
-        /// </summary>
-        /// <param name="name">Имя для проверки.</param>
-        /// <param name="excludeId">Необязательный параметр, указывающий идентификатор записи для исключения проверки.</param>
-        public bool IsNameExists(string name, int excludeId = -1)
+        /// <summary>Первое свободное «префикс N».</summary>
+        private static async Task<string> GenerateUniqueAsync(string prefix, Func<string, Task<bool>> exists)
         {
-            return IsNameExistsAsync(name, excludeId).GetAwaiter().GetResult();
+            for (int number = 1; number < 2048; number++)
+            {
+                string value = $"{prefix} {number}";
+                if (!await exists(value)) return value;
+            }
+            throw new InvalidOperationException($"Нет свободного значения «{prefix} N»");
         }
 
-        private async Task<bool> IsNameExistsAsync(string name, int excludeId = -1)
+        /// <summary>Ошибка сервера — исключение с его текстом. Пустой результат тоже ошибка.</summary>
+        private static void Check(Result? result)
         {
-            try
-            {
-                IsRightObjectNameExistsRequest request = new IsRightObjectNameExistsRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource,
-                    Name = name,
-                    ExcludeId = excludeId
-                };
-                BoolResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.IsRightObjectNameExistsAsync(request));
-                return response.Response;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Возвразает true если код уже существует.
-        /// </summary>
-        /// <param name="name">Имя для проверки.</param>
-        /// <param name="excludeId">Необязательный параметр, указывающий идентификатор записи для исключения проверки.</param>
-        public bool IsCodeExists(string code, int excludeId = -1)
-        {
-            return IsCodeExistsAsync(code, excludeId).GetAwaiter().GetResult();
-        }
-
-        private async Task<bool> IsCodeExistsAsync(string code, int excludeId = -1)
-        {
-            try
-            {
-                IsRightObjectCodeExistsRequest request = new IsRightObjectCodeExistsRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource,
-                    Code = code,
-                    ExcludeId = excludeId
-                };
-                BoolResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.IsRightObjectCodeExistsAsync(request));
-                return (bool)response.Response;
-
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Возвращает true если на объект права ссылаются внешние ключи.
-        /// </summary>
-        public bool HasForeignKey(int id)
-        {
-            return HasForeignKeyAsync(id).GetAwaiter().GetResult();
-        }
-
-        private async Task<bool> HasForeignKeyAsync(int id)
-        {
-            try
-            {
-                IsRightObjectHasForeignKeyRequest request = new IsRightObjectHasForeignKeyRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource,
-                    Id = id
-                };
-                BoolResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.IsRightObjectHasForeignKeyAsync(request));
-                return (bool)response.Response;
-
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return true;
-            }
-        }
-
-        /// <summary>
-        /// Возвращает true если объект имеет детей.
-        /// </summary>
-        public bool HasChilds(int id)
-        {
-            return HasChildsAsync(id).GetAwaiter().GetResult();
-        }
-
-        private async Task<bool> HasChildsAsync(int id)
-        {
-            try
-            {
-                IsRightObjectHasChildsRequest request = new IsRightObjectHasChildsRequest()
-                {
-                    DbSources = _dbSources,
-                    DbType = _typeSource,
-                    Id = id
-                };
-                BoolResponse response = await GrpcRetry.CallAsync(() =>
-                    GrpcClients.GrpcClients.Permission.IsRightObjectHasChildsAsync(request));
-                return (bool)response.Response;
-
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Ошибка: {ex.Message}");
-                return true;
-            }
-        }
-
-        private async Task<string> GenerateUniqueName()
-        {
-            for (int cx = 1; cx < 2048; cx++)
-            {
-                string roleName = $"Новое имя {cx}";
-                if (!(await IsNameExistsAsync(roleName)))
-                    return roleName;
-            }
-
-            return String.Empty;
-        }
-
-        private async Task<string> GenerateUniqueCode()
-        {
-            for (int cx = 1; cx < 2048; cx++)
-            {
-                string roleName = $"New code {cx}";
-                if (!(await IsCodeExistsAsync(roleName)))
-                    return roleName;
-            }
-
-            return String.Empty;
+            if (result == null) throw new InvalidOperationException("Сервер не вернул результат операции. Обновите сервер.");
+            if (result.Status != Status.Ok) throw new InvalidOperationException(result.Message);
         }
 
         private RightObjectTreeModel ToRightObjectTreeModel(RightObject r)

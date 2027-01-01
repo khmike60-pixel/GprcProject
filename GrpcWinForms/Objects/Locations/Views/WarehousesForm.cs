@@ -1,4 +1,5 @@
-﻿using C1.Win.FlexGrid;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Locations.Models;
@@ -22,6 +23,17 @@ namespace GrpcWinForms.Objects.Locations.Views
         private int selectWarehouseId;   // склад, который выбрать после перестроения дерева
         private int selectPlaceId;       // место, которое выбрать после перестроения дерева
         private Location? currentWarehouse;
+
+        protected override string? RightCode => GlobalRights.Warehouses;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            btnWhNew.Enabled = canEdit;
+            btnWhDelete.Enabled = canEdit;
+            btnWhMerge.Enabled = canEdit;
+            SetPlacesEnabled(currentWarehouse != null);
+        }
 
         public WarehousesForm()
         {
@@ -170,7 +182,8 @@ namespace GrpcWinForms.Objects.Locations.Views
                 Text = "Склад",
                 ParentText = city,
                 ItemName = warehouse.Name,
-                ItemCode = warehouse.Code
+                ItemCode = warehouse.Code,
+                ViewOnly = !CanEdit
             };
             if (form.ShowDialog(this) != DialogResult.OK) return;
             if (form.ItemName == warehouse.Name && form.ItemCode == warehouse.Code) return;
@@ -286,6 +299,8 @@ namespace GrpcWinForms.Objects.Locations.Views
         private void SetPlacesEnabled(bool enabled)
         {
             foreach (ToolStripItem item in tsPlaces.Items) item.Enabled = enabled;
+            if (CanEdit) return;
+            btnPlNew.Enabled = btnPlDelete.Enabled = btnPlMove.Enabled = btnPlMerge.Enabled = false;
         }
 
         /// <summary>Новое место в текущую строку: в склад (верхняя строка) или в выбранное место.</summary>
@@ -335,7 +350,8 @@ namespace GrpcWinForms.Objects.Locations.Views
                 Text = "Место хранения",
                 ParentText = parentText,
                 ItemName = place.Name,
-                ItemCode = place.Code
+                ItemCode = place.Code,
+                ViewOnly = !CanEdit
             };
             if (form.ShowDialog(this) != DialogResult.OK) return;
             if (form.ItemName == place.Name && form.ItemCode == place.Code) return;
@@ -614,11 +630,7 @@ namespace GrpcWinForms.Objects.Locations.Views
             return false;
         }
 
-        private static bool IsDataRowUnderMouse(SmartGrid grid)
-        {
-            HitTestInfo hit = grid.HitTest(grid.PointToClient(Control.MousePosition));
-            return hit.Row >= grid.Rows.Fixed;
-        }
+        private static bool IsDataRowUnderMouse(SmartGrid grid) => grid.ItemAt<object>(grid.MouseRow) != null;
 
         /// <summary>Пункты «Уровень 1..N» по глубине дерева.</summary>
         private static void FillLevels(SmartGrid grid, ToolStripSplitButton button)

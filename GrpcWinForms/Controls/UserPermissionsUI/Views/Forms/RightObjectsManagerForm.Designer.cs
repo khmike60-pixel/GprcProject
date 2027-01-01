@@ -43,6 +43,8 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             DeleteObjectRight = new ToolStripButton();
             RefreshRightObjects = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
+            toolStripButtonLevels = new ToolStripSplitButton();
+            toolStripButtonPath = new ToolStripButton();
             ((System.ComponentModel.ISupportInitialize)RightObjectsGrid).BeginInit();
             toolStrip1.SuspendLayout();
             SuspendLayout();
@@ -84,16 +86,13 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             RightObjectsGrid.Tree.Column = 1;
             RightObjectsGrid.BeforeNodeMove += RightObjectsGrid_BeforeNodeMove;
             RightObjectsGrid.AfterNodeMove += RightObjectsGrid_AfterNodeMove;
-            RightObjectsGrid.SelChange += RightObjectsGrid_SelChange;
             RightObjectsGrid.BeforeEdit += RightObjectsGrid_BeforeEdit;
             RightObjectsGrid.AfterEdit += RightObjectsGrid_AfterEdit;
-            RightObjectsGrid.MouseDown += RightObjectsGrid_MouseDown;
-            RightObjectsGrid.MouseUp += RightObjectsGrid_MouseUp;
             // 
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { AddObjectRight, DeleteObjectRight, RefreshRightObjects, toolStripSeparator1 });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { AddObjectRight, DeleteObjectRight, RefreshRightObjects, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(933, 31);
@@ -137,6 +136,27 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
             toolStripSeparator1.Name = "toolStripSeparator1";
             toolStripSeparator1.Size = new Size(6, 31);
             // 
+            // toolStripButtonLevels
+            // 
+            toolStripButtonLevels.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonLevels.Image = Properties.Resources.icons8_дерево_папок_40;
+            toolStripButtonLevels.ImageTransparentColor = Color.Magenta;
+            toolStripButtonLevels.Name = "toolStripButtonLevels";
+            toolStripButtonLevels.Size = new Size(40, 28);
+            toolStripButtonLevels.Text = "Уровень группировок";
+            toolStripButtonLevels.ButtonClick += toolStripButtonLevels_ButtonClick;
+            // 
+            // toolStripButtonPath
+            // 
+            toolStripButtonPath.CheckOnClick = true;
+            toolStripButtonPath.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonPath.Image = Properties.Resources.icons8_древовидная_структура_50;
+            toolStripButtonPath.ImageTransparentColor = Color.Magenta;
+            toolStripButtonPath.Name = "toolStripButtonPath";
+            toolStripButtonPath.Size = new Size(28, 28);
+            toolStripButtonPath.Text = "Только текущая ветка";
+            toolStripButtonPath.Click += toolStripButtonPath_Click;
+            // 
             // RightObjectsManagerForm
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -165,5 +185,7 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
         private ToolStripButton DeleteObjectRight;
         private ToolStripButton RefreshRightObjects;
         private ToolStripSeparator toolStripSeparator1;
+        private ToolStripSplitButton toolStripButtonLevels;
+        private ToolStripButton toolStripButtonPath;
     }
 }

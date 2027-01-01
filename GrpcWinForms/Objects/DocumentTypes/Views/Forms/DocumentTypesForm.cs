@@ -1,6 +1,5 @@
 ﻿using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Controls.TreeNodeDrag;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.DocumentTypes.Presenters;
@@ -28,6 +27,8 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         public event EventHandler? EditRequested;
         public event EventHandler? DeleteRequested;
         public event EventHandler? StatusesRequested;
+        public event EventHandler? TransferRequested;
+        public event EventHandler<DocumentTypeStateEventArgs>? StateRequested;
         public event EventHandler<DocumentTypeMovedEventArgs>? NodeMoved;
 
         public DocumentTypesForm()
@@ -38,6 +39,26 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
             presenter = new DocumentTypesPresenter(this);
         }
+
+        #region Права
+
+        public const string Right = "DocumentTypes";
+
+        protected override string? RightCode => Right;
+
+        /// <summary>«Редактировать» и «Статусы» остаются: без права и у проверенного или утверждённого типа они открываются для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+            // При выборе типа из документа — только выбор
+            toolStripButtonTransfer.Enabled = canEdit && !DialogMode;
+            toolStripButtonChecked.Enabled = CanCheck && !DialogMode;
+            toolStripButtonApprove.Enabled = CanApprove && !DialogMode;
+            gridDocumentTypes.AllowNodeMove = canEdit && !DialogMode;     // при выборе типа дерево не меняется
+        }
+
+        #endregion
 
         #region IDocumentTypesView
 
@@ -77,8 +98,13 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
                 {
                     for (int i = 0; i < gridDocumentTypes.Cols.Count; i++)
                         gridDocumentTypes.Cols[i].Visible = false;
-                    gridDocumentTypes.Cols[0].Visible = gridDocumentTypes.Cols[1].Visible = true;
+                    gridDocumentTypes.Cols[0].Visible = gridDocumentTypes.Cols["Name"].Visible = true;
                 }
+
+                // Коды видны в карточке; «Контракт» имеет смысл только в ветке контрактов
+                gridDocumentTypes.Cols["Code"].Visible = gridDocumentTypes.Cols["Form"].Visible = false;
+                if (!IsContractsBranch) gridDocumentTypes.Cols["IsContract"].Visible = false;
+                ShowHeadName(items);
 
                 ConfigureLevels(gridDocumentTypes.GetDepth());
             }
@@ -86,6 +112,19 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             {
                 gridDocumentTypes.EndUpdate();
             }
+        }
+
+        /// <summary>Открыта ветка контрактов: показывается признак «это Контракт».</summary>
+        private bool IsContractsBranch => HeadCode == "Contracts";
+
+        private string? baseText;       // заголовок формы без наименования узла
+
+        /// <summary>Наименование начального узла — в заголовке: формы из разных пунктов меню различаются.</summary>
+        private void ShowHeadName(IEnumerable<TreeDocumentType> items)
+        {
+            baseText ??= Text;
+            string? head = string.IsNullOrEmpty(HeadCode) ? null : items.FirstOrDefault(i => i.Code == HeadCode)?.Name;
+            Text = string.IsNullOrEmpty(head) ? baseText : $"{baseText}: {head}";
         }
 
         public bool InsertChildOfCurrent(TreeDocumentType item)
@@ -109,6 +148,25 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
             gridDocumentTypes.Rows[row].Node.Key = item;
             FillRow(row, item);
+        }
+
+        public void ReplaceItems(IEnumerable<TreeDocumentType> items)
+        {
+            Dictionary<int, TreeDocumentType> byId = items.ToDictionary(i => i.Id);
+            gridDocumentTypes.BeginUpdate();
+            try
+            {
+                for (int row = gridDocumentTypes.Rows.Fixed; row < gridDocumentTypes.Rows.Count; row++)
+                {
+                    if (ItemAt(row) is not { } old || !byId.TryGetValue(old.Id, out TreeDocumentType? item)) continue;
+                    gridDocumentTypes.Rows[row].Node.Key = item;
+                    FillRow(row, item);
+                }
+            }
+            finally
+            {
+                gridDocumentTypes.EndUpdate();
+            }
         }
 
         public void UpdateMoved(TreeDocumentType item)
@@ -164,8 +222,14 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
                 }
 
                 // Удаляем снизу вверх, чтобы индексы строк не сдвигались
+                // Не Node.RemoveNode(): для последнего узла он удаляет и строку итогов
                 foreach (Row r in rowsToRemove.OrderByDescending(x => x.Index))
-                    r.Node.RemoveNode();
+                    gridDocumentTypes.Rows.Remove(r);
+
+                // Был удалён последний узел: курсор не должен остаться на строке итогов
+                int lastRow = gridDocumentTypes.Rows.Count - gridDocumentTypes.Footers.Descriptions.Count - 1;
+                if (gridDocumentTypes.Row > lastRow && lastRow >= gridDocumentTypes.Rows.Fixed)
+                    gridDocumentTypes.Row = lastRow;
 
                 // Номера отмеченных строк после удаления устарели
                 gridDocumentTypes.SelectedRows?.Clear();
@@ -178,9 +242,15 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
 
         public void ShowStatuses(TreeDocumentType documentType)
         {
-            using var form = new DocumentStatusesForm { DocumentTypeId = documentType.Id, BaseTypeId = documentType.BaseTypeId };
+            using var form = new DocumentStatusesForm { DocumentTypeId = documentType.Id, BaseTypeId = documentType.BaseTypeId, ViewOnly = !CanEdit || documentType.IsLocked };
             form.Text = $"Статусы: {documentType.Name}";
             form.ShowDialog(this);
+        }
+
+        public StatusTransferChoice? ChooseTransferTargets(TreeDocumentType source, IReadOnlyList<TreeDocumentType> types)
+        {
+            using var form = new StatusTransferForm(source, types);
+            return form.ShowDialog(this) == DialogResult.OK ? form.Choice : null;
         }
 
         public void CloseWithResult(DialogResult result)
@@ -196,9 +266,13 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         public DocumentType? EditDocumentType(DocumentType documentType, bool isNew)
         {
             // Редактируем копию, чтобы отмена не меняла данные
+            // Проверенный и утверждённый — только просмотр
+            bool canEdit = CanEdit && documentType.Checked == null && documentType.Approved == null;
             using var form = new DocumentTypeForm
             {
-                EditMode = true,
+                EditMode = canEdit,
+                ViewOnly = !canEdit,
+                ShowIsContract = IsContractsBranch,
                 DocumentType = documentType.Clone(),
                 Text = isNew ? "Новый тип документа" : "Тип документа"
             };
@@ -218,7 +292,6 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
         {
             Utils.SetBusy(true, sender);
             toolStrip1.Enabled = false;
-            if (!DialogMode) _ = new TreeNodeDrag(gridDocumentTypes);     // при выборе типа дерево не меняется
             ViewLoaded?.Invoke(this, EventArgs.Empty);
             toolStrip1.Enabled = true;
             Utils.SetBusy(false, sender);
@@ -250,6 +323,24 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             StatusesRequested?.Invoke(this, EventArgs.Empty);
         }
 
+        private void toolStripButtonTransfer_Click(object sender, EventArgs e)
+        {
+            TransferRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        // С Ctrl отметка снимается
+        private void toolStripButtonApprove_Click(object sender, EventArgs e)
+        {
+            StateRequested?.Invoke(this, new DocumentTypeStateEventArgs(approve: true, value: !CtrlPressed));
+        }
+
+        private void toolStripButtonChecked_Click(object sender, EventArgs e)
+        {
+            StateRequested?.Invoke(this, new DocumentTypeStateEventArgs(approve: false, value: !CtrlPressed));
+        }
+
+        private static bool CtrlPressed => (ModifierKeys & Keys.Control) == Keys.Control;
+
         /// <summary>
         /// Узел отпущен над другим узлом: перенос — после подтверждения. «...» — перенос в корень.
         /// </summary>
@@ -259,6 +350,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             if (currentNode?.Key is not TreeDocumentType item || item.Id == 0) return;
             if (parentNode?.Key is not TreeDocumentType target) return;
             if (gridDocumentTypes.IsSubroot(currentNode, parentNode)) return;     // в собственную ветку нельзя
+            if (item.IsLocked)
+            {
+                string state = item.IsApproved ? "утверждён" : "проверен";
+                ShowMessage($"Тип «{item.Name}» {state}: сначала снимите отметку.", "Перенос типа документа");
+                return;
+            }
 
             string text = target.Id == 0
                 ? $"Перенести «{item.Name}» в корень дерева?"
@@ -344,6 +441,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Views.Forms
             gridDocumentTypes.Rows[row]["Id"] = item.Id;
             gridDocumentTypes.Rows[row]["Code"] = item.Code;
             gridDocumentTypes.Rows[row]["Form"] = item.Form;
+            gridDocumentTypes.Rows[row]["State"] = item.State;
         }
 
         private void ConfigureLevels(int maxLevel)

@@ -7,7 +7,7 @@ namespace GrpcCommonNet.Service.Repository
     /// <summary>
     /// Вызов процедуры удаления по списку Id.
     /// Процедура принимает p_ids (Id через запятую), удаляет одним DELETE IGNORE
-    /// и возвращает набор с Id неудалённых записей.
+    /// и возвращает набор с Id неудалённых записей; вторая колонка, если есть, — причина.
     /// </summary>
     internal static class DeleteIdsProcedure
     {
@@ -25,7 +25,11 @@ namespace GrpcCommonNet.Service.Repository
             var undeleted = new List<UndeletedItem>();
             using var rdr = await cmd.ExecuteReaderAsync();
             while (await rdr.ReadAsync())
-                undeleted.Add(new UndeletedItem { Id = rdr.GetInt32(0), Reason = "" });
+                undeleted.Add(new UndeletedItem
+                {
+                    Id = rdr.GetInt32(0),
+                    Reason = rdr.FieldCount > 1 && !rdr.IsDBNull(1) ? rdr.GetString(1) : ""
+                });
             return undeleted;
         }
     }

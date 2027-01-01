@@ -28,6 +28,9 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
         /// (следующую, иначе предыдущую). false — такой строки нет.
         /// </summary>
         bool MoveCurrentFrom(ICollection<WhDocumentRow> rows);
+
+        /// <summary>Новая строка списка — перед текущей; становится текущей.</summary>
+        void InsertBeforeCurrent(WhDocumentRow row);
         #endregion
 
         #region Фильтры
@@ -55,6 +58,16 @@ namespace GrpcWinForms.Objects.WhDocuments.Views
 
         /// <summary>Вхождение в номер.</summary>
         string FilterNumber { get; }
+
+        #endregion
+
+        #region Права
+
+        /// <summary>«Новый»: есть право на редактирование хотя бы одного вида документов списка.</summary>
+        bool CreateEnabled { set; }
+
+        /// <summary>«Удалить»: то же; права на каждый документ проверяются при удалении.</summary>
+        bool DeleteEnabled { set; }
 
         #endregion
 

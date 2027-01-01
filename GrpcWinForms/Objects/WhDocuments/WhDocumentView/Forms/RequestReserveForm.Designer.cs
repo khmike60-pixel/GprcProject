@@ -57,8 +57,7 @@
             tbNo = new C1.Win.Input.C1TextBox();
             lRequestDate = new C1.Win.Input.C1Label();
             tbDate = new C1.Win.Calendar.C1DateEdit();
-            lReserveDateFrom = new C1.Win.Input.C1Label();
-            dtReserveDateTo = new C1.Win.Calendar.C1DateEdit();
+            lReserveDays = new Label();
             spDetails = new C1.Win.SplitContainer.C1SplitterPanel();
             productsGrid1 = new GrpcWinForms.Objects.WhDocuments.WhDocumentView.Controls.ProductsGrid();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
@@ -68,8 +67,8 @@
             btnStatusesToolStrip = new ToolStripButton();
             btnRevertStatus = new ToolStripButton();
             btnCreateShipment = new ToolStripButton();
-            dtReserveDateFrom = new C1.Win.Calendar.C1DateEdit();
-            lReserveDateTo = new C1.Win.Input.C1Label();
+            numReserveDays = new NumericUpDown();
+            lReservePeriod = new Label();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).BeginInit();
             c1SplitContainer1.SuspendLayout();
             spHead.SuspendLayout();
@@ -91,15 +90,12 @@
             ((System.ComponentModel.ISupportInitialize)tbNo).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lRequestDate).BeginInit();
             ((System.ComponentModel.ISupportInitialize)tbDate).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)lReserveDateFrom).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)dtReserveDateTo).BeginInit();
             spDetails.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).BeginInit();
             c1DockingTab1.SuspendLayout();
             c1DockingTabPage1.SuspendLayout();
             tsRequest.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)dtReserveDateFrom).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)lReserveDateTo).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)numReserveDays).BeginInit();
             SuspendLayout();
             // 
             // c1SplitContainer1
@@ -360,14 +356,13 @@
             // gbRequest
             // 
             gbRequest.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            gbRequest.Controls.Add(lReserveDateTo);
+            gbRequest.Controls.Add(lReservePeriod);
             gbRequest.Controls.Add(lRequestNo);
             gbRequest.Controls.Add(tbNo);
             gbRequest.Controls.Add(lRequestDate);
             gbRequest.Controls.Add(tbDate);
-            gbRequest.Controls.Add(lReserveDateFrom);
-            gbRequest.Controls.Add(dtReserveDateFrom);
-            gbRequest.Controls.Add(dtReserveDateTo);
+            gbRequest.Controls.Add(lReserveDays);
+            gbRequest.Controls.Add(numReserveDays);
             gbRequest.Font = new Font("Segoe UI", 9F);
             gbRequest.Location = new Point(11, 12);
             gbRequest.MinimumSize = new Size(726, 52);
@@ -418,31 +413,15 @@
             tbDate.Size = new Size(100, 23);
             tbDate.TabIndex = 3;
             // 
-            // lReserveDateFrom
+            // lReserveDays
             // 
-            lReserveDateFrom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lReserveDateFrom.AutoSize = true;
-            lReserveDateFrom.Location = new Point(451, 18);
-            lReserveDateFrom.Name = "lReserveDateFrom";
-            lReserveDateFrom.Size = new Size(59, 21);
-            lReserveDateFrom.TabIndex = 4;
-            lReserveDateFrom.Text = "Бронь c:";
-            // 
-            // dtReserveDateTo
-            // 
-            dtReserveDateTo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            dtReserveDateTo.ButtonsSettings.UpDownButton.Visible = false;
-            dtReserveDateTo.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
-            dtReserveDateTo.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
-            dtReserveDateTo.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateTo.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            dtReserveDateTo.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateTo.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            dtReserveDateTo.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateTo.Location = new Point(652, 17);
-            dtReserveDateTo.Name = "dtReserveDateTo";
-            dtReserveDateTo.Size = new Size(100, 23);
-            dtReserveDateTo.TabIndex = 7;
+            lReserveDays.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lReserveDays.Location = new Point(466, 18);
+            lReserveDays.Name = "lReserveDays";
+            lReserveDays.Size = new Size(124, 21);
+            lReserveDays.TabIndex = 4;
+            lReserveDays.Text = "Срок брони, дней:";
+            lReserveDays.TextAlign = ContentAlignment.MiddleRight;
             // 
             // spDetails
             // 
@@ -525,31 +504,26 @@
             btnCreateShipment.Text = "Создать отгрузку";
             btnCreateShipment.ToolTipText = "Создать заявку на отгрузку по этой брони";
             // 
-            // dtReserveDateFrom
+            // numReserveDays
             // 
-            dtReserveDateFrom.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            dtReserveDateFrom.ButtonsSettings.UpDownButton.Visible = false;
-            dtReserveDateFrom.Calendar.MaxDate = new DateTime(2099, 12, 31, 23, 59, 0, 0);
-            dtReserveDateFrom.Calendar.MinDate = new DateTime(2000, 1, 1, 0, 0, 0, 0);
-            dtReserveDateFrom.DisplayFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateFrom.DisplayFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            dtReserveDateFrom.EditFormat.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateFrom.EditFormat.Inherit = C1.Win.Input.FormatInfoInheritProperties.CustomFormat | C1.Win.Input.FormatInfoInheritProperties.NullText | C1.Win.Input.FormatInfoInheritProperties.EmptyAsNull | C1.Win.Input.FormatInfoInheritProperties.TrimStart | C1.Win.Input.FormatInfoInheritProperties.TrimEnd | C1.Win.Input.FormatInfoInheritProperties.CalendarType;
-            dtReserveDateFrom.FormatType = C1.Win.Input.FormatType.ShortDate;
-            dtReserveDateFrom.Location = new Point(516, 17);
-            dtReserveDateFrom.Name = "dtReserveDateFrom";
-            dtReserveDateFrom.Size = new Size(100, 23);
-            dtReserveDateFrom.TabIndex = 5;
+            numReserveDays.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            numReserveDays.Location = new Point(594, 17);
+            numReserveDays.Maximum = new decimal(new int[] { 365, 0, 0, 0 });
+            numReserveDays.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            numReserveDays.Name = "numReserveDays";
+            numReserveDays.Size = new Size(56, 23);
+            numReserveDays.TabIndex = 5;
+            numReserveDays.TextAlign = HorizontalAlignment.Right;
+            numReserveDays.Value = new decimal(new int[] { 5, 0, 0, 0 });
             // 
-            // lReserveDateTo
+            // lReservePeriod
             // 
-            lReserveDateTo.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            lReserveDateTo.AutoSize = true;
-            lReserveDateTo.Location = new Point(620, 18);
-            lReserveDateTo.Name = "lReserveDateTo";
-            lReserveDateTo.Size = new Size(27, 21);
-            lReserveDateTo.TabIndex = 6;
-            lReserveDateTo.Text = "по";
+            lReservePeriod.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            lReservePeriod.Location = new Point(656, 18);
+            lReservePeriod.Name = "lReservePeriod";
+            lReservePeriod.Size = new Size(98, 21);
+            lReservePeriod.TabIndex = 6;
+            lReservePeriod.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // RequestReserveForm
             // 
@@ -589,16 +563,13 @@
             ((System.ComponentModel.ISupportInitialize)tbNo).EndInit();
             ((System.ComponentModel.ISupportInitialize)lRequestDate).EndInit();
             ((System.ComponentModel.ISupportInitialize)tbDate).EndInit();
-            ((System.ComponentModel.ISupportInitialize)lReserveDateFrom).EndInit();
-            ((System.ComponentModel.ISupportInitialize)dtReserveDateTo).EndInit();
             spDetails.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)c1DockingTab1).EndInit();
             c1DockingTab1.ResumeLayout(false);
             c1DockingTabPage1.ResumeLayout(false);
             tsRequest.ResumeLayout(false);
             tsRequest.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)dtReserveDateFrom).EndInit();
-            ((System.ComponentModel.ISupportInitialize)lReserveDateTo).EndInit();
+            ((System.ComponentModel.ISupportInitialize)numReserveDays).EndInit();
             ResumeLayout(false);
             PerformLayout();
         }
@@ -615,8 +586,8 @@
         private C1.Win.Input.C1TextBox tbNo;
         private C1.Win.Input.C1Label lRequestDate;
         private C1.Win.Calendar.C1DateEdit tbDate;
-        private C1.Win.Input.C1Label lReserveDateFrom;
-        private C1.Win.Calendar.C1DateEdit dtReserveDateTo;
+        private Label lReserveDays;
+        private NumericUpDown numReserveDays;
         private GroupBox gbSenderRecipient;
         private C1.Win.Input.C1Label lSender;
         private C1.Win.Input.C1Label lRecipient;
@@ -641,7 +612,6 @@
         private ToolStripButton btnStatusesToolStrip;
         private ToolStripButton btnRevertStatus;
         private ToolStripButton btnCreateShipment;
-        private C1.Win.Input.C1Label lReserveDateTo;
-        private C1.Win.Calendar.C1DateEdit dtReserveDateFrom;
+        private Label lReservePeriod;
     }
 }

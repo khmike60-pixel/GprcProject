@@ -32,6 +32,9 @@ namespace GrpcWinForms.Objects.Users.Views
         /// <summary>Убирает удалённых пользователей из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
         void RemoveUsers(IEnumerable<User> users);
 
+        /// <summary>Добавляет связь «пользователь — приложение» новой строкой перед текущей.</summary>
+        void InsertApplicationUserBeforeCurrent(ApplicationUser applicationUser);
+
         /// <summary>Убирает удалённые связи «пользователь — приложение» из грида (без полной перезагрузки); отметки оставшихся сохраняются.</summary>
         void RemoveApplicationUsers(IEnumerable<ApplicationUser> applicationUsers);
 

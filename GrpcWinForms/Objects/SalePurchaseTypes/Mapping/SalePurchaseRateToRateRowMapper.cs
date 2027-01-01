@@ -1,52 +1,50 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using Google.Protobuf.WellKnownTypes;
+using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Proto.Utils;
 using GrpcWinForms.Objects.SalePurchaseTypes.Models;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrpcWinForms.Objects.SalePurchaseTypes.Mapping
 {
-    internal class SalePurchaseRateToRateRowMapper 
+    internal static class SalePurchaseRateToRateRowMapper
     {
-        public static RateRow Map(SalePurchaseRate salePurchaseRate)
+        /// <summary>Строка списка. Курсы раскладываются по валютам типа: порядок колонок — порядок currencies.</summary>
+        public static RateRow Map(SalePurchaseRate rate, IReadOnlyList<CurrencyUsing> currencies)
         {
-            RateRow rateRow = new RateRow();
+            var row = new RateRow
+            {
+                Source = rate,
+                Id = rate.Id ?? 0,
+                Date = Local(rate.Date) ?? default,
+                CBRate = MyConvert.ToDecimal(rate.RateCb),
+                SalaryRate = MyConvert.ToDecimal(rate.SalaryRate),
+                BankToCashRes = MyConvert.ToDecimal(rate.BankToCashRes),
+                BankToCashNonres = MyConvert.ToDecimal(rate.BankToCashNonres),
+                CashToBank = MyConvert.ToDecimal(rate.CashToBank),
+                Vat = MyConvert.ToDecimal(rate.Vat),
+                OnCost = MyConvert.ToDecimal(rate.OnCost),
+                MaxProfit = MyConvert.ToDecimal(rate.MaxProfit),
+                Comment = rate.Comment,
 
-            rateRow.Id = Convert.ToInt32(salePurchaseRate.Id);
-            rateRow.Date = salePurchaseRate.Date.ToDateTime();
-            rateRow.CBRate = MyConvert.ToDecimal(salePurchaseRate.RateCb);  // Дописать
-            rateRow.Rate0_1 = 0;
-            rateRow.Rate0_2 = 0;
-            rateRow.Rate1_1 = 0;
-            rateRow.Rate1_2 = 0;
-            rateRow.Rate2_1 = 0;
-            rateRow.Rate2_2 = 0;
-            rateRow.SalaryRate = MyConvert.ToDecimal(salePurchaseRate.SalaryRate);
-            rateRow.BankToCashRes = MyConvert.ToDecimal(salePurchaseRate.BankToCashRes);
-            rateRow.BankToCashNonres = MyConvert.ToDecimal(salePurchaseRate.BankToCashNonres);
-            rateRow.CashToBank = MyConvert.ToDecimal(salePurchaseRate.CashToBank);
-            rateRow.Vat = MyConvert.ToDecimal(salePurchaseRate.Vat);
-            rateRow.OnCost = MyConvert.ToDecimal(salePurchaseRate.OnCost);
-            rateRow.MaxProfit = MyConvert.ToDecimal(salePurchaseRate.MaxProfit);
+                Checked = rate.Checked ? 1 : 0,
+                CheckDate = Local(rate.MetaData?.CheckedAt),
+                CheckName = rate.MetaData?.CheckedBy ?? string.Empty,
+                CheckUserName = rate.MetaData?.CheckedName ?? string.Empty,
+                CheckerId = rate.MetaData?.CheckedUserid,
+                Confirmed = rate.Confirmed ? 1 : 0,
+                ConfDate = Local(rate.MetaData?.ConfirmedAt),
+                ConfName = rate.MetaData?.ConfirmedBy ?? string.Empty,
+                ConfUserName = rate.MetaData?.ConfirmedName ?? string.Empty,
+                ConfirmerId = rate.MetaData?.ConfirmedUserid
+            };
 
-            rateRow.Checked = salePurchaseRate.MetaData?.CheckedBy == null ? 0 : 1;
-            rateRow.CheckDate = salePurchaseRate.MetaData?.CheckedAt?.ToDateTime();
-            rateRow.CheckName = salePurchaseRate.MetaData?.CheckedBy;
-            rateRow.CheckerId = salePurchaseRate.MetaData?.CheckedUserid;
-            rateRow.Confirmed = salePurchaseRate.MetaData?.ConfirmedBy == null ? 0 : 1;
-            rateRow.ConfDate = salePurchaseRate.MetaData?.ConfirmedAt?.ToDateTime();
-            rateRow.ConfName = salePurchaseRate.MetaData?.ConfirmedBy;
-            rateRow.ConfirmerId = salePurchaseRate.MetaData?.ConfirmedUserid;
-
-            rateRow.State = rateRow.Confirmed;
-
-
-
-            return rateRow;
-
+            for (int i = 0; i < Math.Min(currencies.Count, RateRow.MaxPairs); i++)
+            {
+                CurrencyUsing? pair = rate.SalePurchaseType?.CurrenciesUsing.FirstOrDefault(c => c.Id == currencies[i].Id);
+                row.SetPair(i, MyConvert.ToDecimal(pair?.Rate1), MyConvert.ToDecimal(pair?.Rate2));
+            }
+            return row;
         }
+
+        private static DateTime? Local(Timestamp? value) => value?.ToDateTime().ToLocalTime();
     }
 }

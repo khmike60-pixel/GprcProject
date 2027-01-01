@@ -18,6 +18,7 @@ namespace GrpcWinForms.Objects.Products.Forms
     public partial class ProductForm : Form
     {
         private int productId;                 // 0 — новый товар
+        private int copyId;                    // товар, с которого снимается копия (для нового)
         private int parentId;                  // вид товара (для нового)
         private string parentPath = string.Empty;
 
@@ -72,6 +73,9 @@ namespace GrpcWinForms.Objects.Products.Forms
         public static ProductForm ForNew(int kindId, string kindPath) =>
             new ProductForm { parentId = kindId, parentPath = kindPath ?? string.Empty, Text = "Новый товар" };
 
+        /// <summary>Копия товара в том же виде. Наш артикул не копируется: он уникален.</summary>
+        public static ProductForm ForCopy(int id) => new ProductForm { copyId = id, Text = "Новый товар (копия)" };
+
         /// <summary>Изменение товара.</summary>
         public static ProductForm ForEdit(int id) => new ProductForm { productId = id, Text = "Товар" };
 
@@ -85,7 +89,8 @@ namespace GrpcWinForms.Objects.Products.Forms
                 Task<List<Unit>> unitsTask = ProductsRepository.ListUnitsAsync();
                 Task<List<Contragent>> producersTask = ProductsRepository.ListProducersAsync();
                 Task<List<Trademark>> trademarksTask = ProductsRepository.ListTrademarksAsync();
-                Task<Product>? productTask = productId > 0 ? ProductsRepository.GetAsync(productId) : null;
+                int sourceId = productId > 0 ? productId : copyId;
+                Task<Product>? productTask = sourceId > 0 ? ProductsRepository.GetAsync(sourceId) : null;
 
                 List<Unit> units = await unitsTask;
                 producers = await producersTask;
@@ -142,7 +147,7 @@ namespace GrpcWinForms.Objects.Products.Forms
             txtShort.Value = product.Name;
             txtName.Value = product.NameOur;
             txtArticleVendor.Value = product.ProducerCode;
-            txtArcicleOur.Value = product.OurCode;
+            txtArcicleOur.Value = copyId > 0 ? string.Empty : product.OurCode;
         }
 
         /// <summary>Группа — путь до вида, вид — последний элемент пути вида.</summary>

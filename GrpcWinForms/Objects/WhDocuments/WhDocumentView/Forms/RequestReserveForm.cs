@@ -6,7 +6,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 {
     /// <summary>
     /// Заявка на бронь (тип Request_Reserve, DocumentType_Form = RequestReserveForm).
-    /// Период брони — «Бронь с» / «по» (IReserveDatesView). Даты операции на форме нет.
+    /// Задаётся срок брони в днях (IReserveDatesView); период показывается, когда товар забронирован. Даты операции на форме нет.
     /// </summary>
     public partial class RequestReserveForm : Form, IWhDocumentEditView, IReserveDatesView, ICommentView, IDocumentSumView, ICreateShipmentView
     {
@@ -53,7 +53,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
-                tbNo, tbDate, dtReserveDateFrom, dtReserveDateTo, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
+                tbNo, tbDate, numReserveDays, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
 
         }
 
@@ -86,17 +86,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         /// <summary>Сумма по документу (итог «Сумма с НДС» строк) — в блоке сумм.</summary>
         public decimal DocumentSum { set => sumContractControl1.textBoxSumContract.Value = value; }
 
-        public DateTime? ReserveDateFrom
+        /// <summary>Срок брони, дней. Читается текст: Value во время ввода возвращало бы в поле прежнее число.</summary>
+        public int ReserveDays
         {
-            get => HeaderFields.DateOf(dtReserveDateFrom)?.Date;
-            set => dtReserveDateFrom.Value = value.HasValue ? value.Value.Date : DBNull.Value;
+            get => int.TryParse(numReserveDays.Text, out int days) ? days : 0;
+            set => numReserveDays.Value = Math.Clamp(value, (int)numReserveDays.Minimum, (int)numReserveDays.Maximum);
         }
 
-        public DateTime? ReserveDateTo
-        {
-            get => HeaderFields.DateOf(dtReserveDateTo)?.Date;
-            set => dtReserveDateTo.Value = value.HasValue ? value.Value.Date : DBNull.Value;
-        }
+        public void ShowReservePeriod(DateTime? from, DateTime? to) =>
+            lReservePeriod.Text = to == null ? string.Empty : $"по {to:dd.MM.yyyy}";
 
         public Contragent? Sender
         {
@@ -128,6 +126,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public bool RevertStatusEnabled { set => btnRevertStatus.Enabled = value; }
 
         public bool CreateShipmentEnabled { set => btnCreateShipment.Enabled = value; }
 

@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(DocumentTypesForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
+            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             panel1 = new Panel();
             textBoxContractTypeName = new TextBox();
             labelName = new Label();
@@ -48,6 +48,10 @@
             toolStripButtonPath = new ToolStripButton();
             toolStripSeparator2 = new ToolStripSeparator();
             toolStripButtonStatuses = new ToolStripButton();
+            toolStripButtonTransfer = new ToolStripButton();
+            toolStripSeparator3 = new ToolStripSeparator();
+            toolStripButtonApprove = new ToolStripButton();
+            toolStripButtonChecked = new ToolStripButton();
             panel1.SuspendLayout();
             panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)gridDocumentTypes).BeginInit();
@@ -100,11 +104,11 @@
             gridDocumentTypes.ColumnInfo = resources.GetString("gridDocumentTypes.ColumnInfo");
             gridDocumentTypes.Dock = DockStyle.Fill;
             gridDocumentTypes.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition2.Caption = "Всего: ";
-            aggregateDefinition2.Column = 1;
-            footerDescription2.Aggregates.Add(aggregateDefinition2);
-            gridDocumentTypes.Footers.Descriptions.Add(footerDescription2);
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Всего: ";
+            aggregateDefinition1.Column = 2;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            gridDocumentTypes.Footers.Descriptions.Add(footerDescription1);
             gridDocumentTypes.Footers.Fixed = true;
             gridDocumentTypes.IdName = null;
             gridDocumentTypes.Location = new Point(0, 31);
@@ -116,7 +120,7 @@
             gridDocumentTypes.SortingType = SmartLib.SortingType.Descending;
             gridDocumentTypes.StyleInfo = resources.GetString("gridDocumentTypes.StyleInfo");
             gridDocumentTypes.TabIndex = 3;
-            gridDocumentTypes.Tree.Column = 1;
+            gridDocumentTypes.Tree.Column = 2;
             gridDocumentTypes.BeforeNodeMove += smartGridDocumentTypes_BeforeNodeMove;
             gridDocumentTypes.AfterNodeMove += smartGridDocumentTypes_AfterNodeMove;
             gridDocumentTypes.OwnerDrawCell += gridDocumentTypes_OwnerDrawCell;
@@ -125,7 +129,7 @@
             // toolStrip1
             // 
             toolStrip1.ImageScalingSize = new Size(24, 24);
-            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath, toolStripSeparator2, toolStripButtonStatuses });
+            toolStrip1.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripButtonRefresh, toolStripSeparator1, toolStripButtonLevels, toolStripButtonPath, toolStripSeparator2, toolStripButtonStatuses, toolStripButtonTransfer, toolStripSeparator3, toolStripButtonApprove, toolStripButtonChecked });
             toolStrip1.Location = new Point(0, 0);
             toolStrip1.Name = "toolStrip1";
             toolStrip1.Size = new Size(800, 31);
@@ -214,12 +218,48 @@
             // 
             // toolStripButtonStatuses
             // 
-            toolStripButtonStatuses.Image = (Image)resources.GetObject("toolStripButtonStatuses.Image");
+            toolStripButtonStatuses.Image = Properties.Resources.icons8_checklist_50_2;
             toolStripButtonStatuses.ImageTransparentColor = Color.Magenta;
             toolStripButtonStatuses.Name = "toolStripButtonStatuses";
             toolStripButtonStatuses.Size = new Size(80, 28);
             toolStripButtonStatuses.Text = "Статусы";
             toolStripButtonStatuses.Click += toolStripButtonStatuses_Click;
+            // 
+            // toolStripButtonTransfer
+            // 
+            toolStripButtonTransfer.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            toolStripButtonTransfer.Name = "toolStripButtonTransfer";
+            toolStripButtonTransfer.Size = new Size(112, 28);
+            toolStripButtonTransfer.Text = "Перенос статусов";
+            toolStripButtonTransfer.ToolTipText = "Перенести статусы и переходы текущего типа в другие типы";
+            toolStripButtonTransfer.Click += toolStripButtonTransfer_Click;
+            // 
+            // toolStripSeparator3
+            // 
+            toolStripSeparator3.Name = "toolStripSeparator3";
+            toolStripSeparator3.Size = new Size(6, 31);
+            // 
+            // toolStripButtonApprove
+            // 
+            toolStripButtonApprove.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonApprove.Image = Properties.Resources.icons8_checkmark_50;
+            toolStripButtonApprove.ImageTransparentColor = Color.Magenta;
+            toolStripButtonApprove.Name = "toolStripButtonApprove";
+            toolStripButtonApprove.Size = new Size(28, 28);
+            toolStripButtonApprove.Text = "Утвердить";
+            toolStripButtonApprove.ToolTipText = "Утвердить.\r\nСнять утверждение - с Ctrl";
+            toolStripButtonApprove.Click += toolStripButtonApprove_Click;
+            // 
+            // toolStripButtonChecked
+            // 
+            toolStripButtonChecked.DisplayStyle = ToolStripItemDisplayStyle.Image;
+            toolStripButtonChecked.Image = Properties.Resources.icons8_plus_50;
+            toolStripButtonChecked.ImageTransparentColor = Color.Magenta;
+            toolStripButtonChecked.Name = "toolStripButtonChecked";
+            toolStripButtonChecked.Size = new Size(28, 28);
+            toolStripButtonChecked.Text = "Проверить";
+            toolStripButtonChecked.ToolTipText = "Проверить.\r\nСнять проверку - с Ctrl";
+            toolStripButtonChecked.Click += toolStripButtonChecked_Click;
             // 
             // DocumentTypesForm
             // 
@@ -259,5 +299,9 @@
         private SmartLib.SmartGrid gridDocumentTypes;
         private ToolStripSeparator toolStripSeparator2;
         private ToolStripButton toolStripButtonStatuses;
+        private ToolStripButton toolStripButtonTransfer;
+        private ToolStripSeparator toolStripSeparator3;
+        private ToolStripButton toolStripButtonApprove;
+        private ToolStripButton toolStripButtonChecked;
     }
 }

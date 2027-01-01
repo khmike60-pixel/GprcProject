@@ -166,7 +166,8 @@ namespace GrpcWinForms.Objects.Statuses.Presenters
             view.ShowStatuses(model.Rows());
             view.OkEnabled = !busy && model.Selected != null;
             view.ReasonEnabled = model.ReasonRequired;
-            view.Hint = model.Hint;
+            // Переходы, закрытые правами, важнее подсказки «назад не возвращается»: иначе она неверна
+            view.Hint = model.Selected == null && source.RightsHint.Length > 0 ? source.RightsHint : model.Hint;
             if (!model.ReasonRequired) view.Reason = string.Empty;
         }
     }

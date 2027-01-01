@@ -46,7 +46,7 @@
             groupBoxUnknow.Location = new Point(3, 3);
             groupBoxUnknow.Name = "groupBoxUnknow";
             groupBoxUnknow.Size = new Size(488, 95);
-            groupBoxUnknow.TabIndex = 0;
+            groupBoxUnknow.TabIndex = 1;
             groupBoxUnknow.TabStop = false;
             groupBoxUnknow.Text = "Основные реквизиты";
             // 
@@ -56,7 +56,7 @@
             labelName.Location = new Point(8, 22);
             labelName.Name = "labelName";
             labelName.Size = new Size(138, 15);
-            labelName.TabIndex = 4;
+            labelName.TabIndex = 1;
             labelName.Text = "Краткое наименование:";
             // 
             // textBoxName
@@ -65,7 +65,7 @@
             textBoxName.Location = new Point(152, 18);
             textBoxName.Name = "textBoxName";
             textBoxName.Size = new Size(184, 23);
-            textBoxName.TabIndex = 5;
+            textBoxName.TabIndex = 2;
             // 
             // labelId
             // 
@@ -84,7 +84,7 @@
             textBoxId.Name = "textBoxId";
             textBoxId.ReadOnly = true;
             textBoxId.Size = new Size(79, 23);
-            textBoxId.TabIndex = 7;
+            textBoxId.TabIndex = 3;
             textBoxId.TextAlign = HorizontalAlignment.Right;
             // 
             // UnknowControl

@@ -1,5 +1,7 @@
 ﻿using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.DocumentStatus;
+using GrpcWinForms.Models;
 using GrpcWinForms.Objects.DocumentTypes.Models;
 using GrpcWinForms.Objects.DocumentTypes.Repositories;
 using GrpcWinForms.Objects.DocumentTypes.Views;
@@ -10,6 +12,7 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
     {
         private readonly IDocumentTypesView view;
         private readonly IDocumentTypesRepository repository;
+        private readonly IDocumentStatusesRepository statuses = new DocumentStatusesRepository();
 
         public DocumentTypesPresenter(IDocumentTypesView view)
             : this(view, new DocumentTypesRepository())
@@ -29,7 +32,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             this.view.EditRequested += (s, e) => SafeAsync.Run(this.view, EditAsync);
             this.view.DeleteRequested += (s, e) => SafeAsync.Run(this.view, DeleteAsync);
             this.view.NodeMoved += (s, e) => SafeAsync.Run(this.view, () => MoveAsync(e.Id, e.NewParentId));
-            this.view.StatusesRequested += OnStatusesRequested;
+            this.view.StatusesRequested += (s, e) => ShowStatuses();
+            this.view.TransferRequested += (s, e) => SafeAsync.Run(this.view, TransferAsync);
+            this.view.StateRequested += (s, e) => SafeAsync.Run(this.view, () => SetStateAsync(e.Approve, e.Value));
         }
 
         public async Task RefreshAsync()
@@ -196,16 +201,127 @@ namespace GrpcWinForms.Objects.DocumentTypes.Presenters
             view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
         }
 
-        private void OnStatusesRequested(object? sender, EventArgs e)
+        private void ShowStatuses()
         {
             TreeDocumentType? current = view.CurrentItem;
-            if (current == null)
+            if (current == null || current.Id == 0)
             {
                 view.ShowMessage("Выберите тип документа.", "Статусы");
                 return;
             }
 
             view.ShowStatuses(current);
+        }
+
+        /// <summary>
+        /// «Утвердить» (approve) или «Проверить» для отмеченных типов, а без отметок — для текущего;
+        /// value = false — снять. Типы, где отметка уже такая, пропускаются: её автор и дата не меняются.
+        /// </summary>
+        private async Task SetStateAsync(bool approve, bool value)
+        {
+            string caption = approve ? "Утверждение" : "Проверка";
+            List<TreeDocumentType> selected = view.CheckedItems.Where(i => i.Id != 0).ToList();
+            if (selected.Count == 0 && view.CurrentItem is { Id: not 0 } current) selected.Add(current);
+            if (selected.Count == 0)
+            {
+                view.ShowMessage("Выберите тип документа.", caption);
+                return;
+            }
+
+            List<TreeDocumentType> items = selected.Where(i => (approve ? i.IsApproved : i.IsChecked) != value).ToList();
+            if (items.Count == 0)
+            {
+                string state = approve ? (value ? "уже утверждены" : "не утверждены") : (value ? "уже проверены" : "не проверены");
+                view.ShowMessage($"Типы документов {state}.", caption);
+                return;
+            }
+
+            string action = approve ? (value ? "Утвердить" : "Снять утверждение:") : (value ? "Проверить" : "Снять проверку:");
+            string what = items.Count == 1 ? $"тип «{items[0].Name}»" : $"отмеченные типы ({items.Count})";
+            bool stillLocked = items.Any(i => approve ? i.IsChecked : i.IsApproved);     // осталась другая отметка
+            string note = Environment.NewLine + (value
+                ? "Изменить и удалить тип, его статусы и переходы будет нельзя."
+                : stillLocked
+                    ? $"Чтобы изменить тип, снимите ещё и {(approve ? "проверку" : "утверждение")}."
+                    : "Тип, его статусы и переходы снова можно будет изменить.");
+            if ((approve || items.Count > 1) && !view.Confirm($"{action} {what}?{note}", caption)) return;
+
+            string error;
+            try
+            {
+                List<DocumentType> saved;
+                using (Utils.Busy(view)) saved = await repository.SetStateAsync(items.Select(i => i.Id), approve, value);
+                view.ReplaceItems(saved.Select(TreeDocumentType.From));
+                return;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            view.ShowMessage(error, "Ошибка");
+        }
+
+        /// <summary>
+        /// «Перенос статусов»: статусы и переходы текущего типа — в типы того же вида, которые отметит
+        /// пользователь. Сервер меняет все типы или ни одного.
+        /// </summary>
+        private async Task TransferAsync()
+        {
+            const string caption = "Перенос статусов";
+            TreeDocumentType? source = view.CurrentItem;
+            if (source == null || source.Id == 0)
+            {
+                view.ShowMessage("Выберите тип, статусы которого нужно перенести.", caption);
+                return;
+            }
+            if (source.BaseTypeId != 0)
+            {
+                view.ShowMessage("У представления нет своих статусов: выберите основной тип.", caption);
+                return;
+            }
+
+            // Весь справочник: в форме может быть открыта только одна ветка
+            List<DocumentType> types;
+            using (Utils.Busy(view)) types = await repository.GetBranchAsync(string.Empty, DocumentTypeFieldMasks.Full);
+            List<TreeDocumentType> sameKind = types.Select(TreeDocumentType.From)
+                .Where(t => (t.DocKind ?? string.Empty) == (source.DocKind ?? string.Empty)).ToList();
+
+            StatusTransferChoice? choice = view.ChooseTransferTargets(source, sameKind);
+            if (choice == null) return;
+
+            string error;
+            try
+            {
+                List<StatusTransferItem> result;
+                using (Utils.Busy(view))
+                {
+                    result = await statuses.TransferAsync(source.Id, choice.TypeIds, choice.WithNames);
+                }
+                view.ShowMessage(TransferReport(source, result), caption);
+                return;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            view.ShowMessage("Статусы не перенесены: " + error, "Ошибка");
+        }
+
+        private static string TransferReport(TreeDocumentType source, List<StatusTransferItem> items)
+        {
+            var lines = new List<string> { $"Статусы типа «{source.Name}» перенесены. Типов: {items.Count}." };
+            int created = items.Sum(i => i.Created), deleted = items.Sum(i => i.Deleted);
+            if (created > 0) lines.Add($"Создано дополнительных статусов: {created}.");
+            if (deleted > 0) lines.Add($"Удалено лишних статусов: {deleted}.");
+
+            List<StatusTransferItem> kept = items.Where(i => i.Kept.Length > 0).ToList();
+            if (kept.Count > 0)
+            {
+                lines.Add(string.Empty);
+                lines.Add("Остались без переходов: эти статусы есть у документов или в их истории.");
+                lines.AddRange(kept.Select(i => $"• {i.DocumentTypeName}: {i.Kept}"));
+            }
+            return string.Join(Environment.NewLine, lines);
         }
     }
 }

@@ -1,5 +1,4 @@
 using GrpcCommonNet.Library.Common;
-using GrpcWinForms.Controls;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Applications;
 using GrpcWinForms.Objects.Users.Presenters;
@@ -99,6 +98,9 @@ namespace GrpcWinForms.Objects.Users.Forms
 
         void IUsersAppView.RemoveUsers(IEnumerable<User> removed) => smartGridUsers1.RemoveItems(users, removed);
 
+        void IUsersAppView.InsertApplicationUserBeforeCurrent(ApplicationUser applicationUser) =>
+            smartGridApps1.InsertBeforeCurrent(applications, applicationUser);
+
         void IUsersAppView.RemoveApplicationUsers(IEnumerable<ApplicationUser> removed) =>
             smartGridApps1.RemoveItems(applications, removed);
 
@@ -193,6 +195,12 @@ namespace GrpcWinForms.Objects.Users.Forms
         private void toolStripButtonUserEdit_Click(object sender, EventArgs e)
         {
             EditUserRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void smartGridUsers1_DoubleClick(object? sender, EventArgs e)
+        {
+            if (smartGridUsers1.ItemAt<User>(smartGridUsers1.MouseRow) != null)
+                EditUserRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private void toolStripButtonUserDelete_Click(object sender, EventArgs e)

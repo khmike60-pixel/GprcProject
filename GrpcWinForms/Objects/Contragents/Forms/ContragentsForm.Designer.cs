@@ -248,7 +248,7 @@
             c1SplitContainer1.Name = "c1SplitContainer1";
             c1SplitContainer1.Panels.Add(c1SplitterPanel2);
             c1SplitContainer1.Panels.Add(c1SplitterPanel1);
-            c1SplitContainer1.Size = new Size(1055, 493);
+            c1SplitContainer1.Size = new Size(1055, 529);
             c1SplitContainer1.TabIndex = 6;
             // 
             // c1SplitterPanel2
@@ -256,12 +256,12 @@
             c1SplitterPanel2.Collapsible = true;
             c1SplitterPanel2.Controls.Add(c1DockingTab1);
             c1SplitterPanel2.Dock = C1.Win.SplitContainer.PanelDockStyle.Right;
-            c1SplitterPanel2.Height = 493;
+            c1SplitterPanel2.Height = 529;
             c1SplitterPanel2.Location = new Point(540, 0);
             c1SplitterPanel2.MinHeight = 493;
             c1SplitterPanel2.MinWidth = 524;
             c1SplitterPanel2.Name = "c1SplitterPanel2";
-            c1SplitterPanel2.Size = new Size(515, 493);
+            c1SplitterPanel2.Size = new Size(515, 529);
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Width = 526;
             // 
@@ -275,7 +275,7 @@
             c1DockingTab1.MinimumSize = new Size(513, 493);
             c1DockingTab1.Name = "c1DockingTab1";
             c1DockingTab1.SelectedIndex = 2;
-            c1DockingTab1.Size = new Size(515, 493);
+            c1DockingTab1.Size = new Size(515, 529);
             c1DockingTab1.TabIndex = 1;
             // 
             // c1DockingTabPageEntity
@@ -285,7 +285,7 @@
             c1DockingTabPageEntity.Location = new Point(1, 27);
             c1DockingTabPageEntity.MinimumSize = new Size(511, 465);
             c1DockingTabPageEntity.Name = "c1DockingTabPageEntity";
-            c1DockingTabPageEntity.Size = new Size(513, 465);
+            c1DockingTabPageEntity.Size = new Size(513, 501);
             c1DockingTabPageEntity.TabIndex = 0;
             c1DockingTabPageEntity.Text = "Данные ЮЛ";
             // 
@@ -303,16 +303,18 @@
             c1DockingTabPagePerson.Controls.Add(personControlMain);
             c1DockingTabPagePerson.Location = new Point(1, 27);
             c1DockingTabPagePerson.Name = "c1DockingTabPagePerson";
-            c1DockingTabPagePerson.Size = new Size(513, 465);
+            c1DockingTabPagePerson.Size = new Size(513, 501);
             c1DockingTabPagePerson.TabIndex = 1;
             c1DockingTabPagePerson.Text = "Данные ФЛ";
             // 
             // personControlMain
             // 
-            personControlMain.Dock = DockStyle.Top;
+            personControlMain.AutoScroll = true;
+            personControlMain.AutoScrollMinSize = new Size(494, 499);
+            personControlMain.Dock = DockStyle.Fill;
             personControlMain.Location = new Point(0, 0);
             personControlMain.Name = "personControlMain";
-            personControlMain.Size = new Size(513, 324);
+            personControlMain.Size = new Size(513, 501);
             personControlMain.TabIndex = 0;
             // 
             // c1DockingTabPageUnknow
@@ -320,7 +322,7 @@
             c1DockingTabPageUnknow.Controls.Add(unknowControl);
             c1DockingTabPageUnknow.Location = new Point(1, 27);
             c1DockingTabPageUnknow.Name = "c1DockingTabPageUnknow";
-            c1DockingTabPageUnknow.Size = new Size(513, 465);
+            c1DockingTabPageUnknow.Size = new Size(513, 501);
             c1DockingTabPageUnknow.TabIndex = 2;
             c1DockingTabPageUnknow.Text = "Неизвестный контрагент";
             // 
@@ -339,7 +341,7 @@
             c1SplitterPanel1.Dock = C1.Win.SplitContainer.PanelDockStyle.Left;
             c1SplitterPanel1.Location = new Point(0, 0);
             c1SplitterPanel1.Name = "c1SplitterPanel1";
-            c1SplitterPanel1.Size = new Size(525, 493);
+            c1SplitterPanel1.Size = new Size(525, 529);
             c1SplitterPanel1.TabIndex = 0;
             c1SplitterPanel1.Width = 525;
             // 
@@ -365,7 +367,7 @@
             smartGrid1.Rows.Count = 51;
             smartGrid1.SelectedRows = (List<int>)resources.GetObject("smartGrid1.SelectedRows");
             smartGrid1.SelectionMode = C1.Win.FlexGrid.SelectionModeEnum.Row;
-            smartGrid1.Size = new Size(525, 493);
+            smartGrid1.Size = new Size(525, 529);
             smartGrid1.SortingType = SmartLib.SortingType.Descending;
             smartGrid1.StyleInfo = resources.GetString("smartGrid1.StyleInfo");
             smartGrid1.TabIndex = 6;
@@ -378,7 +380,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(1055, 592);
+            ClientSize = new Size(1055, 628);
             Controls.Add(c1SplitContainer1);
             Controls.Add(toolStrip1);
             Controls.Add(panel1);

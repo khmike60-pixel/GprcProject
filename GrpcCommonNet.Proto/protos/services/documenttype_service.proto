@@ -17,6 +17,8 @@ service DocumentTypeServices {
 	rpc DeleteDocumentType(DeleteDocumentTypeRequest) returns (DeleteDocumentTypeResponse);
 	rpc DeleteIdsDocumentType(DeleteIdsDocumentTypeRequest) returns (UndeletedIdsDocumentTypeResponse);
 	rpc GetChildsDocumentTypes(DocumentTypeFilterRequest) returns (ListDocumentTypeResponse);
+	// «Проверить» и «Утвердить» (и снять отметку); возвращает изменённые типы
+	rpc SetDocumentTypesState(SetDocumentTypesStateRequest) returns (ListDocumentTypeResponse);
 }
 
 
@@ -69,4 +71,11 @@ message UndeletedIdsDocumentTypeResponse {
 message MoveDocumentTypeRequest {
 	int32 id = 1;
 	int32 new_parent_id = 2;
+}
+
+// Не заданная отметка не меняется
+message SetDocumentTypesStateRequest {
+	repeated int32 ids = 1;
+	optional bool checked = 2;						// Проверить / снять проверку
+	optional bool approved = 3;						// Утвердить / снять утверждение
 }

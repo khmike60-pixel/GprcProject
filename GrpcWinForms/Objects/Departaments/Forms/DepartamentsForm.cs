@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Department;
 using GrpcWinForms.Objects.Departaments.Presenters;
 using GrpcWinForms.Objects.Departaments.Views;
@@ -17,6 +18,16 @@ namespace GrpcWinForms.Objects.Departaments.Forms
         private readonly DepartamentsPresenter _presenter;
 
         public event EventHandler LoadView;
+
+        protected override string? RightCode => GlobalRights.Departments;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+        }
 
         public DepartamentsForm()
         {
@@ -116,6 +127,7 @@ namespace GrpcWinForms.Objects.Departaments.Forms
 
         private void smartGrid_DoubleClick(object sender, EventArgs e)
         {
+            if (gridDepartments.ItemAt<object>(gridDepartments.MouseRow) == null) return;       // заголовок, итоги или пустое место
             // определяем выбранную запись
             int row = gridDepartments.Row;
             if (row >= gridDepartments.Rows.Fixed)

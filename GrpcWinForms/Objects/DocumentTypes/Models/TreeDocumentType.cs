@@ -31,6 +31,18 @@ namespace GrpcWinForms.Objects.DocumentTypes.Models
         /// <summary>Вид документа (WH, CONTRACT, INVOICE); задаётся у головного типа, потомки наследуют.</summary>
         public string DocKind { get; set; }
 
+        /// <summary>Тип проверен.</summary>
+        public bool IsChecked { get; set; }
+
+        /// <summary>Тип утверждён.</summary>
+        public bool IsApproved { get; set; }
+
+        /// <summary>Проверен или утверждён: тип, его статусы и переходы закрыты, пока отметка не снята.</summary>
+        public bool IsLocked => IsChecked || IsApproved;
+
+        /// <summary>Этап проверки: пусто — не проверен, + — проверен, ■ — утверждён.</summary>
+        public string State => IsApproved ? "■" : IsChecked ? "+" : string.Empty;
+
         /// <summary>Узел дерева из типа документа, как его вернул сервер.</summary>
         public static TreeDocumentType From(DocumentType documentType)
         {
@@ -55,7 +67,9 @@ namespace GrpcWinForms.Objects.DocumentTypes.Models
                 CountryCurrency_Id = documentType.CountryCurrencyId,
                 KindId = documentType.KindId,
                 BaseTypeId = documentType.BaseTypeId,
-                DocKind = documentType.DocKind
+                DocKind = documentType.DocKind,
+                IsChecked = documentType.Checked != null,
+                IsApproved = documentType.Approved != null
             };
         }
     }

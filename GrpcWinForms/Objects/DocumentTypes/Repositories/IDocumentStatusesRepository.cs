@@ -1,4 +1,5 @@
 ﻿using GrpcCommonNet.Library.Common;
+using GrpcCommonNet.Library.DocumentStatus;
 
 namespace GrpcWinForms.Objects.DocumentTypes.Repositories
 {
@@ -37,5 +38,12 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
         /// <returns>Новые переходы из статуса (как их вернул сервер)</returns>
         Task<List<DocumentStatusTransition>> SetTransitionsAsync(int viewTypeId, int fromStatusId,
             IEnumerable<int> toStatusIds, IEnumerable<int> systemStatusIds);
+
+        /// <summary>
+        /// Переносит статусы и переходы типа в другие типы того же вида: во все или ни в один.
+        /// withNames — и названия статусов.
+        /// </summary>
+        /// <returns>Что изменилось в каждом получателе</returns>
+        Task<List<StatusTransferItem>> TransferAsync(int fromTypeId, IEnumerable<int> toTypeIds, bool withNames);
     }
 }

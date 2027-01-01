@@ -13,8 +13,16 @@ begin
 -- Обработчик смены статуса складского документа (вид WH).
 --   * Ордера (представления): Doc__SyncViews — выдача при DRAFT → CONFIRMED,
 --     снятие при возврате в DRAFT (и при откате в DRAFT).
---   * Операции (wh_operations): WhDoc__Post — наличие и бронь по статусу
---     документа; при проведении пользователем проверяется наличие.
+--   * Поступление или оприходование вышло из черновика: в строках без места
+--     приёмки ставится склад получателя (у приёма с другого склада — при
+--     создании, WhDoc__CreateTransferIn).
+--   * Операции (wh_operations): WhDoc__Post — наличие по статусу документа;
+--     при проведении пользователем проверяется наличие. Бронь — только статус
+--     (WhDoc__IsReserved).
+--   * Заявка на бронь. Бронирование (EXECUTED): период — от даты статуса на
+--     срок из заявки (Reserve_Days): 02.01 на 5 дней — по 07.01 включительно.
+--     Без срока из черновика не выпускается. Возврат или откат до бронирования
+--     период очищает; откат снятия брони оставляет прежний.
 --   * Возврат в DRAFT (и откат в него): фактическая дата очищается — ордер
 --     снят, при новой выдаче её указывают заново.
 --   * Только при смене статуса пользователем (не при откате: связанные
@@ -52,6 +60,32 @@ begin
   IF v_to_code = 'DRAFT' THEN
     UPDATE hubtrade.wh_documents d SET d.WhDocument_DateFact = NULL
      WHERE d.WhDocument_Id = p_doc_id AND d.WhDocument_DateFact IS NOT NULL;
+  END IF;
+
+  IF v_type_code = 'Request_Reserve' THEN
+    IF IFNULL(p_is_revert, 0) = 0 AND v_to_code IN ('CONFIRMED', 'INPROCESS', 'EXECUTED')
+       AND EXISTS (SELECT 1 FROM hubtrade.wh_documents d WHERE d.WhDocument_Id = p_doc_id AND d.Reserve_Days IS NULL) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Не указан срок брони (дней)';
+    END IF;
+    IF v_to_code = 'EXECUTED' AND IFNULL(p_is_revert, 0) = 0 THEN
+      UPDATE hubtrade.wh_documents d
+        JOIN hubtrade.doc_registry r ON r.Doc_Id = d.WhDocument_Id
+         SET d.Reserve_Date_From = DATE(r.Status_Date),
+             d.Reserve_Date_To   = DATE(r.Status_Date) + INTERVAL d.Reserve_Days DAY
+       WHERE d.WhDocument_Id = p_doc_id;
+    ELSEIF v_to_code NOT IN ('EXECUTED', 'CANCELLED') THEN
+      UPDATE hubtrade.wh_documents d
+         SET d.Reserve_Date_From = NULL, d.Reserve_Date_To = NULL
+       WHERE d.WhDocument_Id = p_doc_id AND (d.Reserve_Date_From IS NOT NULL OR d.Reserve_Date_To IS NOT NULL);
+    END IF;
+  END IF;
+
+  IF IFNULL(p_is_revert, 0) = 0 AND v_type_code IN ('Request_Input', 'Order_TransferIn', 'Order_Surplus')
+     AND v_from_code = 'DRAFT' AND v_to_code IN ('CONFIRMED', 'INPROCESS', 'EXECUTED') THEN
+    UPDATE hubtrade.wh_document_lines l
+      JOIN hubtrade.doc_registry r ON r.Doc_Id = l.WhDocument_Id
+       SET l.PlaceTo_Id = r.LocationTo_Id
+     WHERE l.WhDocument_Id = p_doc_id AND l.PlaceTo_Id IS NULL;
   END IF;
 
   CALL hubtrade.WhDoc__Post(p_doc_id, IF(IFNULL(p_is_revert, 0) = 0, 1, 0), p_user_id, p_user_by);
@@ -94,7 +128,6 @@ begin
                                          GREATEST(p_date, v_basis_date),
                                          CONCAT('Отгружено по документу № ', IFNULL(v_number, p_doc_id)),
                                          1, p_user_id, p_user_by);
-          CALL hubtrade.WhDoc__Post(v_basis_id, 0, p_user_id, p_user_by);      -- окончание брони
         END IF;
       END IF;
     END IF;

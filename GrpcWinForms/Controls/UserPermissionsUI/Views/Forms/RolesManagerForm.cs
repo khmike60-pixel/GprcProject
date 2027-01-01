@@ -1,250 +1,187 @@
-﻿using C1.Win.Command;
-using C1.Win.FlexGrid;
+﻿using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.PermissionManager;
 using GrpcWinForms.Controls.UserPermissionsUI.Models;
-using GrpcWinForms.Controls.UserPermissionsUI.Views.Components;
+using GrpcWinForms.Controls.UserPermissionsUI.Presenters;
+using GrpcWinForms.Controls.UserPermissionsUI.Services.Implementaions;
 using GrpcWinForms.Controls.UserPermissionsUI.Views.Interfaces;
-using SmartLib;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Data;
-using System.Drawing;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Forms
 {
+    /// <summary>Роли и их права. Всё сохраняется сразу после правки ячейки.</summary>
     public partial class RolesManagerForm : Form, IRolesManagerView
     {
-        public RolesManagerViewMode ViewMode { get; private set; }
+        private BindingList<RoleModel> _roles = new();
 
-        private List<RightValueValue> _rightValues = null;
+        public RolesManagerViewMode ViewMode { get; }
 
+        public event Action? OnLoad;
+        public event Action? OnAddRole;
+        public event Action? OnRefreshRoles;
+        public event Action? OnRefreshRights;
+        public event Action? OnRoleSelChange;
+        public event Action<int>? OnDuplicateRole;
+        public event Action<RoleModel>? OnDeleteRole;
+        public event Action<RoleModel>? OnEditRole;
+        public event Action<RoleRightTreeModel, bool>? OnEditRight;
 
-        public event Action OnLoad;
-        public event Action OnAddRole;
-        public event Action<int> OnDuplicateRole;
-        public event Action<RoleModel> OnEditRole;
-        public event Action<RoleModel> OnDeleteRole;
-        public event Action<RoleModel> OnRefreshRoles;
-        public event Action<RoleRightTreeModel> OnRefreshRoleRights;
-        public event Action OnRoleSelChange;
-        public event Action<int, RoleRightTreeModel, int> OnEditRoleRight;
-        public PermissionManager.PermissionManager PermissionManager { get; private set; }
+        private readonly string _rightCode;
 
-        /// <summary> Вернет true если текущая позиция таблице ролей находится на валидной записи. </summary>
-        private bool _isRoleModelSelected => _currentRoleModel != null;
+        /// <summary>Чьи роли: локальные или глобальные.</summary>
+        public RightsScope Scope { get; }
 
-        /// <summary> Возвращает текущую выбранную модель роли из таблицы ролей, или null в противном случае. </summary>
-        private RoleModel _currentRoleModel =>
-            RolesGrid.ItemAt<RoleModel>(RolesGrid.Row);
+        /// <summary>Текущая роль; в режиме выбора — выбранная.</summary>
+        public RoleModel? CurrentRole => RolesGrid.ItemAt<RoleModel>(RolesGrid.Row);
 
-        /// <summary> Возвращает ID модели выбранной роли, или -1 в противном случае. </summary>
-        public int CurrentRoleModelId
+        public int CurrentRoleId => CurrentRole?.Id ?? 0;
+
+        /// <param name="rightCode">Объект прав самой формы.</param>
+        public RolesManagerForm(string rightCode, RightsScope scope, RolesManagerViewMode viewMode = RolesManagerViewMode.Default)
         {
-            get
-            {
-                var selectedRole = _currentRoleModel;
-                return selectedRole != null ? selectedRole.Id : -1;
-            }
-        }
-
-        public RolesManagerForm(string tagName, RolesManagerViewMode viewMode = RolesManagerViewMode.Default)
-        {
+            _rightCode = rightCode;
+            Scope = scope;
             ViewMode = viewMode;
 
             InitializeComponent();
-            InitializeViewMode();
+            Text = $"Роли ({scope.Title})";
+            SetCanEdit(false);          // до чтения прав
+            if (ViewMode == RolesManagerViewMode.SelectRole) SetSelectMode();
 
-            PermissionManager = new PermissionManager.PermissionManager(this);
+            _roleRightsGrid.RightEdited += (right, levelChanged) => OnEditRight?.Invoke(right, levelChanged);
+            _roleRightsGrid.RefreshRequested += () => OnRefreshRights?.Invoke();
 
-            // Role rights grid configuration.
-            _roleRightsGrid.Grid.StartEdit += _roleRightsGrid_OnStartEdit;
-            _roleRightsGrid.Grid.BeforeEdit += _roleRightsGrid_OnBeforeEdit;
-            _roleRightsGrid.Grid.AfterEdit += _roleRightsGrid_OnAfterEdit;
-
-            this.Tag = "{\"name\": \"" + tagName + "\"}";
-            AddRole.Tag = "{\"name\": \"" + tagName + "\"}";
-            DuplicateRole.Tag = "{\"name\": \"" + tagName + "\"}";
-            DeleteRole.Tag = "{\"name\": \"" + tagName + "\"}";
-            ApproveRole.Tag = "{\"name\": \"" + tagName + "\", \"canApprove\": true}";
-            CheckRole.Tag = "{\"name\": \"" + tagName + "\", \"canCheck\": true}";
+            _ = new RolesManagerPresenter(this, new RolesService(scope.DbName));
         }
 
-        private void InitializeViewMode()
+        private void SetCanEdit(bool canEdit)
         {
-            if (ViewMode == RolesManagerViewMode.SelectRole)
-            {
-                RolesGrid.AllowEditing = false;
-
-                // Disable right objects view.
-                c1SplitterPanel2.Collapsible = false;
-                c1SplitterPanel2.Enabled = false;
-                c1SplitterPanel2.Visible = false;
-
-                // Disable command links
-                foreach (ToolStripButton button in tsRoles.Items)
-                {
-                    if (button.Name != "RefreshRoles")
-                        button.Enabled = false;
-                }
-            }
+            AddRole.Enabled = canEdit;
+            DuplicateRole.Enabled = canEdit;
+            DeleteRole.Enabled = canEdit;
+            CheckRole.Enabled = canEdit;
+            ApproveRole.Enabled = canEdit;
+            RolesGrid.AllowEditing = canEdit && ViewMode == RolesManagerViewMode.Default;
+            _roleRightsGrid.ReadOnly = !canEdit;
         }
 
-        public DialogResult ShowAsDialog() =>
-            this.ShowDialog();
-
-        public void RefreshRolesData(IEnumerable<RoleModel> data, RoleModel selectedModel = null)
+        /// <summary>Режим выбора: только список ролей, выбор — двойным щелчком.</summary>
+        private void SetSelectMode()
         {
-            RolesGrid.BeginUpdate();
-            RolesGrid.BindList(data);
-            RolesGrid.EndUpdate();
+            RolesGrid.AllowEditing = false;
 
-            //if (selectedModel != null)
-            //    RolesGrid.Row = RolesGrid.FindModel(selectedModel);
+            c1SplitterPanel2.Collapsible = false;
+            c1SplitterPanel2.Enabled = false;
+            c1SplitterPanel2.Visible = false;
+
+            foreach (ToolStripButton button in tsRoles.Items.OfType<ToolStripButton>())
+                button.Visible = button == RefreshRole;
         }
 
-        public void RefreshRoleRightsData(IEnumerable<RoleRightTreeModel> data, RoleRightTreeModel selectedModel = null) =>
-            _roleRightsGrid.SetRightsData(data, selectedModel);
+        #region IRolesManagerView
 
-        public void InitializeRightValues(List<RightValueValue> data)
+        public void ShowRoles(IEnumerable<RoleModel> roles, int currentId)
         {
-            _rightValues = data;
-            _roleRightsGrid.SetRightValuesData(_rightValues);
+            _roles = new BindingList<RoleModel>(roles.ToList());
+            RolesGrid.BindList(_roles);
+
+            int row = RolesGrid.RowOf(_roles.FirstOrDefault(r => r.Id == currentId));
+            if (row >= 0) RolesGrid.Row = row;
+            else if (_roles.Count > 0) RolesGrid.Row = RolesGrid.Rows.Fixed;
         }
 
-        #region Form events
-        private void RolesManagerForm_Load(object sender, EventArgs e)
+        public void InsertRole(RoleModel role) => RolesGrid.InsertBeforeCurrent(_roles, role);
+
+        public void UpdateRole(RoleModel role)
         {
-            PermissionManager.Initialize();
+            RoleModel? shown = _roles.FirstOrDefault(r => r.Id == role.Id);
+            if (shown != null) RolesGrid.ReplaceItem(_roles, shown, role);
+        }
+
+        public void RemoveRole(int id) => RolesGrid.RemoveItems(_roles, _roles.Where(r => r.Id == id).ToList());
+
+        public void SetLevels(IEnumerable<RightValueValue> levels) => _roleRightsGrid.SetLevels(levels);
+
+        public void ShowRights(IReadOnlyList<RoleRightTreeModel> rights) => _roleRightsGrid.ShowRights(rights);
+
+        public void UpdateRights(IEnumerable<RoleRightTreeModel> rights) => _roleRightsGrid.UpdateRights(rights);
+
+        public void ResetRight(int id) => _roleRightsGrid.ResetRight(id);
+
+        public int NestedSections(int id) => _roleRightsGrid.NestedSections(id);
+
+        #endregion
+
+        #region События формы
+
+        private async void RolesManagerForm_Load(object? sender, EventArgs e)
+        {
+            SetCanEdit(await Rights.CanEditAsync(this, _rightCode));
+            if (IsDisposed) return;
             OnLoad?.Invoke();
         }
 
-        private void AddRole_Click(object sender, EventArgs e) =>
-            OnAddRole?.Invoke();
+        private void AddRole_Click(object? sender, EventArgs e) => OnAddRole?.Invoke();
 
-        private void DuplicateRole_Click(object sender, EventArgs e)
+        private void DuplicateRole_Click(object? sender, EventArgs e)
         {
-            if (_isRoleModelSelected)
-                OnDuplicateRole?.Invoke(_currentRoleModel.Id);
+            if (CurrentRole is { } role) OnDuplicateRole?.Invoke(role.Id);
         }
 
-        private void DeleteRole_Click(object sender, EventArgs e)
+        private void DeleteRole_Click(object? sender, EventArgs e)
         {
-            if (_isRoleModelSelected)
-                OnDeleteRole?.Invoke(_currentRoleModel);
+            if (CurrentRole is { } role) OnDeleteRole?.Invoke(role);
         }
 
-        private void RefreshRoles_Click(object sender, EventArgs e) =>
-            OnRefreshRoles?.Invoke(_currentRoleModel);
+        private void RefreshRole_Click(object? sender, EventArgs e) => OnRefreshRoles?.Invoke();
 
-        private void RefreshRoleRights_Click(object sender, ClickEventArgs e) =>
-            OnRefreshRoleRights?.Invoke(_roleRightsGrid.CurrentModel);
-
-        private void ApproveRole_Click(object sender, EventArgs e)
+        private void ApproveRole_Click(object? sender, EventArgs e)
         {
-            if (!_isRoleModelSelected) return;
-            var newRole = _currentRoleModel;
-            newRole.IsApproved = !_currentRoleModel.IsApproved;
-            OnEditRole?.Invoke(newRole);
+            if (CurrentRole?.Copy() is not { } role) return;
+            role.IsApproved = !role.IsApproved;
+            OnEditRole?.Invoke(role);
         }
 
-        private void CheckRole_Click(object sender, EventArgs e)
+        private void CheckRole_Click(object? sender, EventArgs e)
         {
-            if (!_isRoleModelSelected) return;
-            if (_currentRoleModel.IsApproved)
+            if (CurrentRole?.Copy() is not { } role) return;
+            if (role.IsApproved)
             {
-                MessageBox.Show("Роль уже утверждена!", "Ошибка редактирования", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Роль утверждена: сначала снимите утверждение.", "Проверка роли",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-
-            var newRole = _currentRoleModel;
-            newRole.IsChecked = !_currentRoleModel.IsChecked;
-            OnEditRole?.Invoke(newRole);
+            role.IsChecked = !role.IsChecked;
+            OnEditRole?.Invoke(role);
         }
 
-        private void RolesGrid_SelChange(object sender, EventArgs e) =>
-            OnRoleSelChange?.Invoke();
+        private void RolesGrid_SelChange(object? sender, EventArgs e) => OnRoleSelChange?.Invoke();
 
-        private void RolesGrid_StartEdit(object sender, RowColEventArgs e)
+        /// <summary>В списке правятся только наименование и признак «по умолчанию»; отметки — кнопками.</summary>
+        private void RolesGrid_BeforeEdit(object? sender, RowColEventArgs e)
         {
-            // Почему проверка происходит здесь а не в BeforeEdit?
-            // Потому что BeforeEdit вызывается не только при пользовательском редактировании, но и при рендеринге.
-            // Remarks:
-            // This event doesn't fire only when the grid is about to enter edit mode.
-            // It also fires while painting cells, in order to support drawing the editor's drop-down buttons.
-            // The C1FlexGridBase.StartEdit event fires only when the grid is about to enter edit mode.
-
-            if (_currentRoleModel is { } role && (role.IsApproved || role.IsChecked))
-            {
-                MessageBox.Show("Роль проверена или утверждена!", "Ошибка редактирования",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                e.Cancel = true;
-            }
-        }
-
-        private void RolesGrid_AfterEdit(object sender, RowColEventArgs e)
-        {
-            if (_isRoleModelSelected) OnEditRole?.Invoke(_currentRoleModel);
-        }
-
-        private void RolesGrid_DoubleClick(object sender, EventArgs e)
-        {
-            if (ViewMode == RolesManagerViewMode.SelectRole && _isRoleModelSelected)
-            {
-                DialogResult = DialogResult.OK;
-                Close();
-            }
-        }
-
-        private void _roleRightsGrid_OnStartEdit(object sender, RowColEventArgs e)
-        {
-            // Почему проверка происходит здесь а не в BeforeEdit?
-            // Потому что BeforeEdit вызывается не только при пользовательском редактировании, но и при рендеринге.
-            // Remarks:
-            // This event doesn't fire only when the grid is about to enter edit mode.
-            // It also fires while painting cells, in order to support drawing the editor's drop-down buttons.
-            // The C1FlexGridBase.StartEdit event fires only when the grid is about to enter edit mode.
-
-            if (_currentRoleModel is { } role && (role.IsApproved || role.IsChecked))
-            {
-                MessageBox.Show("Роль проверена или утверждена!", "Ошибка редактирования",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-                e.Cancel = true;
-            }
-        }
-
-        private void _roleRightsGrid_OnBeforeEdit(object sender, RowColEventArgs e)
-        {
-            var currentNode = _roleRightsGrid.Grid.Rows[_roleRightsGrid.Grid.Row].Node;
-            if (currentNode == null || currentNode.Key == null || currentNode.Parent == null)
-            {
-                e.Cancel = true;
-                return;
-            }
-
-            var canCheckOrApprove = _roleRightsGrid.Grid[e.Row, "CheckAndApproveEnable"];
-            if (canCheckOrApprove != null && (bool)canCheckOrApprove == false && (e.Col == 2 || e.Col == 3))
+            if (RolesGrid.Cols[e.Col].Name is not ("Name" or "IsDefault") || RolesGrid.ItemAt<RoleModel>(e.Row) == null)
                 e.Cancel = true;
         }
 
-        private void _roleRightsGrid_OnAfterEdit(object sender, RowColEventArgs e)
+        private void RolesGrid_AfterEdit(object? sender, RowColEventArgs e)
         {
-            var currentModel = _roleRightsGrid.CurrentModel;
-
-            currentModel.CheckValue = Convert.ToBoolean(_roleRightsGrid.Grid[e.Row, "CheckValue"]);
-            currentModel.ApproveValue = Convert.ToBoolean(_roleRightsGrid.Grid[e.Row, "ApproveValue"]);
-
-
-            var rightValueRow = _rightValues.First(row => Convert.ToInt32(row.Value).ToString() == _roleRightsGrid.Grid[e.Row, "Value"].ToString());
-
-            int rightValue = Convert.ToInt32(rightValueRow.Value);
-
-            OnEditRoleRight?.Invoke(CurrentRoleModelId, currentModel, rightValue);
+            // Грид уже записал новое значение в роль; при ошибке прежнее вернёт презентер
+            if (RolesGrid.ItemAt<RoleModel>(e.Row) is { } role) OnEditRole?.Invoke(role.Copy());
         }
+
+        private void RolesGrid_DoubleClick(object? sender, EventArgs e)
+        {
+            if (RolesGrid.ItemAt<object>(RolesGrid.MouseRow) == null) return;       // заголовок, итоги или пустое место
+            if (ViewMode != RolesManagerViewMode.SelectRole || CurrentRole == null) return;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
         #endregion
     }
 }

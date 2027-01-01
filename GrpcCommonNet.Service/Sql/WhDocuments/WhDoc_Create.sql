@@ -3,8 +3,7 @@ CREATE DEFINER=`bookkeep`@`%` PROCEDURE `hubtrade`.`WhDoc_Create`(
   IN  p_number             VARCHAR(50),
   IN  p_date               DATE,
   IN  p_date_plan          DATETIME,
-  IN  p_reserve_date_from  DATE,
-  IN  p_reserve_date_to    DATE,
+  IN  p_reserve_days       INT,        -- срок брони, дней; у других документов NULL
   IN  p_contragent_from_id INT,
   IN  p_contragent_to_id   INT,
   IN  p_via_contragent_id  INT,
@@ -31,7 +30,8 @@ begin
 --     указан, он берётся из заявки.
 --   * Перемещение внутри склада (Order_Move): склад получателя = складу
 --     отправителя.
---   * Даты брони: начало не позже окончания.
+--   * Срок брони — от 1 до 365 дней. Период по нему ставится при бронировании
+--     (WhDoc__OnStatus).
 --   * 0 в ссылках считается NULL. Своей транзакции нет.
 -- Результат: p_id — Id нового документа.
 -- Используется: WhDocumentRepository.CreateAsync
@@ -44,8 +44,8 @@ begin
     SET v_loc_to_id = p_location_from_id;
   END IF;
 
-  IF p_reserve_date_from > p_reserve_date_to THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Дата начала брони позже даты окончания';
+  IF p_reserve_days NOT BETWEEN 1 AND 365 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Срок брони — от 1 до 365 дней';
   END IF;
 
   IF EXISTS (SELECT 1 FROM hubtrade.documentstatus_transitions x WHERE x.View_Type_Id = p_type_id)
@@ -65,8 +65,8 @@ begin
                               p_currency_id, NULL, NULL, 0, p_user_id, p_user_by, p_id);
 
   INSERT INTO hubtrade.wh_documents
-         (WhDocument_Id, WhDocument_DatePlan, Reserve_Date_From, Reserve_Date_To,
+         (WhDocument_Id, WhDocument_DatePlan, Reserve_Days,
           ViaContragent_Id, IsOwnTransfer, Request_Id, WhDocument_Comment)
-  VALUES (p_id, p_date_plan, p_reserve_date_from, p_reserve_date_to,
+  VALUES (p_id, p_date_plan, p_reserve_days,
           NULLIF(p_via_contragent_id, 0), IFNULL(p_is_own_transfer, 0), v_request_id, NULLIF(p_comment, ''));
 END

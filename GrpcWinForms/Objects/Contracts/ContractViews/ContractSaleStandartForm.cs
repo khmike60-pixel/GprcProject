@@ -6,6 +6,7 @@ using Grpc.Core;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Proto.Utils;
+using GrpcWinForms.Controls.PermissionManager;
 using GrpcWinForms.GrpcUtils;
 using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Contracts.ContractViews;
@@ -44,6 +45,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         private CellStyle baseStyle;
         private bool contractEdited = false;
         private ContractPresenter presenter;
+        private DocumentRights documentRights = DocumentRights.None;     // права на тип контракта, читаются вместе с ним
         
         public Control.ControlCollection ControlCollection { get => this.Controls; }
 
@@ -68,6 +70,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
         private async void RefreshContractFull()
         {
+            IDisposable busy = Utils.Busy(this);
             try
             {
                 // Установление стиля для изображения удаленных строк в гриде
@@ -102,6 +105,17 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                     //await presenter.RefreshAsync();
                 }
 
+                string? rightsError = null;
+                try
+                {
+                    documentRights = await Rights.OfTypeAsync(contract.TypeContract?.Code ?? string.Empty);
+                }
+                catch (Exception ex)
+                {
+                    documentRights = DocumentRights.None;       // не прочитались — только просмотр
+                    rightsError = ex.Message;
+                }
+
                 headContractControl.SetControls(contract);
                 sumContractControl1.SetControls(contract);
                 ShowStatus();
@@ -124,6 +138,9 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                         propertiesControl1.SetTreeNodes(nodes);
                     }
                 }
+
+                // Без права на правку контрактов этого типа карточка — только просмотр
+                if (!documentRights.CanEdit) ViewMode = ViewMode.View;
 
                 if (ViewMode == ViewMode.View)
                 {
@@ -176,10 +193,20 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                 lines = new BindingList<Line>(contract.Lines);
                 smartGridLines1.BindList(lines);
 
+                if (rightsError != null)
+                {
+                    busy.Dispose();
+                    MessageBox.Show(this, rightsError, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
             }
             catch (Exception ex)
             {
+                busy.Dispose();
                 MessageBox.Show("Ошибка в дополнительных параметрах");
+            }
+            finally
+            {
+                busy.Dispose();
             }
 
         }
@@ -200,6 +227,10 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         #region Методы формы и кнопки формы
         private void ContractStandartForm_Load(object sender, EventArgs e)
         {
+            smartGridLines1.ZeroVisibleColumns = new[] { "colVatPrc" };           // НДС 0 % — значимая ставка
+            // Правая кнопка → «Массовое изменение»; при просмотре контракта недоступно (AllowEditing)
+            smartGridLines1.MassEditColumns = new[] { "colPrice", "colVatPrc" };
+            smartGridLines1.MassEdit += smartGridLines1_MassEdit;
             RefreshContractFull();
 
         }
@@ -411,7 +442,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                     }
                 case "colVatPrc":
                     {
-                        e.Value = line.VatPrc == null || line.VatPrc.Units == 0 ? "" : MyConvert.ToDecimal(line.VatPrc);
+                        e.Value = line.VatPrc == null ? "" : MyConvert.ToDecimal(line.VatPrc);      // 0 % показывается
                         break;
                     }
                 case "colSumVat":
@@ -470,6 +501,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             if (line == null) return;
             UpdateContractLineRequest request = new UpdateContractLineRequest()
             { Line = line, FieldMask = new FieldMask { Paths = { } } };
+            IDisposable busy = Utils.Busy(this);
             try
             {
 
@@ -514,30 +546,94 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
 
                 if (response.Result.Status == Status.Ok)
                 {
-                    int index = GridBinding.IndexOfItem(lines, line);     // при сортировке не равен номеру строки
+                    int index = SmartLib.SmartGrid.IndexOfItem(lines, line);     // при сортировке не равен номеру строки
                     if (index >= 0) lines[index] = response.Line;
                 }
 
-                // Получаем обновленный контракт с сервера, чтобы обновить сумму контракта
-                GetContractRequest contractRequest = new GetContractRequest() { ContractId = contract.Id };
-                ContractResponse contractResponse = await GrpcRetry.CallAsync(() =>
-                        GrpcClients.GrpcClients.Contract.GetContractAsync(contractRequest).ResponseAsync);
-                if (contractResponse.Result.Status == Status.Ok)
-                {
-                    contract = contractResponse.Contract;
-                    sumContractControl1.textBoxSumContract.Value = MyConvert.ToDecimal(contract.Sum);
-
-                    // Уведомляем всех подписчиков об изменении контракта
-                    ContractEventService.Instance.RaiseContractChanged(contract, ContractChangeType.Updated);
-                    contractEdited = true;
-
-                }
-
+                await RefreshContractSumAsync();
             }
             catch (Exception ex)
             {
+                busy.Dispose();
                 MessageBox.Show(string.Join(Environment.NewLine, "Ошибка при редактировании.",
                     ex.Message));
+            }
+            finally
+            {
+                busy.Dispose();
+            }
+        }
+
+        /// <summary>Перечитывает контракт после изменения строк: сумма в форме и уведомление подписчиков.</summary>
+        private async Task RefreshContractSumAsync()
+        {
+            GetContractRequest contractRequest = new GetContractRequest() { ContractId = contract.Id };
+            ContractResponse contractResponse = await GrpcRetry.CallAsync(() =>
+                    GrpcClients.GrpcClients.Contract.GetContractAsync(contractRequest).ResponseAsync);
+            if (contractResponse.Result.Status != Status.Ok) return;
+
+            contract = contractResponse.Contract;
+            sumContractControl1.textBoxSumContract.Value = MyConvert.ToDecimal(contract.Sum);
+
+            // Уведомляем всех подписчиков об изменении контракта
+            ContractEventService.Instance.RaiseContractChanged(contract, ContractChangeType.Updated);
+            contractEdited = true;
+        }
+
+        /// <summary>
+        /// Массовое изменение цены или % НДС в помеченных строках: все или ни одной.
+        /// Удалённые строки не меняются; строки, где значение уже такое, не отправляются.
+        /// </summary>
+        private async void smartGridLines1_MassEdit(object sender, SmartLib.MassEditEventArgs e)
+        {
+            if (ViewMode == ViewMode.View) return;
+            decimal value = decimal.TryParse(Convert.ToString(e.Value), out decimal v) ? v : 0m;
+            string field = e.Column.Name == "colPrice" ? "price" : "vat_prc";
+
+            List<Line> marked = e.Rows.Select(r => smartGridLines1.ItemAt<Line>(r)).Where(l => l != null).ToList();
+            int skipped = marked.Count(l => !Validate(l));
+
+            var changed = new List<Line>();
+            foreach (Line line in marked.Where(Validate))
+            {
+                if (MyConvert.ToDecimal(field == "price" ? line.Price : line.VatPrc) == value) continue;
+                Line copy = line.Clone();
+                if (field == "price") copy.Price = MyConvert.ToDecimalValue(value);
+                else copy.VatPrc = MyConvert.ToDecimalValue(value);
+                changed.Add(copy);
+            }
+
+            IDisposable busy = Utils.Busy(this);
+            try
+            {
+                if (changed.Count > 0)
+                {
+                    var request = new UpdateContractLinesRequest { ContractId = contract.Id, FieldMask = new FieldMask { Paths = { field } } };
+                    request.Lines.AddRange(changed);
+                    ListContractLinesResponse response = await GrpcRetry.CallAsync(() =>
+                        GrpcClients.GrpcClients.Contract.UpdateContractLinesAsync(request).ResponseAsync);
+                    if (response.Result.Status != Status.Ok)
+                        throw new InvalidOperationException(response.Result.Message);
+
+                    // Обновляются только изменённые строки
+                    Dictionary<int, Line> saved = response.Lines.ToDictionary(l => l.Id);
+                    smartGridLines1.ReplaceItems(lines, lines.Where(l => saved.ContainsKey(l.Id)).Select(l => (l, saved[l.Id])).ToList());
+                    await RefreshContractSumAsync();
+                }
+                if (skipped > 0)
+                {
+                    busy.Dispose();
+                    MessageBox.Show($"Удалённые строки не изменены: {skipped}.", "Массовое изменение");
+                }
+            }
+            catch (Exception ex)
+            {
+                busy.Dispose();
+                MessageBox.Show(string.Join(Environment.NewLine, "Ошибка при массовом изменении.", ex.Message), "Массовое изменение");
+            }
+            finally
+            {
+                busy.Dispose();
             }
         }
 
@@ -572,9 +668,45 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             string numberDate = contract.Date == null ? number : $"{number} от {contract.Date.ToDateTime().ToLocalTime():dd.MM.yyyy}";
 
             bool changed = Statuses.Views.SetStatusForm.Edit(this,
-                new Statuses.Sources.DocumentStatusSource(contract.Id, kind, numberDate));
-            if (!changed) return;
+                new Statuses.Sources.DocumentStatusSource(contract.Id, kind, numberDate, typeCode: contract.TypeContract?.Code));
+            if (changed) await ReloadStatusAsync("Статус документа");
+        }
 
+        /// <summary>
+        /// «Откатить статус»: контракт возвращается в предыдущий статус (общая процедура Doc_RevertStatus).
+        /// Из черновика откатывать нечего; нужно право на действие «Откатить статус».
+        /// </summary>
+        private async void toolStripButtonRevert_Click(object sender, EventArgs e)
+        {
+            if (contract == null || contract.Id <= 0 || contract.Status == null) return;
+
+            const string caption = "Откатить статус";
+            if (MessageBox.Show(this, $"Откатить последний переход статуса? Сейчас контракт в статусе «{contract.Status.Name}».",
+                    caption, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+
+            string? error = null;
+            using (Utils.Busy(this))
+            {
+                try
+                {
+                    await Statuses.Sources.DocumentStatusSource.RevertAsync(contract.Id, contract.Status.Id);
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+            }
+            if (IsDisposed) return;
+            if (error != null)
+                MessageBox.Show(this, "Откатить статус нельзя: " + error, caption, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else
+                await ReloadStatusAsync(caption);
+        }
+
+        /// <summary>Перечитывает статус после перехода или отката; остальное в карточке не меняется. Список получает Updated.</summary>
+        private async Task ReloadStatusAsync(string caption)
+        {
             try
             {
                 Utils.SetBusy(true, this);
@@ -591,7 +723,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             catch (Exception ex)
             {
                 Utils.SetBusy(false, this);
-                MessageBox.Show("Ошибка при чтении контракта: " + ex.Message, "Статус документа");
+                MessageBox.Show("Ошибка при чтении контракта: " + ex.Message, caption);
             }
             finally
             {
@@ -599,7 +731,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             }
         }
 
-        /// <summary>Текущий статус контракта — в тексте кнопки статуса.</summary>
+        /// <summary>Текущий статус контракта — в тексте кнопки статуса; доступность отката — по статусу и праву.</summary>
         private void ShowStatus()
         {
             string name = contract?.Status?.Name;
@@ -607,6 +739,9 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             toolStripButtonState.ToolTipText = contract?.StatusDate == null
                 ? "Изменить статус документа"
                 : $"Статус с {contract.StatusDate.ToDateTime().ToLocalTime():dd.MM.yyyy HH:mm}. Изменить статус документа";
+
+            toolStripButtonRevert.Enabled = contract is { Id: > 0, Status: not null }
+                && contract.Status.Code != "DRAFT" && documentRights.Can(DocumentRights.Revert);
         }
 
         private void toolStripButtonEdit_Click(object sender, EventArgs e)
@@ -626,6 +761,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         /// <param name="e"></param>
         private async void toolStripButtonNewLine_Click(object sender, EventArgs e)
         {
+            IDisposable busy = Utils.Busy(this);
             try
             {
                 CreateContractLineRequest request = new CreateContractLineRequest
@@ -671,13 +807,18 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
                     throw new InvalidOperationException($"Ошибка создания строки контракта: {response.Result.Message}");
                 }
 
-                lines.Add(response.Line);
+                smartGridLines1.InsertBeforeCurrent(lines, response.Line);
                 contractEdited = true;
             }
             catch (Exception ex)
             {
+                busy.Dispose();
                 MessageBox.Show(String.Join(Environment.NewLine, "Ошибка при добавлении строки контракта",
                     ex.Message));
+            }
+            finally
+            {
+                busy.Dispose();
             }
         }
 
@@ -755,9 +896,20 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             DeleteIdsContractLineRequest requestDelete = new DeleteIdsContractLineRequest();
             requestDelete.Ids.AddRange(canDelete);
 
-            UndeletedIdsContractLineResponse response = await GrpcRetry.Call(() =>
-                GrpcClients.GrpcClients.Contract.DeleteIdsContractLineAsync(requestDelete).ResponseAsync);
+            UndeletedIdsContractLineResponse response;
+            using (Utils.Busy(this))
+                response = await GrpcRetry.Call(() =>
+                    GrpcClients.GrpcClients.Contract.DeleteIdsContractLineAsync(requestDelete).ResponseAsync);
             contractEdited = true;
+
+            // Удалённые на сервере строки убираются из грида; неудалённые снова «новые»
+            if (response.Result?.Status == Status.Ok)
+            {
+                var undeleted = new HashSet<int>(response.UndeletedIds);
+                smartGridLines1.RemoveItems(lines,
+                    lines.Where(l => canDelete.Contains(l.Id) && !undeleted.Contains(l.Id)).ToList());
+                foreach (Line line in lines.Where(l => undeleted.Contains(l.Id))) line.Operation = "новая";
+            }
 
             /*   Необходимо массовое редактирование поля Operation
             

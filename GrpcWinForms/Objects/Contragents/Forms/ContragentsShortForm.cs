@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Contract;
 using GrpcCommonNet.Library.Contragent;
 using GrpcWinForms.GrpcUtils;
@@ -27,6 +28,16 @@ namespace GrpcWinForms.Objects.Contragents.Forms
         public bool CheckedPrefix { get => chkPrefix.Checked; set => chkPrefix.Checked = value; }
 
         public bool DialogMode { get; set; } = false;
+
+        protected override string? RightCode => GlobalRights.Contragents;
+
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+            toolStripButtonEdit.Enabled = canEdit;
+        }
 
         public ContragentsShortForm()
         {
@@ -102,6 +113,7 @@ namespace GrpcWinForms.Objects.Contragents.Forms
 
         private void smartGrid1_DoubleClick(object sender, EventArgs e)
         {
+            if (smartGrid1.ItemAt<object>(smartGrid1.MouseRow) == null) return;       // заголовок, итоги или пустое место
             if (DialogMode)
             {
                 int row = smartGrid1.Row; 

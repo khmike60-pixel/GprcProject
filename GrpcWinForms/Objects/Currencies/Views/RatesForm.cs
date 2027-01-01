@@ -1,4 +1,5 @@
-﻿using Google.Protobuf.WellKnownTypes;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcCommonNet.Library.Currency;
 using GrpcCommonNet.Proto.Utils;
@@ -20,6 +21,17 @@ namespace GrpcWinForms.Objects.Currencies.Views
         private int currentRow = -1;
         private readonly RatesPresenter _presenter;
         private bool _isManualEdit = false;
+
+        protected override string? RightCode => GlobalRights.CurrencyRates;
+
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+            toolStripButtonEdit.Enabled = canEdit;
+            gridRates.AllowEditing = canEdit;       // курсы правятся прямо в ячейках
+        }
 
         public RatesForm()
         {

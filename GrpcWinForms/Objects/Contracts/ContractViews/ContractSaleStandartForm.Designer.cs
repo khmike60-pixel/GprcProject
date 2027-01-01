@@ -54,6 +54,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             toolStripButtonDelete = new ToolStripButton();
             toolStripSeparator1 = new ToolStripSeparator();
             toolStripButtonState = new ToolStripButton();
+            toolStripButtonRevert = new ToolStripButton();
             c1SplitterPanelSpecification = new C1.Win.SplitContainer.C1SplitterPanel();
             c1DockingTab1 = new C1.Win.Command.C1DockingTab();
             c1DockingTabPageSpecification = new C1.Win.Command.C1DockingTabPage();
@@ -191,7 +192,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             // toolStripHead
             // 
             toolStripHead.ImageScalingSize = new Size(24, 24);
-            toolStripHead.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripSeparator1, toolStripButtonState });
+            toolStripHead.Items.AddRange(new ToolStripItem[] { toolStripButtonNew, toolStripButtonDouble, toolStripButtonEdit, toolStripButtonDelete, toolStripSeparator1, toolStripButtonState, toolStripButtonRevert });
             toolStripHead.Location = new Point(0, 0);
             toolStripHead.Name = "toolStripHead";
             toolStripHead.Size = new Size(1182, 31);
@@ -251,6 +252,17 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
             toolStripButtonState.Size = new Size(187, 28);
             toolStripButtonState.Text = "Изменить статус документа";
             toolStripButtonState.Click += toolStripButtonState_Click;
+            // 
+            // toolStripButtonRevert
+            // 
+            toolStripButtonRevert.Alignment = ToolStripItemAlignment.Right;
+            toolStripButtonRevert.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            toolStripButtonRevert.Enabled = false;
+            toolStripButtonRevert.Name = "toolStripButtonRevert";
+            toolStripButtonRevert.Size = new Size(104, 28);
+            toolStripButtonRevert.Text = "Откатить статус";
+            toolStripButtonRevert.ToolTipText = "Откатить последний переход статуса";
+            toolStripButtonRevert.Click += toolStripButtonRevert_Click;
             // 
             // c1SplitterPanelSpecification
             // 
@@ -607,6 +619,7 @@ namespace GrpcWinForms.Objects.Contracts.ContractViews
         private C1.Win.Command.C1DockingTabPage c1DockingTabPageHistory;
         private SmartLib.SmartGrid smartGridLines1;
         private ToolStripButton toolStripButtonState;
+        private ToolStripButton toolStripButtonRevert;
         private C1.Win.SplitContainer.C1SplitContainer scContractDocuments;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel1;
         private C1.Win.SplitContainer.C1SplitterPanel c1SplitterPanel2;

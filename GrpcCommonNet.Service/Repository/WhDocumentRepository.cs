@@ -28,7 +28,7 @@ namespace GrpcCommonNet.Service.Repository
         // Поля заголовка, которые меняет WhDoc_Update (имена как в proto WhDocument)
         private static readonly HashSet<string> HeaderFields = new()
         {
-            "number", "date", "date_plan", "reserve_date_from", "reserve_date_to", "contragent_from", "contragent_to", "via_contragent",
+            "number", "date", "date_plan", "reserve_days", "contragent_from", "contragent_to", "via_contragent",
             "location_from", "location_to", "is_own_transfer", "contract", "request",
             "basis", "currency", "comment"
         };
@@ -62,10 +62,12 @@ namespace GrpcCommonNet.Service.Repository
         /// Документ базового типа, у которого в ветке есть выданный ордер (doc_views), даёт в списке две строки:
         ///   строку документа (тип документа) и строку ордера: view = представление,
         ///   номер и дата — ордера (номер документа + «_O», дата выдачи), наименования статусов представления.
-        ///   Порядок: по дате и Id документа, ордер — сразу после своей заявки.
+        ///   Порядок (ListOrder): дата статуса, дата документа, номер — от новых к старым; ордер — сразу после своей заявки.
         /// type_code — само представление: только строки ордеров. Ответ: View — тип списка, если это представление.
+        /// Только документы, на которые у пользователя есть просмотр: по складам и организациям его субъектов
+        /// (у строки ордера — права на тип ордера). Типы, не описанные в объектах прав, не ограничены.
         /// </summary>
-        public async Task<(List<WhDocumentModel> Documents, DocumentType? View)> GetListAsync(WhDocumentFilterRequest filter)
+        public async Task<(List<WhDocumentModel> Documents, DocumentType? View)> GetListAsync(WhDocumentFilterRequest filter, UserData user)
         {
             try
             {
@@ -108,6 +110,20 @@ namespace GrpcCommonNet.Service.Repository
                           FROM hubtrade.doc_views v
                           JOIN hubtrade.wh_documents w ON w.WhDocument_Id = v.Doc_Id
                          WHERE v.View_Type_Id IN (SELECT id FROM type_branch))");
+
+                // Права: субъекты пользователя, которым виден тип строки, и документ их склада и организации
+                ctes.Add(@"view_rights AS (
+                        SELECT r.DocumentType_Id, r.Side, r.Is_Transfer, r.Location_Id, r.OurCompany_Id
+                          FROM hubtrade.v_doc_type_rights r
+                         WHERE r.User_Id = @RightsUserId AND r.Right_Value >= 10)");
+                ctes.Add(@"free_types AS (
+                        SELECT t.DocumentType_Id AS id FROM hubtrade.v_doc_type_objects t WHERE t.Right_Object_Id IS NULL)");
+                where.Append(@" AND (IF(lr.Row_View_Id > 0, lr.Row_View_Id, d.DocumentType_Id) IN (SELECT id FROM free_types)
+                    OR EXISTS (SELECT 1 FROM view_rights vr
+                                WHERE vr.DocumentType_Id = IF(lr.Row_View_Id > 0, lr.Row_View_Id, d.DocumentType_Id)
+                                  AND hubtrade.IsDocInSubject(vr.Side, vr.Is_Transfer, vr.Location_Id, vr.OurCompany_Id,
+                                        d.LocationFrom_Id, d.LocationTo_Id, d.ContragentFrom_Id, d.ContragentTo_Id) = 1))");
+                cmd.Parameters.AddWithValue("@RightsUserId", int.TryParse(user.UserId, out int userId) ? userId : 0);
 
                 if (filter.DocumentId > 0)
                 {
@@ -167,7 +183,7 @@ namespace GrpcCommonNet.Service.Repository
                     "WITH RECURSIVE " + string.Join(",\n", ctes) + "\n"
                     + ListSelect
                     + where
-                    + " ORDER BY d.WhDocument_Date DESC, d.WhDocument_Id DESC, lr.Row_View_Id";
+                    + ListOrder;
 
                 var list = new List<WhDocumentModel>();
                 using var rdr = await cmd.ExecuteReaderAsync();
@@ -191,6 +207,19 @@ namespace GrpcCommonNet.Service.Repository
                 throw;
             }
         }
+
+        /// <summary>
+        /// Порядок списка. Номер сравнивается как число (14/1 новее 5/1), затем часть после «/», затем как текст.
+        /// Все поля — самого документа, поэтому заявка и её ордер стоят рядом.
+        /// </summary>
+        private const string ListOrder = @"
+             ORDER BY d.Status_Date DESC,
+                      d.WhDocument_Date DESC,
+                      CAST(d.WhDocument_Number AS UNSIGNED) DESC,
+                      CAST(SUBSTRING_INDEX(d.WhDocument_Number, '/', -1) AS UNSIGNED) DESC,
+                      d.WhDocument_Number DESC,
+                      d.WhDocument_Id DESC,
+                      lr.Row_View_Id";
 
         /// <summary>Номер ордера: номер заявки + «_O» (присваивает Doc__SyncViews при выдаче ордера).</summary>
         public const string OrderNumberSuffix = "_O";
@@ -411,9 +440,12 @@ namespace GrpcCommonNet.Service.Repository
         /// dateFrom — начало периода включительно (null — с начала учёта); dateTo — конец (null или позже текущего — сейчас).
         /// onlyPresent — только товары с остатком, занятым или движением за период, иначе весь каталог.
         /// HasReserved = false — выбрано место хранения: занятое считается только по складу.
+        /// ConfirmedAt — момент подтверждённых остатков (null — не подтверждались).
+        /// byLocation — отдельная строка на каждый склад и место, где лежит товар; занятое — по складу в целом.
+        /// Учитываются только склады, на которых у пользователя есть просмотр остатков.
         /// </summary>
-        public async Task<(List<WhStockItem> Items, bool HasReserved)> ListStockAsync(int locationId, string? nameCode, bool onlyPresent,
-            Timestamp? dateFrom, Timestamp? dateTo)
+        public async Task<(List<WhStockItem> Items, bool HasReserved, Timestamp? ConfirmedAt)> ListStockAsync(int locationId, string? nameCode, bool onlyPresent,
+            Timestamp? dateFrom, Timestamp? dateTo, bool byLocation, UserData user)
         {
             try
             {
@@ -432,6 +464,13 @@ namespace GrpcCommonNet.Service.Repository
                     hasReserved = Convert.ToInt32(type) < 3;
                 }
 
+                Timestamp? confirmedAt;
+                using (var cmd = conn.CreateCommand())
+                {
+                    cmd.CommandText = "SELECT MAX(BalanceReg_DateTime) FROM hubtrade.wh_balance_register";
+                    confirmedAt = LocalToTimestamp(await cmd.ExecuteScalarAsync());
+                }
+
                 // Один момент конца периода для остатка и оборотов — по часам сервера БД
                 DateTime to;
                 using (var cmd = conn.CreateCommand())
@@ -441,36 +480,58 @@ namespace GrpcCommonNet.Service.Repository
                     to = Convert.ToDateTime(await cmd.ExecuteScalarAsync());
                 }
 
-                // Остаток на начало — на последнюю секунду перед периодом; без начала периода он нулевой
-                var begin = new Dictionary<int, (decimal Stock, decimal Reserved)>();
-                if (dateFrom != null) begin = await ReadStockAsync(conn, locationId, ToLocalDateTime(dateFrom).AddSeconds(-1));
-                var end = await ReadStockAsync(conn, locationId, to);
+                string warehouses = string.Join(",", await AllowedWarehouses.ReadAsync(conn, user, StockRight, 10));
 
-                var turnover = new Dictionary<int, (decimal Income, decimal Outcome)>();
+                // Остаток на начало — на последнюю секунду перед периодом; без начала периода он нулевой
+                var begin = dateFrom == null ? new StockData()
+                    : await ReadStockAsync(conn, locationId, ToLocalDateTime(dateFrom).AddSeconds(-1), warehouses);
+                var end = await ReadStockAsync(conn, locationId, to, warehouses);
+
+                var turnover = new Dictionary<(int Good, int Location), (decimal Income, decimal Outcome)>();
                 using (var cmd = new MySqlCommand("hubtrade.WhStock_Turnover", conn))
                 {
                     cmd.CommandType = CommandType.StoredProcedure;
                     cmd.Parameters.AddWithValue("p_location_id", locationId);
                     cmd.Parameters.AddWithValue("p_from", dateFrom == null ? DBNull.Value : ToLocalDateTime(dateFrom));
                     cmd.Parameters.AddWithValue("p_to", to);
+                    cmd.Parameters.AddWithValue("p_warehouse_ids", warehouses);
+                    cmd.Parameters.AddWithValue("p_by_location", byLocation ? 1 : 0);
                     using var rdr = await cmd.ExecuteReaderAsync();
                     while (await rdr.ReadAsync())
-                        turnover[GetInt(rdr, "MGoodGroupId")] = (GetDecimal(rdr, "Income_Qty"), GetDecimal(rdr, "Outcome_Qty"));
+                        turnover[(GetInt(rdr, "MGoodGroupId"), GetInt(rdr, "Location_Id"))] = (GetDecimal(rdr, "Income_Qty"), GetDecimal(rdr, "Outcome_Qty"));
+                }
+
+                // Где лежит или двигался товар: строки при byLocation
+                var places = new Dictionary<int, StockPlace>();
+                ILookup<int, int>? locations = null;
+                if (byLocation)
+                {
+                    var nodes = begin.Nodes.Concat(end.Nodes).Where(n => n.Value != 0).Select(n => n.Key).Union(turnover.Keys).ToHashSet();
+                    places = await ReadPlacesAsync(conn, nodes.Select(n => n.Location)
+                        .Concat(begin.Houses.Keys.Concat(end.Houses.Keys).Select(h => h.Warehouse)).Distinct());
+                    // Товар на складе занят, но его там нет — строка самого склада
+                    var shownHouses = nodes.Select(n => (n.Good, places.GetValueOrDefault(n.Location)?.WarehouseId ?? 0)).ToHashSet();
+                    nodes.UnionWith(begin.Houses.Concat(end.Houses)
+                        .Where(h => h.Value.Reserved != 0 && !shownHouses.Contains((h.Key.Good, h.Key.Warehouse))).Select(h => h.Key));
+                    locations = nodes
+                        .OrderBy(n => places.GetValueOrDefault(n.Location)?.WarehouseName).ThenBy(n => places.GetValueOrDefault(n.Location)?.PlaceName)
+                        .ToLookup(n => n.Good, n => n.Location);
                 }
 
                 var items = new List<WhStockItem>();
-                List<int> present = begin.Concat(end)
-                    .Where(s => s.Value.Stock != 0 || s.Value.Reserved != 0).Select(s => s.Key)
-                    .Union(turnover.Keys)
+                List<int> present = begin.Houses.Concat(end.Houses)
+                    .Where(s => s.Value.Stock != 0 || s.Value.Reserved != 0).Select(s => s.Key.Good)
+                    .Union(turnover.Keys.Select(k => k.Good))
+                    .Union(locations?.Select(l => l.Key) ?? Enumerable.Empty<int>())
                     .ToList();
-                if (onlyPresent && present.Count == 0) return (items, hasReserved);
+                if (onlyPresent && present.Count == 0) return (items, hasReserved, confirmedAt);
 
                 string filter = present.Count == 0 ? "FALSE" : $"P.MGoodGroupId IN ({string.Join(",", present)})";
                 if (!onlyPresent) filter = $"(P.IsGood = 1 OR P.IsWork = 1) AND P.IsService = 0 OR {filter}";
                 using (var cmd = conn.CreateCommand())
                 {
                     cmd.CommandText = $@"
-                        SELECT P.MGoodGroupId, P.MCode, P.Name, P.ParentId, P.ProducerGoodCode, u.Rem AS Unit_Name
+                        SELECT P.MGoodGroupId, P.MCode, P.Name, P.ParentId, P.ProducerGoodCode, P.UnitId, u.Rem AS Unit_Name
                           FROM global_db.rfr_goods_tree P
                           LEFT JOIN global_db.rfr_units u ON u.UnitId = P.UnitId
                          WHERE ({filter})
@@ -480,34 +541,53 @@ namespace GrpcCommonNet.Service.Repository
                     using var rdr = await cmd.ExecuteReaderAsync();
                     while (await rdr.ReadAsync())
                     {
-                        var item = new WhStockItem
+                        int good = GetInt(rdr, "MGoodGroupId");
+                        List<int> where = locations?[good].ToList() ?? new List<int>();
+                        if (where.Count == 0) where.Add(0);
+                        foreach (int location in where)
                         {
-                            ProductId = GetInt(rdr, "MGoodGroupId"),
-                            Name = GetString(rdr, "MCode"),
-                            NameOur = GetString(rdr, "Name"),
-                            ProducerCode = GetString(rdr, "ProducerGoodCode"),
-                            Unit = GetString(rdr, "Unit_Name"),
-                            ParentId = GetInt(rdr, "ParentId")
-                        };
-                        if (begin.TryGetValue(item.ProductId, out var first))
-                        {
-                            if (first.Stock != 0) item.BeginStockQty = MyConvert.ToDecimalValue(first.Stock, 2);
-                            if (first.Reserved != 0) item.BeginReservedQty = MyConvert.ToDecimalValue(first.Reserved, 2);
+                            var item = new WhStockItem
+                            {
+                                ProductId = good,
+                                Name = GetString(rdr, "MCode"),
+                                NameOur = GetString(rdr, "Name"),
+                                ProducerCode = GetString(rdr, "ProducerGoodCode"),
+                                Unit = GetString(rdr, "Unit_Name"),
+                                UnitId = GetInt(rdr, "UnitId"),
+                                ParentId = GetInt(rdr, "ParentId")
+                            };
+                            StockQty first, last;
+                            if (location == 0)
+                            {
+                                first = begin.Total(good);
+                                last = end.Total(good);
+                            }
+                            else
+                            {
+                                StockPlace? place = places.GetValueOrDefault(location);
+                                item.LocationId = location;
+                                item.LocationName = place?.PlaceName ?? string.Empty;
+                                item.WarehouseId = place?.WarehouseId ?? 0;
+                                item.WarehouseName = place?.WarehouseName ?? string.Empty;
+                                StockQty house = begin.Houses.GetValueOrDefault((good, item.WarehouseId));
+                                item.BeginWarehouseStockQty = Qty(house.Stock);
+                                first = new StockQty(begin.Nodes.GetValueOrDefault((good, location)), house.Reserved);
+                                house = end.Houses.GetValueOrDefault((good, item.WarehouseId));
+                                item.WarehouseStockQty = Qty(house.Stock);
+                                last = new StockQty(end.Nodes.GetValueOrDefault((good, location)), house.Reserved);
+                            }
+                            var moved = turnover.GetValueOrDefault((good, location));
+                            item.BeginStockQty = Qty(first.Stock);
+                            item.BeginReservedQty = Qty(first.Reserved);
+                            item.IncomeQty = Qty(moved.Income);
+                            item.OutcomeQty = Qty(moved.Outcome);
+                            item.StockQty = Qty(last.Stock);
+                            item.ReservedQty = Qty(last.Reserved);
+                            items.Add(item);
                         }
-                        if (turnover.TryGetValue(item.ProductId, out var moved))
-                        {
-                            if (moved.Income != 0) item.IncomeQty = MyConvert.ToDecimalValue(moved.Income, 2);
-                            if (moved.Outcome != 0) item.OutcomeQty = MyConvert.ToDecimalValue(moved.Outcome, 2);
-                        }
-                        if (end.TryGetValue(item.ProductId, out var last))
-                        {
-                            if (last.Stock != 0) item.StockQty = MyConvert.ToDecimalValue(last.Stock, 2);
-                            if (last.Reserved != 0) item.ReservedQty = MyConvert.ToDecimalValue(last.Reserved, 2);
-                        }
-                        items.Add(item);
                     }
                 }
-                return (items, hasReserved);
+                return (items, hasReserved, confirmedAt);
             }
             catch (Exception ex)
             {
@@ -516,24 +596,177 @@ namespace GrpcCommonNet.Service.Repository
             }
         }
 
-        /// <summary>Наличие и занятое по товарам на момент (WhStock_Get, склады складываются).</summary>
-        private static async Task<Dictionary<int, (decimal Stock, decimal Reserved)>> ReadStockAsync(
-            MySqlConnection conn, int locationId, DateTime moment)
+        /// <summary>Перенос подтверждённых остатков всех складов на конец дня date (WhStock_Transfer).</summary>
+        public async Task<TransferWhStockResponse> TransferStockAsync(Timestamp? date, UserData user)
         {
-            var stock = new Dictionary<int, (decimal Stock, decimal Reserved)>();
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var cmd = new MySqlCommand("hubtrade.WhStock_Transfer", conn) { CommandType = CommandType.StoredProcedure };
+                cmd.Parameters.AddWithValue("p_date", date == null ? DBNull.Value : ToLocalDateTime(date).Date);
+                DocStatusProcedures.AddUser(cmd, user);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                if (!await rdr.ReadAsync()) throw new InvalidOperationException("Сервер не вернул результат переноса остатков");
+                return new TransferWhStockResponse
+                {
+                    Result = new Result { Status = Status.Ok },
+                    ConfirmedAt = LocalToTimestamp(rdr["Confirmed_At"]),
+                    PreviousAt = LocalToTimestamp(rdr["Previous_At"]),
+                    RowCount = GetInt(rdr, "Row_Count"),
+                    NegativeCount = GetInt(rdr, "Negative_Count")
+                };
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in TransferStockAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>Местное время из БД; NULL — null.</summary>
+        private static Timestamp? LocalToTimestamp(object? value) =>
+            value == null || value == DBNull.Value ? null
+                : Timestamp.FromDateTime(DateTime.SpecifyKind(Convert.ToDateTime(value), DateTimeKind.Local).ToUniversalTime());
+
+        #region Остатки: чтение
+
+        /// <summary>Объект прав формы «Остатки».</summary>
+        private const string StockRight = "WhStock";
+
+        private readonly record struct StockQty(decimal Stock, decimal Reserved);
+
+        private sealed record StockPlace(int WarehouseId, string WarehouseName, string PlaceName);
+
+        /// <summary>Остатки на момент: собственные по местам и по складам (с занятым).</summary>
+        private sealed class StockData
+        {
+            public Dictionary<(int Good, int Location), decimal> Nodes { get; } = new();
+            public Dictionary<(int Good, int Warehouse), StockQty> Houses { get; } = new();
+
+            private Dictionary<int, StockQty>? totals;
+
+            /// <summary>По всем складам вместе.</summary>
+            public StockQty Total(int good)
+            {
+                totals ??= Houses.GroupBy(h => h.Key.Good)
+                    .ToDictionary(g => g.Key, g => new StockQty(g.Sum(h => h.Value.Stock), g.Sum(h => h.Value.Reserved)));
+                return totals.GetValueOrDefault(good);
+            }
+        }
+
+        /// <summary>Количество для ответа; 0 — null.</summary>
+        private static DecimalValue? Qty(decimal value) => value == 0 ? null : MyConvert.ToDecimalValue(value, 2);
+
+        /// <summary>Наличие и занятое по товарам на момент (WhStock_Get). warehouses — доступные склады через запятую.</summary>
+        private static async Task<StockData> ReadStockAsync(MySqlConnection conn, int locationId, DateTime moment, string warehouses)
+        {
+            var stock = new StockData();
             using var cmd = new MySqlCommand("hubtrade.WhStock_Get", conn) { CommandType = CommandType.StoredProcedure };
             cmd.Parameters.AddWithValue("p_location_id", locationId);
             cmd.Parameters.AddWithValue("p_good_id", 0);
             cmd.Parameters.AddWithValue("p_datetime", moment);
-            using var rdr = await cmd.ExecuteReaderAsync();       // результат 1 — по складам; второй (по местам) не нужен
-            while (await rdr.ReadAsync())
-            {
-                int id = GetInt(rdr, "MGoodGroupId");
-                stock.TryGetValue(id, out var sum);
-                stock[id] = (sum.Stock + GetDecimal(rdr, "Stock_Qty"), sum.Reserved + GetDecimal(rdr, "Reserved_Qty"));
-            }
+            cmd.Parameters.AddWithValue("p_warehouse_ids", warehouses);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())                     // результат 1 — по складам
+                stock.Houses[(GetInt(rdr, "MGoodGroupId"), GetInt(rdr, "Warehouse_Id"))] =
+                    new StockQty(GetDecimal(rdr, "Stock_Qty"), GetDecimal(rdr, "Reserved_Qty"));
+            if (await rdr.NextResultAsync())                  // результат 2 — по местам
+                while (await rdr.ReadAsync())
+                    stock.Nodes[(GetInt(rdr, "MGoodGroupId"), GetInt(rdr, "Location_Id"))] = GetDecimal(rdr, "Stock_Qty");
             return stock;
         }
+
+        /// <summary>Склад и наименование места; у самого склада наименование места пустое.</summary>
+        private static async Task<Dictionary<int, StockPlace>> ReadPlacesAsync(MySqlConnection conn, IEnumerable<int> ids)
+        {
+            var places = new Dictionary<int, StockPlace>();
+            string list = string.Join(",", ids);
+            if (list.Length == 0) return places;
+
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = $@"
+                SELECT l.location_id, IF(l.location_type = 3, l.location_name, '') AS Place_Name,
+                       w.location_id AS Warehouse_Id, w.location_name AS Warehouse_Name
+                  FROM global_db.locations l
+                  LEFT JOIN global_db.locations w ON w.location_id = global_db.Location__WarehouseId(l.location_ids)
+                 WHERE l.location_id IN ({list})";
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync())
+                places[GetInt(rdr, "location_id")] =
+                    new StockPlace(GetInt(rdr, "Warehouse_Id"), GetString(rdr, "Warehouse_Name"), GetString(rdr, "Place_Name"));
+            return places;
+        }
+
+        /// <summary>
+        /// Операции и брони одного товара за период (WhStock_Operations) — на складах, где у пользователя есть
+        /// просмотр остатков. Итоги совпадают со строкой ListStockAsync с тем же отбором.
+        /// </summary>
+        public async Task<ListWhStockOperationsResponse> ListStockOperationsAsync(ListWhStockOperationsRequest request, UserData user)
+        {
+            try
+            {
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                string warehouses = string.Join(",", await AllowedWarehouses.ReadAsync(conn, user, StockRight, 10));
+
+                var response = new ListWhStockOperationsResponse { Result = new Result { Status = Status.Ok } };
+                using var cmd = new MySqlCommand("hubtrade.WhStock_Operations", conn) { CommandType = CommandType.StoredProcedure };
+                cmd.Parameters.AddWithValue("p_location_id", request.LocationId);
+                cmd.Parameters.AddWithValue("p_good_id", request.ProductId);
+                cmd.Parameters.AddWithValue("p_from", request.DateFrom == null ? DBNull.Value : ToLocalDateTime(request.DateFrom));
+                cmd.Parameters.AddWithValue("p_to", request.DateTo == null ? DBNull.Value : ToLocalDateTime(request.DateTo));
+                cmd.Parameters.AddWithValue("p_warehouse_ids", warehouses);
+                using var rdr = await cmd.ExecuteReaderAsync();
+                while (await rdr.ReadAsync())
+                {
+                    WhStockOperation operation = ReadOperation(rdr);
+                    operation.Date = LocalToTimestamp(rdr["Operation_DateTime"]);
+                    operation.PlaceName = GetString(rdr, "Place_Name");
+                    response.Operations.Add(operation);
+                }
+                if (await rdr.NextResultAsync())
+                    while (await rdr.ReadAsync())
+                    {
+                        WhStockOperation reserve = ReadOperation(rdr);
+                        reserve.Date = LocalToTimestamp(rdr["Date_From"]);
+                        reserve.DateEnd = LocalToTimestamp(rdr["Date_To"]);
+                        reserve.AtBegin = GetInt(rdr, "Is_Begin") != 0;
+                        reserve.AtEnd = GetInt(rdr, "Is_End") != 0;
+                        response.Reserves.Add(reserve);
+                    }
+                return response;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in ListStockOperationsAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>Общие колонки обоих результатов WhStock_Operations.</summary>
+        private static WhStockOperation ReadOperation(DbDataReader rdr) => new()
+        {
+            Qty = MyConvert.ToDecimalValue(GetDecimal(rdr, "Qty"), 2),
+            WarehouseName = GetString(rdr, "Warehouse_Name"),
+            ContragentName = GetString(rdr, "Contragent_Name"),
+            UserBy = GetString(rdr, "User_By"),
+            Document = new WhDocumentModel
+            {
+                Id = GetInt(rdr, "Doc_Id"),
+                Number = GetString(rdr, "Doc_Number"),
+                Type = new DocumentType
+                {
+                    Id = GetInt(rdr, "DocumentType_Id"),
+                    Code = GetString(rdr, "DocumentType_Code"),
+                    Name = GetString(rdr, "DocumentType_Name"),
+                    Form = GetString(rdr, "DocumentType_Form")
+                },
+                Status = new DocumentStatus { Name = GetString(rdr, "DocumentStatus_Name") }
+            }
+        };
+
+        #endregion
 
         /// <summary>
         /// Замечания перед переводом документа в статус toStatusId (WhDoc_CheckExecute). Проверяется
@@ -729,14 +962,7 @@ namespace GrpcCommonNet.Service.Repository
                 if (line == null || line.Id <= 0)
                     throw new ArgumentException("Не указана строка документа");
 
-                var paths = (mask?.Paths ?? Enumerable.Empty<string>())
-                    .Select(p => p.Split('.')[0].Trim().ToLowerInvariant())
-                    .Where(p => p != "")
-                    .Distinct()
-                    .ToList();
-                var wrong = paths.Where(p => !LineFields.Contains(p)).ToList();
-                if (wrong.Count > 0)
-                    throw new ArgumentException("Эти поля строки нельзя изменить: " + string.Join(", ", wrong));
+                List<string> paths = LinePaths(mask);
                 if (paths.Count == 0)
                     paths = LineFields.ToList();
 
@@ -759,25 +985,7 @@ namespace GrpcCommonNet.Service.Repository
                 {
                     await TouchDocumentAsync(conn, tx, documentId, user);
 
-                    using var cmd = new MySqlCommand("hubtrade.WhDocLine_Update", conn, tx);
-                    cmd.CommandType = CommandType.StoredProcedure;
-                    var p = cmd.Parameters;
-                    p.AddWithValue("p_id", line.Id);
-                    p.AddWithValue("p_mask", string.Join(",", paths));
-                    p.AddWithValue("p_order", line.Order);
-                    p.AddWithValue("p_name", DbNullIfEmpty(line.Name));
-                    p.AddWithValue("p_qty", DecimalOrNull(line.Quantity));
-                    p.AddWithValue("p_price", DecimalOrNull(line.Price));
-                    p.AddWithValue("p_amount", DecimalOrNull(line.Amount));
-                    p.AddWithValue("p_vat_prc", DecimalOrNull(line.VatPrc));
-                    p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
-                    p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
-                    p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
-                    p.AddWithValue("p_place_from_id", DbNullIfZero(line.PlaceFrom?.Id ?? 0));
-                    p.AddWithValue("p_place_to_id", DbNullIfZero(line.PlaceTo?.Id ?? 0));
-                    AddUser(cmd, user);
-                    await cmd.ExecuteNonQueryAsync();
-
+                    await UpdateLineAsync(conn, tx, line, paths, user);
                     await tx.CommitAsync();
                 }
                 catch
@@ -794,6 +1002,107 @@ namespace GrpcCommonNet.Service.Repository
                 _logger.LogError(ex, "Error in UpdateLineAsync: " + ex.Message);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Массовое изменение: поля из маски (обязательна) у нескольких строк одного документа, одной
+        /// транзакцией — все или ни одной. Возвращает документ, перечитанный из БД.
+        /// </summary>
+        public async Task<WhDocumentModel> UpdateLinesAsync(int documentId, IReadOnlyCollection<WhDocumentLine> lines, FieldMask? mask, UserData user)
+        {
+            try
+            {
+                if (documentId <= 0)
+                    throw new ArgumentException("Не указан документ");
+                if (lines.Count == 0)
+                    throw new ArgumentException("Не указаны строки документа");
+                List<string> paths = LinePaths(mask);
+                if (paths.Count == 0)
+                    throw new ArgumentException("Не указаны изменяемые поля строк");
+
+                using var conn = new MySqlConnection(_connectionString);
+                await conn.OpenAsync();
+                using var tx = await conn.BeginTransactionAsync();
+                try
+                {
+                    await TouchDocumentAsync(conn, tx, documentId, user);
+
+                    var numbers = new Dictionary<int, int>();       // Id строки — номер в документе
+                    using (var cmd = new MySqlCommand(
+                        "SELECT WhDocLine_Id, WhDocLine_Order FROM hubtrade.wh_document_lines WHERE WhDocument_Id = @Id", conn, tx))
+                    {
+                        cmd.Parameters.AddWithValue("@Id", documentId);
+                        using var rdr = await cmd.ExecuteReaderAsync();
+                        while (await rdr.ReadAsync())
+                            numbers[rdr.GetInt32(0)] = rdr.GetInt32(1);
+                    }
+
+                    foreach (WhDocumentLine line in lines)
+                    {
+                        if (!numbers.TryGetValue(line.Id, out int number))
+                            throw new InvalidOperationException("Строка документа не найдена: обновите документ. Ни одна строка не изменена.");
+                        try
+                        {
+                            await UpdateLineAsync(conn, tx, line, paths, user);
+                        }
+                        catch (MySqlException ex)
+                        {
+                            throw new InvalidOperationException($"Строка № {number}: {ex.Message}. Ни одна строка не изменена.", ex);
+                        }
+                    }
+                    await tx.CommitAsync();
+                }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+
+                return await ReadDocumentAsync(conn, documentId, null)
+                    ?? throw new InvalidOperationException("Документ не найден");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error in UpdateLinesAsync: " + ex.Message);
+                throw;
+            }
+        }
+
+        /// <summary>Изменяемые поля строки из маски; недопустимое поле — ошибка.</summary>
+        private static List<string> LinePaths(FieldMask? mask)
+        {
+            var paths = (mask?.Paths ?? Enumerable.Empty<string>())
+                .Select(p => p.Split('.')[0].Trim().ToLowerInvariant())
+                .Where(p => p != "")
+                .Distinct()
+                .ToList();
+            var wrong = paths.Where(p => !LineFields.Contains(p)).ToList();
+            if (wrong.Count > 0)
+                throw new ArgumentException("Эти поля строки нельзя изменить: " + string.Join(", ", wrong));
+            return paths;
+        }
+
+        private static async Task UpdateLineAsync(MySqlConnection conn, MySqlTransaction tx, WhDocumentLine line,
+            IEnumerable<string> paths, UserData user)
+        {
+            using var cmd = new MySqlCommand("hubtrade.WhDocLine_Update", conn, tx);
+            cmd.CommandType = CommandType.StoredProcedure;
+            var p = cmd.Parameters;
+            p.AddWithValue("p_id", line.Id);
+            p.AddWithValue("p_mask", string.Join(",", paths));
+            p.AddWithValue("p_order", line.Order);
+            p.AddWithValue("p_name", DbNullIfEmpty(line.Name));
+            p.AddWithValue("p_qty", DecimalOrNull(line.Quantity));
+            p.AddWithValue("p_price", DecimalOrNull(line.Price));
+            p.AddWithValue("p_amount", DecimalOrNull(line.Amount));
+            p.AddWithValue("p_vat_prc", DecimalOrNull(line.VatPrc));
+            p.AddWithValue("p_sum_vat", DecimalOrNull(line.SumVat));
+            p.AddWithValue("p_sum", DecimalOrNull(line.Sum));
+            p.AddWithValue("p_comment", DbNullIfEmpty(line.Comment));
+            p.AddWithValue("p_place_from_id", DbNullIfZero(line.PlaceFrom?.Id ?? 0));
+            p.AddWithValue("p_place_to_id", DbNullIfZero(line.PlaceTo?.Id ?? 0));
+            AddUser(cmd, user);
+            await cmd.ExecuteNonQueryAsync();
         }
 
         /// <summary>
@@ -907,8 +1216,7 @@ namespace GrpcCommonNet.Service.Repository
             p.AddWithValue("p_number", DbNullIfEmpty(d.Number));
             p.AddWithValue("p_date", d.Date == null ? DBNull.Value : ToLocalDate(d.Date));
             p.AddWithValue("p_date_plan", d.DatePlan == null ? DBNull.Value : ToLocalDateTime(d.DatePlan));
-            p.AddWithValue("p_reserve_date_from", d.ReserveDateFrom == null ? DBNull.Value : ToLocalDate(d.ReserveDateFrom));
-            p.AddWithValue("p_reserve_date_to", d.ReserveDateTo == null ? DBNull.Value : ToLocalDate(d.ReserveDateTo));
+            p.AddWithValue("p_reserve_days", DbNullIfZero(d.ReserveDays));
             p.AddWithValue("p_contragent_from_id", DbNullIfZero(d.ContragentFrom?.Id ?? 0));
             p.AddWithValue("p_contragent_to_id", DbNullIfZero(d.ContragentTo?.Id ?? 0));
             p.AddWithValue("p_via_contragent_id", DbNullIfZero(d.ViaContragent?.Id ?? 0));
@@ -976,7 +1284,7 @@ namespace GrpcCommonNet.Service.Repository
 
         private const string HeaderSelect = @"
             SELECT d.WhDocument_Id, d.DocumentType_Id, d.DocumentStatus_Id, d.Status_Code, d.Status_Date, d.WhDocument_Number,
-                   d.WhDocument_Date, d.WhDocument_DatePlan, d.WhDocument_DateFact, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
+                   d.WhDocument_Date, d.WhDocument_DatePlan, d.WhDocument_DateFact, d.Reserve_Days, d.Reserve_Date_From, d.Reserve_Date_To, d.IsOwnTransfer, d.WhDocument_Comment,
                    d.create_at, d.create_by, d.create_userid, d.update_at, d.update_by, d.update_userid,
                    t.DocumentType_Name, t.DocumentType_Code, t.DocumentType_Form,
                    hubtrade.Doc__StatusName(CASE WHEN @ViewId > 0 THEN @ViewId ELSE d.DocumentType_Id END, d.DocumentStatus_Id) AS Status_Name,
@@ -1101,6 +1409,7 @@ namespace GrpcCommonNet.Service.Repository
                 Date = GetTimestamp(rdr, "WhDocument_Date"),
                 DatePlan = GetTimestamp(rdr, "WhDocument_DatePlan"),
                 DateFact = GetTimestamp(rdr, "WhDocument_DateFact"),
+                ReserveDays = GetInt(rdr, "Reserve_Days"),
                 ReserveDateFrom = GetTimestamp(rdr, "Reserve_Date_From"),
                 ReserveDateTo = GetTimestamp(rdr, "Reserve_Date_To"),
                 IsOwnTransfer = GetInt(rdr, "IsOwnTransfer") != 0,

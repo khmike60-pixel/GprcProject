@@ -2,10 +2,6 @@
 using GrpcWinForms.Controls.UserPermissionsUI.Models;
 using System;
 using System.Collections.Generic;
-using System.Data;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Interfaces
 {
@@ -24,23 +20,33 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Views.Interfaces
 
         event Action OnLoad;
         event Action OnAddRole;
-        event Action<RoleModel> OnEditRole;
+        event Action OnRefreshRoles;
+        event Action OnRefreshRights;
+        event Action OnRoleSelChange;
         event Action<int> OnDuplicateRole;
         event Action<RoleModel> OnDeleteRole;
-        event Action<RoleModel> OnRefreshRoles;
-        event Action<RoleRightTreeModel> OnRefreshRoleRights;
-        event Action OnRoleSelChange;
-        event Action<int, RoleRightTreeModel, int> OnEditRoleRight;
+        /// <summary>Копия роли с новыми значениями.</summary>
+        event Action<RoleModel> OnEditRole;
+        /// <summary>Копия права с новыми значениями; true — изменён уровень, а не отметки.</summary>
+        event Action<RoleRightTreeModel, bool> OnEditRight;
 
-        /// <summary>
-        /// Возвращает ID модели роли, на которой стоит позиция в гриде. Вернет -1 если нет выбранной роли.
-        /// </summary>
-        int CurrentRoleModelId { get; }
+        /// <summary>Id текущей роли; роль не выбрана — 0.</summary>
+        int CurrentRoleId { get; }
 
-        void InitializeRightValues(List<RightValueValue> data);
-        void Show();
-        DialogResult ShowAsDialog();
-        void RefreshRolesData(IEnumerable<RoleModel> data, RoleModel selectedModel = null);
-        void RefreshRoleRightsData(IEnumerable<RoleRightTreeModel> data, RoleRightTreeModel selectedModel = null);
+        void ShowRoles(IEnumerable<RoleModel> roles, int currentId);
+        /// <summary>Новая роль встаёт перед текущей и становится текущей.</summary>
+        void InsertRole(RoleModel role);
+        /// <summary>Записывает роль в её строку, на месте.</summary>
+        void UpdateRole(RoleModel role);
+        void RemoveRole(int id);
+
+        void SetLevels(IEnumerable<RightValueValue> levels);
+        void ShowRights(IReadOnlyList<RoleRightTreeModel> rights);
+        /// <summary>Записывает права в их узлы, на месте.</summary>
+        void UpdateRights(IEnumerable<RoleRightTreeModel> rights);
+        /// <summary>Возвращает в узел сохранённое значение (правка не удалась или отменена).</summary>
+        void ResetRight(int id);
+        /// <summary>Сколько разделов вложено в объект (действия не считаются).</summary>
+        int NestedSections(int id);
     }
 }

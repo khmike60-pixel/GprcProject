@@ -108,34 +108,64 @@ WHERE 1 = 1
         }
     }
 
+    /// <summary>Создание типа (global_db.SalePurchaseType_Create). Возвращает созданную запись.</summary>
     public async Task<SalePurchaseType> CreateSalePurchaseTypeAsync(CreateSalePurchaseTypeRequest request, UserData userData)
     {
-        SalePurchaseType salePurchaseType = new SalePurchaseType();
-        try
+        int id;
+        using (var conn = new MySqlConnection(_connectionString))
         {
-
+            await conn.OpenAsync();
+            using var cmd = new MySqlCommand("global_db.SalePurchaseType_Create", conn) { CommandType = CommandType.StoredProcedure };
+            AddFields(cmd, request.SalePurchaseType);
+            cmd.Parameters.Add(new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output });
+            await cmd.ExecuteNonQueryAsync();
+            id = Convert.ToInt32(cmd.Parameters["p_id"].Value);
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in CreateSalePurchaseType: " + ex.Message);
-            throw;
-        }
-        return salePurchaseType;
+        return await GetSalePurchaseTypeAsync(new SalePurchaseTypeRequest { Id = id }, userData);
     }
 
+    /// <summary>
+    /// Изменение типа: маска "checked" или "confirmed" — только отметка (global_db.SalePurchaseType_SetState),
+    /// "currencies_using" — только список используемых валют (global_db.SalePurchaseType_SetCurrencies), без маски — наименование, страна и валюты
+    /// (global_db.SalePurchaseType_Update). Возвращает запись из БД.
+    /// </summary>
     public async Task<SalePurchaseType> UpdateSalePurchaseTypeAsync(UpdateSalePurchaseTypeRequest request, UserData userData)
     {
-        SalePurchaseType salePurchaseType = new SalePurchaseType();
-        try
+        using (var conn = new MySqlConnection(_connectionString))
         {
+            await conn.OpenAsync();
+            bool onlyCurrencies = request.FieldMask?.Paths.Contains("currencies_using") == true;
+            bool setChecked = request.FieldMask?.Paths.Contains("checked") == true;
+            bool setConfirmed = request.FieldMask?.Paths.Contains("confirmed") == true;
+            bool onlyState = setChecked || setConfirmed;
+            string procedure = onlyState ? "SalePurchaseType_SetState"
+                : onlyCurrencies ? "SalePurchaseType_SetCurrencies" : "SalePurchaseType_Update";
+            using var cmd = new MySqlCommand("global_db." + procedure, conn) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_id", request.SalePurchaseType.Id ?? 0);
+            if (onlyState)
+            {
+                cmd.Parameters.AddWithValue("p_checked", setChecked ? (request.SalePurchaseType.Checked ? 1 : 0) : null);
+                cmd.Parameters.AddWithValue("p_confirmed", setConfirmed ? (request.SalePurchaseType.Confirmed ? 1 : 0) : null);
+                cmd.Parameters.AddWithValue("p_user_id", Convert.ToInt32(userData.UserId));
+            }
+            else if (onlyCurrencies)
+                cmd.Parameters.AddWithValue("p_currency_ids", JsonSerializer.Serialize(request.SalePurchaseType.CurrenciesUsing.Select(c => c.Id)));
+            else
+                AddFields(cmd, request.SalePurchaseType);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        return await GetSalePurchaseTypeAsync(new SalePurchaseTypeRequest { Id = request.SalePurchaseType.Id }, userData);
+    }
 
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error in UpdateSalePurchaseType: " + ex.Message);
-            throw;
-        }
-        return salePurchaseType;
+    /// <summary>Поля карточки типа. Не заданные страна и валюты — 0, об этом сообщит проверка в процедуре.</summary>
+    private static void AddFields(MySqlCommand cmd, SalePurchaseType type)
+    {
+        cmd.Parameters.AddWithValue("p_name", type.Name);
+        cmd.Parameters.AddWithValue("p_country_id", type.Country?.Id ?? 0);
+        cmd.Parameters.AddWithValue("p_currency_id", type.Currency?.Id ?? 0);
+        cmd.Parameters.AddWithValue("p_main_id", type.CurrencyMain?.Id ?? 0);
+        cmd.Parameters.AddWithValue("p_salary_id", type.CurrencySalary?.Id ?? 0);
+        cmd.Parameters.AddWithValue("p_cross_id", type.CurrencyCross?.Id ?? 0);
     }
 
     public async Task<List<int>> DeleteSalePurchaseTypeAsync(DeleteSalePurchaseTypeRequest request, UserData userData)
@@ -158,63 +188,164 @@ WHERE 1 = 1
 
     #region Таблица валют курсов в типах продаж/покупок
 
-    public async Task<SalePurchaseRate> GetSalePurchaseRateAsync(SalePurchaseRateRequest request, UserData userData)
-    {
-        return new SalePurchaseRate();
-    }
+    public async Task<SalePurchaseRate> GetSalePurchaseRateAsync(SalePurchaseRateRequest request, UserData userData) =>
+        await ReadRateAsync(request.Rate?.Id ?? 0);
 
+    /// <summary>Курсы типа за период, новые сверху.</summary>
     public async Task<List<SalePurchaseRate>> ListSalePurchaseRateAsync(ListSalePurchaseRateRequest request, UserData userData)
     {
-        DateTime dateStart = request.DateStart.ToDateTime();
-        DateTime dateEnd = request.DateEnd.ToDateTime();
-        int id = Convert.ToInt32(request.SalePurchaseType.Id);
-        int main_id = 5;
-        int cross_id = 31;
-
-        List<SalePurchaseRate> list = new List<SalePurchaseRate>();
         try
         {
             using var conn = new MySqlConnection(_connectionString);
             await conn.OpenAsync();
-            using (MySqlCommand cmd = new MySqlCommand("global_db.refresh_priceparams", conn))
-            {
-                cmd.CommandType = CommandType.StoredProcedure;
-
-                cmd.Parameters.AddWithValue("_CountryCurrId", id);
-                cmd.Parameters.AddWithValue("_MainCurrId", main_id);
-                cmd.Parameters.AddWithValue("_PerCrossRate", cross_id);
-                cmd.Parameters.AddWithValue("_BeginDate", dateStart);
-                cmd.Parameters.AddWithValue("_EndDate", dateEnd);
-
-                using var rdr = await cmd.ExecuteReaderAsync();
-
-                while (await rdr.ReadAsync())
-                    list.Add(FillSalePurchaseRate(rdr));
-            }
-        } catch (Exception ex) {
-            throw new Exception("Ошибка в ListSalePurchaseRateAsync: " + ex.Message);
+            return await ReadRatesAsync(conn, request.SalePurchaseType?.Id ?? 0,
+                request.DateStart.ToDateTime().ToLocalTime(), request.DateEnd.ToDateTime().ToLocalTime());
         }
-
-        return list;
+        catch (Exception ex)
+        {
+            throw new Exception("Ошибка в ListSalePurchaseRateAsync: " + ex.Message, ex);
+        }
     }
 
+    /// <summary>Новые курсы (global_db.SalePurchaseRate_Create). Возвращает запись из БД.</summary>
     public async Task<SalePurchaseRate> CreateSalePurchaseRateAsync(CreateSalePurchaseRateRequest request, UserData userData)
     {
-        return new SalePurchaseRate();
+        int id;
+        using (var conn = new MySqlConnection(_connectionString))
+        {
+            await conn.OpenAsync();
+            using var cmd = new MySqlCommand("global_db.SalePurchaseRate_Create", conn) { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_type_id", request.Rate.SalePurchaseType?.Id ?? 0);
+            AddFields(cmd, request.Rate);
+            cmd.Parameters.Add(new MySqlParameter("p_id", MySqlDbType.Int32) { Direction = ParameterDirection.Output });
+            await cmd.ExecuteNonQueryAsync();
+            id = Convert.ToInt32(cmd.Parameters["p_id"].Value);
+        }
+        return await ReadRateAsync(id);
     }
 
+    /// <summary>
+    /// Изменение курсов: маска "checked" или "confirmed" — только отметка (global_db.SalePurchaseRate_SetState),
+    /// без маски — сами курсы (global_db.SalePurchaseRate_Update). Возвращает запись из БД.
+    /// </summary>
     public async Task<SalePurchaseRate> UpdateSalePurchaseRateAsync(UpdateSalePurchaseRateRequest request, UserData userData)
     {
-        return new SalePurchaseRate();
+        int id = request.Rate.Id ?? 0;
+        using (var conn = new MySqlConnection(_connectionString))
+        {
+            await conn.OpenAsync();
+            bool setChecked = request.FieldMask?.Paths.Contains("checked") == true;
+            bool setConfirmed = request.FieldMask?.Paths.Contains("confirmed") == true;
+            bool onlyState = setChecked || setConfirmed;
+            using var cmd = new MySqlCommand(onlyState ? "global_db.SalePurchaseRate_SetState" : "global_db.SalePurchaseRate_Update", conn)
+                { CommandType = CommandType.StoredProcedure };
+            cmd.Parameters.AddWithValue("p_id", id);
+            if (onlyState)
+            {
+                cmd.Parameters.AddWithValue("p_checked", setChecked ? (request.Rate.Checked ? 1 : 0) : null);
+                cmd.Parameters.AddWithValue("p_confirmed", setConfirmed ? (request.Rate.Confirmed ? 1 : 0) : null);
+                cmd.Parameters.AddWithValue("p_user_id", Convert.ToInt32(userData.UserId));
+            }
+            else
+                AddFields(cmd, request.Rate);
+            await cmd.ExecuteNonQueryAsync();
+        }
+        return await ReadRateAsync(id);
     }
 
-    public async Task<List<int>> DeleteSalePurchaseRateAsync(DeleteSalePurchaseRateRequest request, UserData userData)
+    /// <summary>
+    /// Удаление по одному (global_db.SalePurchaseRate_Delete): отказ по одной записи не мешает остальным.
+    /// Возвращает Id неудалённых и причины отказа.
+    /// </summary>
+    public async Task<(List<int> Ids, List<string> Reasons)> DeleteSalePurchaseRateAsync(DeleteSalePurchaseRateRequest request, UserData userData)
     {
-        List<int> undeleted_ids = new List<int>();
-
-        return undeleted_ids;
+        var undeleted = new List<int>();
+        var reasons = new List<string>();
+        using var conn = new MySqlConnection(_connectionString);
+        await conn.OpenAsync();
+        foreach (int id in request.Ids)
+        {
+            try
+            {
+                using var cmd = new MySqlCommand("global_db.SalePurchaseRate_Delete", conn) { CommandType = CommandType.StoredProcedure };
+                cmd.Parameters.AddWithValue("p_id", id);
+                await cmd.ExecuteNonQueryAsync();
+            }
+            catch (MySqlException ex)
+            {
+                undeleted.Add(id);
+                reasons.Add(ex.Message);
+            }
+        }
+        return (undeleted, reasons);
     }
 
+    private static void AddFields(MySqlCommand cmd, SalePurchaseRate rate)
+    {
+        var rates = (rate.SalePurchaseType?.CurrenciesUsing ?? new Google.Protobuf.Collections.RepeatedField<CurrencyUsing>())
+            .Select(c => new { id = c.Id, rate1 = MyConvert.ToDecimal(c.Rate1), rate2 = MyConvert.ToDecimal(c.Rate2) });
+
+        cmd.Parameters.AddWithValue("p_date", rate.Date == null ? null : rate.Date.ToDateTime().ToLocalTime().Date);
+        cmd.Parameters.AddWithValue("p_rates", JsonSerializer.Serialize(rates));
+        cmd.Parameters.AddWithValue("p_salary_rate", MyConvert.ToDecimal(rate.SalaryRate));
+        cmd.Parameters.AddWithValue("p_bank_res", MyConvert.ToDecimal(rate.BankToCashRes));
+        cmd.Parameters.AddWithValue("p_bank_nonres", MyConvert.ToDecimal(rate.BankToCashNonres));
+        cmd.Parameters.AddWithValue("p_cash_bank", MyConvert.ToDecimal(rate.CashToBank));
+        cmd.Parameters.AddWithValue("p_vat", MyConvert.ToDecimal(rate.Vat));
+        cmd.Parameters.AddWithValue("p_oncost", MyConvert.ToDecimal(rate.OnCost));
+        cmd.Parameters.AddWithValue("p_maxprofit", MyConvert.ToDecimal(rate.MaxProfit));
+        cmd.Parameters.AddWithValue("p_comment", rate.Comment);
+    }
+
+    /// <summary>Запись курсов по Id; null — нет такой.</summary>
+    private async Task<SalePurchaseRate?> ReadRateAsync(int id)
+    {
+        using var conn = new MySqlConnection(_connectionString);
+        await conn.OpenAsync();
+        int typeId;
+        DateTime date;
+        using (var cmd = new MySqlCommand(
+            "select r.country_currency_id, r.priceparams_date from global_db.rfr_price_params r where r.priceparams_id = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", id);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            if (!await rdr.ReadAsync()) return null;
+            typeId = rdr.GetInt32(0);
+            date = rdr.GetDateTime(1);
+        }
+        return (await ReadRatesAsync(conn, typeId, date, date)).FirstOrDefault(r => r.Id == id);
+    }
+
+    /// <summary>
+    /// Курсы типа за период (global_db.refresh_priceparams). Курс ЦБ — основной валюты типа к валюте страны,
+    /// через кросс-валюту, если она задана.
+    /// </summary>
+    private async Task<List<SalePurchaseRate>> ReadRatesAsync(MySqlConnection conn, int typeId, DateTime from, DateTime to)
+    {
+        int mainId, crossId;
+        using (var cmd = new MySqlCommand(
+            "select ifnull(t.main_currency_id, 0), ifnull(t.cross_rate_currency_id, 0) from global_db.rfr_country_currency t where t.id = @id", conn))
+        {
+            cmd.Parameters.AddWithValue("@id", typeId);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            if (!await rdr.ReadAsync()) throw new InvalidOperationException("Тип продажи/покупки не найден");
+            mainId = Convert.ToInt32(rdr.GetValue(0));
+            crossId = Convert.ToInt32(rdr.GetValue(1));
+        }
+
+        var list = new List<SalePurchaseRate>();
+        using (var cmd = new MySqlCommand("global_db.refresh_priceparams", conn) { CommandType = CommandType.StoredProcedure })
+        {
+            cmd.Parameters.AddWithValue("_CountryCurrId", typeId);
+            cmd.Parameters.AddWithValue("_MainCurrId", mainId);
+            cmd.Parameters.AddWithValue("_PerCrossRate", crossId);
+            cmd.Parameters.AddWithValue("_BeginDate", from);
+            cmd.Parameters.AddWithValue("_EndDate", to);
+            using var rdr = await cmd.ExecuteReaderAsync();
+            while (await rdr.ReadAsync()) list.Add(FillSalePurchaseRate(rdr));
+        }
+        return list;
+    }
 
     #endregion
 
@@ -296,6 +427,8 @@ WHERE 1 = 1
 
         if (HasColumn(rdr, "confirmed")) 
             salePurchaseType.Confirmed = rdr["confirmed"] == DBNull.Value ? false : Convert.ToBoolean(rdr["confirmed"]);
+        if (HasColumn(rdr, "checked"))          // со скрипта 81
+            salePurchaseType.Checked = rdr["checked"] != DBNull.Value && Convert.ToBoolean(rdr["checked"]);
         if (HasColumn(rdr, "by_default"))
             salePurchaseType.Default = rdr["by_default"] == DBNull.Value ? false : Convert.ToBoolean(rdr["by_default"]);
         if (HasColumn(rdr, "conf_id")) 
@@ -329,13 +462,24 @@ WHERE 1 = 1
         if (HasColumn(rdr, "date")) { s.Date = Convert.ToDateTime(rdr["date"]).ToUniversalTime().ToTimestamp(); }
         if (HasColumn(rdr, "CBRate")) { s.RateCb = rdr.IsDBNull("CBRate") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["CBRate"])); }
 
-        if (HasColumn(rdr, "Rates")) { 
-            var jsonRates = rdr["Rates"]; 
+        if (HasColumn(rdr, "priceparams_json") && !rdr.IsDBNull("priceparams_json"))
+        {
+            using JsonDocument json = JsonDocument.Parse(rdr["priceparams_json"].ToString() ?? "[]");
+            if (json.RootElement.ValueKind == JsonValueKind.Array)
+                foreach (JsonElement item in json.RootElement.EnumerateArray())
+                    s.SalePurchaseType.CurrenciesUsing.Add(new CurrencyUsing
+                    {
+                        Id = item.TryGetProperty("id", out JsonElement id) && id.ValueKind == JsonValueKind.Number ? id.GetInt32() : 0,
+                        Code = item.TryGetProperty("code", out JsonElement code) ? code.ToString() : string.Empty,
+                        Rate1 = MyConvert.ToDecimalValue(JsonDecimal(item, "rate1")),
+                        Rate2 = MyConvert.ToDecimalValue(JsonDecimal(item, "rate2"))
+                    });
         }
+        if (HasColumn(rdr, "Comment")) { s.Comment = rdr["Comment"].ToString(); }
 
         if (HasColumn(rdr, "SalaryRate")) { s.SalaryRate = rdr.IsDBNull("SalaryRate") ? MyConvert.ToDecimalValue(0): MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["SalaryRate"])); }
         if (HasColumn(rdr, "BankToCashRes")) { s.BankToCashRes = rdr.IsDBNull("BankToCashRes") ? MyConvert.ToDecimalValue(0): MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["BankToCashRes"])); }
-        if (HasColumn(rdr, "BankToCashNonres")) { s.BankToCashNonres = s.BankToCashRes = rdr.IsDBNull("BankToCashNonres") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["BankToCashNonres"])); }
+        if (HasColumn(rdr, "BankToCashNonres")) { s.BankToCashNonres = rdr.IsDBNull("BankToCashNonres") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["BankToCashNonres"])); }
         if (HasColumn(rdr, "CashToBank")) { s.CashToBank = rdr.IsDBNull("CashToBank") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["CashToBank"])); }
         if (HasColumn(rdr, "Vat")) { s.Vat = rdr.IsDBNull("Vat") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["Vat"])); }
         if (HasColumn(rdr, "Oncost")) { s.OnCost = rdr.IsDBNull("Oncost") ? MyConvert.ToDecimalValue(0) : MyConvert.ToDecimalValue(Convert.ToDecimal(rdr["Oncost"])); }
@@ -356,6 +500,9 @@ WHERE 1 = 1
 
         return s;
     }
+
+    private static decimal JsonDecimal(JsonElement item, string name) =>
+        item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number ? value.GetDecimal() : 0m;
 
     private bool HasColumn(DbDataReader reader, string columnName)
     {

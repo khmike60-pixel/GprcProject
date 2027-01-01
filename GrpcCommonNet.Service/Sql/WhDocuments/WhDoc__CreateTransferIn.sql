@@ -8,7 +8,8 @@ begin
 -- ---------------------------------------------------------------------
 -- Служебная: «Прием с другого склада» по подтверждённой «Отгрузке на
 -- другой склад» p_out_id.
---   * Копия шапки и строк (с местами хранения), Basis_Id = отгрузка, сразу
+--   * Копия шапки и строк (с местами хранения; место приёмки не указано —
+--     склад получателя), Basis_Id = отгрузка, сразу
 --     в базовом CONFIRMED с датой подтверждения отгрузки (история: создание
 --     системой); итоги — по строкам; выдаются ордера типа, если есть.
 --   * У отгрузки может быть одна ожидающая (категория CONFIRMED) приемка.
@@ -62,9 +63,10 @@ begin
           create_at, create_by, create_userid)
   SELECT p_id, l.WhDocLine_Order, l.MGoodGroupId, l.WhDocLine_Name, l.UnitId,
          l.WhDocLine_Qty, l.WhDocLine_Price, l.WhDocLine_Amount, l.WhDocLine_VatPrc,
-         l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment, l.PlaceFrom_Id, l.PlaceTo_Id,
+         l.WhDocLine_SumVat, l.WhDocLine_Sum, l.WhDocLine_Comment, l.PlaceFrom_Id, IFNULL(l.PlaceTo_Id, r.LocationTo_Id),
          NOW(), p_user_by, NULLIF(p_user_id, 0)
     FROM hubtrade.wh_document_lines l
+    JOIN hubtrade.doc_registry r ON r.Doc_Id = l.WhDocument_Id
    WHERE l.WhDocument_Id = p_out_id
    ORDER BY l.WhDocLine_Order, l.WhDocLine_Id;
 

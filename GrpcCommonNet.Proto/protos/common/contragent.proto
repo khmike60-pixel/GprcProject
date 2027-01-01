@@ -102,7 +102,7 @@ message Person {
 	string person_address_residence = 19;								// Адрес проживания
 	string person_address_registration = 20;							// Адрес регистрации
 	optional string person_nationality = 21;							// Национальность
-	int32 person_sex = 22;												// Пол. 0 - мужской, 1 - женский
+	optional int32 person_sex = 22;												// Пол. 0 - мужской, 1 - женский; не передан - не указан
 	optional int32 person_education  = 23;								// Образование. 0 - н/д, 1 - начальное, 2 - неполное среднее, 3 - среднее, 4 - среднее специальное, 5 - неполное высшее,  6 - высшее
 	optional string person_education_institution = 24;					// Учебное заведение
 	optional google.protobuf.Timestamp person_education_end_date = 25;	// Дата окончания учебного заведения

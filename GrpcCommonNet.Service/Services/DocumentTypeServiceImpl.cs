@@ -186,6 +186,26 @@ public class DocumentTypeServiceImpl : DocumentTypeServices.DocumentTypeServices
         }
     }
 
+    /// <summary>«Проверить» и «Утвердить»; право на кнопки проверяет клиент.</summary>
+    public override async Task<ListDocumentTypeResponse> SetDocumentTypesState(SetDocumentTypesStateRequest request, ServerCallContext context)
+    {
+        UserData userData = new UserData().GetUserData(context);
+        _logger.LogDebug($"SetDocumentTypesState called: {request} UserData : " + "{" + $"User = {userData.User}, Application = {userData.Application}" + "}");
+
+        try
+        {
+            var response = new ListDocumentTypeResponse { Result = new Result { Status = Status.Ok } };
+            response.DocumentTypes.AddRange(await _repo.SetStateAsync(request.Ids,
+                request.HasChecked ? request.Checked : null, request.HasApproved ? request.Approved : null, userData));
+            return response;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, ex.Message);
+            return new ListDocumentTypeResponse { Result = new Result { Status = Status.BadRequest, Message = ex.Message } };
+        }
+    }
+
     public override async Task<DeleteDocumentTypeResponse> DeleteDocumentType(DeleteDocumentTypeRequest request, ServerCallContext context)
     {
         UserData userData = new UserData().GetUserData(context);

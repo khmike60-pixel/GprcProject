@@ -1,4 +1,5 @@
-﻿using C1.Win.FlexGrid;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using C1.Win.FlexGrid;
 using GrpcCommonNet.Library.Bank;
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.GrpcUtils;
@@ -16,6 +17,16 @@ namespace GrpcWinForms.Objects.Banks.Forms
     {
         private BindingList<Bank> banks = new BindingList<Bank>();
         private readonly BanksPresenter _presenter;
+
+        protected override string? RightCode => GlobalRights.Banks;
+
+        protected override void ApplyRights(bool canEdit)
+        {
+            toolStripButtonNew.Enabled = canEdit;
+            toolStripButtonDouble.Enabled = canEdit;
+            toolStripButtonDelete.Enabled = canEdit;
+            toolStripButtonEdit.Enabled = canEdit;       // карточки с полями ещё нет, просматривать в ней нечего
+        }
 
         public BanksForm()
         {

@@ -22,6 +22,10 @@ namespace GrpcWinForms.Objects.DocumentTypes.Repositories
         /// <param name="newParentId">0 — перенос в корень</param>
         Task<DocumentType> MoveAsync(int id, int newParentId);
 
+        /// <summary>«Утвердить» (approve) или «Проверить»; value = false — снять отметку.</summary>
+        /// <returns>Типы из списка после изменения</returns>
+        Task<List<DocumentType>> SetStateAsync(IEnumerable<int> ids, bool approve, bool value);
+
         /// <summary>
         /// Единственный метод удаления (один тип — список из одного элемента).
         /// Частичное удаление не выбрасывает исключение: возвращаются неудалённые с причиной.

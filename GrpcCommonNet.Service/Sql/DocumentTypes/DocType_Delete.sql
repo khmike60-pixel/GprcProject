@@ -10,7 +10,8 @@ begin
 --   * Статусы типа удаляются вместе с ним (CASCADE). Тип, на который
 --     или на чьи статусы ссылаются документы, не удаляется (внешние ключи).
 --   * Id, которых нет в базе, считаются удалёнными.
--- Результат: DocumentType_Id неудалённых типов.
+--   * Проверенный или утверждённый тип не удаляется.
+-- Результат: DocumentType_Id и Reason (причина, если известна) неудалённых типов.
 -- Используется: DocumentTypeRepository.DeleteIdsAsync, DeleteByIdAsync
 -- ---------------------------------------------------------------------
   DECLARE v_ids TEXT DEFAULT REPLACE(IFNULL(p_ids, ''), ' ', '');
@@ -36,7 +37,8 @@ begin
     SELECT id, MAX(lvl) FROM up GROUP BY id;
 
     DELETE IGNORE FROM hubtrade.documenttypes
-     WHERE DocumentType_Id IN (
+     WHERE Approved_Date IS NULL AND Checked_Date IS NULL
+       AND DocumentType_Id IN (
              SELECT j.id
                FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j)
      ORDER BY (SELECT t.lvl FROM tmp_doctype_del t WHERE t.id = DocumentType_Id) DESC;
@@ -44,7 +46,9 @@ begin
     DROP TEMPORARY TABLE IF EXISTS tmp_doctype_del;
   END IF;
 
-  SELECT d.DocumentType_Id
+  SELECT d.DocumentType_Id,
+         CASE WHEN d.Approved_Date IS NOT NULL THEN 'тип утверждён'
+              WHEN d.Checked_Date  IS NOT NULL THEN 'тип проверен' ELSE '' END AS Reason
     FROM JSON_TABLE(CONCAT('[', v_ids, ']'), '$[*]' COLUMNS (id INT PATH '$')) j
     JOIN hubtrade.documenttypes d ON d.DocumentType_Id = j.id;
 END

@@ -29,13 +29,12 @@
         private void InitializeComponent()
         {
             components = new System.ComponentModel.Container();
-            System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(SalePurchaseTypeForm));
             lblName = new C1.Win.Input.C1Label();
             txtName = new C1.Win.Input.C1TextBox();
             lblCountry = new C1.Win.Input.C1Label();
             cbCountry = new SmartLib.Base.SmartBox.SmartBox(components);
             txtCountryCode = new C1.Win.Input.C1TextBox();
-            txtCurrency = new C1.Win.Input.C1TextBox();
+            sbCurrency = new SmartLib.Base.SmartBox.SmartBox(components);
             lblCurrency = new C1.Win.Input.C1Label();
             lblCurrencyMain = new Label();
             lblCurrencySalary = new C1.Win.Input.C1Label();
@@ -50,7 +49,7 @@
             ((System.ComponentModel.ISupportInitialize)lblCountry).BeginInit();
             ((System.ComponentModel.ISupportInitialize)cbCountry).BeginInit();
             ((System.ComponentModel.ISupportInitialize)txtCountryCode).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)txtCurrency).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)sbCurrency).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrency).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrencySalary).BeginInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrencyCross).BeginInit();
@@ -75,7 +74,7 @@
             txtName.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtName.Location = new Point(171, 12);
             txtName.Name = "txtName";
-            txtName.Size = new Size(437, 23);
+            txtName.Size = new Size(512, 23);
             txtName.TabIndex = 2;
             txtName.Value = "";
             // 
@@ -95,38 +94,37 @@
             cbCountry.ButtonsSettings.ModalButton.Visible = true;
             cbCountry.Location = new Point(171, 42);
             cbCountry.Name = "cbCountry";
-            cbCountry.Size = new Size(212, 23);
+            cbCountry.Size = new Size(262, 23);
             cbCountry.TabIndex = 4;
             cbCountry.Value = "";
-            cbCountry.ModalButtonClick += cbCountry_ModalButtonClick;
             // 
             // txtCountryCode
             // 
             txtCountryCode.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            txtCountryCode.Location = new Point(394, 42);
+            txtCountryCode.Location = new Point(444, 42);
             txtCountryCode.Name = "txtCountryCode";
             txtCountryCode.ReadOnly = true;
             txtCountryCode.Size = new Size(28, 23);
             txtCountryCode.TabIndex = 5;
             txtCountryCode.TextAlign = HorizontalAlignment.Center;
-            txtCountryCode.Value = "UZ";
+            txtCountryCode.Value = "";
             // 
-            // txtCurrency
+            // sbCurrency
             // 
-            txtCurrency.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            txtCurrency.Location = new Point(539, 42);
-            txtCurrency.Name = "txtCurrency";
-            txtCurrency.ReadOnly = true;
-            txtCurrency.Size = new Size(69, 23);
-            txtCurrency.TabIndex = 6;
-            txtCurrency.TextAlign = HorizontalAlignment.Center;
-            txtCurrency.Value = "UZS";
+            sbCurrency.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            sbCurrency.ButtonsSettings.CustomButton.Visible = true;
+            sbCurrency.ButtonsSettings.ModalButton.Visible = true;
+            sbCurrency.Location = new Point(589, 42);
+            sbCurrency.Name = "sbCurrency";
+            sbCurrency.Size = new Size(94, 23);
+            sbCurrency.TabIndex = 6;
+            sbCurrency.Value = "";
             // 
             // lblCurrency
             // 
             lblCurrency.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblCurrency.AutoSize = true;
-            lblCurrency.Location = new Point(433, 43);
+            lblCurrency.Location = new Point(483, 43);
             lblCurrency.Name = "lblCurrency";
             lblCurrency.Size = new Size(100, 21);
             lblCurrency.TabIndex = 7;
@@ -145,7 +143,7 @@
             // 
             lblCurrencySalary.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblCurrencySalary.AutoSize = true;
-            lblCurrencySalary.Location = new Point(246, 73);
+            lblCurrencySalary.Location = new Point(271, 73);
             lblCurrencySalary.Name = "lblCurrencySalary";
             lblCurrencySalary.Size = new Size(101, 21);
             lblCurrencySalary.TabIndex = 9;
@@ -155,7 +153,7 @@
             // 
             lblCurrencyCross.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             lblCurrencyCross.AutoSize = true;
-            lblCurrencyCross.Location = new Point(439, 73);
+            lblCurrencyCross.Location = new Point(489, 73);
             lblCurrencyCross.Name = "lblCurrencyCross";
             lblCurrencyCross.Size = new Size(94, 21);
             lblCurrencyCross.TabIndex = 10;
@@ -164,42 +162,39 @@
             // sbCurrencyMain
             // 
             sbCurrencyMain.ButtonsSettings.CustomButton.Visible = true;
-            sbCurrencyMain.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencyMain.ButtonsSettings.ModalButton.Visible = true;
             sbCurrencyMain.Location = new Point(171, 72);
             sbCurrencyMain.Name = "sbCurrencyMain";
-            sbCurrencyMain.Size = new Size(69, 23);
+            sbCurrencyMain.Size = new Size(94, 23);
             sbCurrencyMain.TabIndex = 14;
-            sbCurrencyMain.Value = "USD";
+            sbCurrencyMain.Value = "";
             // 
             // sbCurrencySalary
             // 
             sbCurrencySalary.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             sbCurrencySalary.ButtonsSettings.CustomButton.Visible = true;
-            sbCurrencySalary.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencySalary.ButtonsSettings.ModalButton.Visible = true;
-            sbCurrencySalary.Location = new Point(353, 72);
+            sbCurrencySalary.Location = new Point(378, 72);
             sbCurrencySalary.Name = "sbCurrencySalary";
-            sbCurrencySalary.Size = new Size(69, 23);
+            sbCurrencySalary.Size = new Size(94, 23);
             sbCurrencySalary.TabIndex = 15;
-            sbCurrencySalary.Value = "UZS";
+            sbCurrencySalary.Value = "";
             // 
             // sbCurrencyCross
             // 
             sbCurrencyCross.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             sbCurrencyCross.ButtonsSettings.CustomButton.Visible = true;
-            sbCurrencyCross.ButtonsSettings.DropDownButton.Visible = false;
             sbCurrencyCross.ButtonsSettings.ModalButton.Visible = true;
-            sbCurrencyCross.Location = new Point(539, 72);
+            sbCurrencyCross.Location = new Point(589, 72);
             sbCurrencyCross.Name = "sbCurrencyCross";
-            sbCurrencyCross.Size = new Size(69, 23);
+            sbCurrencyCross.Size = new Size(94, 23);
             sbCurrencyCross.TabIndex = 16;
-            sbCurrencyCross.Value = "UZS";
+            sbCurrencyCross.Value = "";
             // 
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnCancel.Location = new Point(533, 110);
+            btnCancel.Location = new Point(608, 110);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(75, 23);
             btnCancel.TabIndex = 17;
@@ -208,7 +203,7 @@
             // btnOk
             // 
             btnOk.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnOk.Location = new Point(439, 110);
+            btnOk.Location = new Point(514, 110);
             btnOk.Name = "btnOk";
             btnOk.Size = new Size(75, 23);
             btnOk.TabIndex = 18;
@@ -218,7 +213,7 @@
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(620, 141);
+            ClientSize = new Size(695, 141);
             Controls.Add(btnOk);
             Controls.Add(btnCancel);
             Controls.Add(sbCurrencyCross);
@@ -228,13 +223,13 @@
             Controls.Add(lblCurrencySalary);
             Controls.Add(lblCurrencyMain);
             Controls.Add(lblCurrency);
-            Controls.Add(txtCurrency);
+            Controls.Add(sbCurrency);
             Controls.Add(txtCountryCode);
             Controls.Add(cbCountry);
             Controls.Add(lblCountry);
             Controls.Add(txtName);
             Controls.Add(lblName);
-            MinimumSize = new Size(636, 180);
+            MinimumSize = new Size(711, 180);
             Name = "SalePurchaseTypeForm";
             Text = "Тип продажи/покупки";
             ((System.ComponentModel.ISupportInitialize)lblName).EndInit();
@@ -242,7 +237,7 @@
             ((System.ComponentModel.ISupportInitialize)lblCountry).EndInit();
             ((System.ComponentModel.ISupportInitialize)cbCountry).EndInit();
             ((System.ComponentModel.ISupportInitialize)txtCountryCode).EndInit();
-            ((System.ComponentModel.ISupportInitialize)txtCurrency).EndInit();
+            ((System.ComponentModel.ISupportInitialize)sbCurrency).EndInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrency).EndInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrencySalary).EndInit();
             ((System.ComponentModel.ISupportInitialize)lblCurrencyCross).EndInit();
@@ -262,7 +257,7 @@
         private C1.Win.Input.C1Label lblCountry;
         private SmartLib.Base.SmartBox.SmartBox cbCountry;
         private C1.Win.Input.C1TextBox txtCountryCode;
-        private C1.Win.Input.C1TextBox txtCurrency;
+        private SmartLib.Base.SmartBox.SmartBox sbCurrency;
         private C1.Win.Input.C1Label lblCurrency;
         private Label lblCurrencyMain;
         private C1.Win.Input.C1Label lblCurrencySalary;

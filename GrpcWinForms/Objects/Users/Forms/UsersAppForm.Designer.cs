@@ -319,6 +319,7 @@
             smartGridUsers1.TabIndex = 5;
             smartGridUsers1.AfterSelChange += smartGridUsers_AfterSelChange;
             smartGridUsers1.GetUnboundValue += smartGridUsers_GetUnboundValue;
+            smartGridUsers1.DoubleClick += smartGridUsers1_DoubleClick;
             // 
             // toolStripCurrencies
             // 

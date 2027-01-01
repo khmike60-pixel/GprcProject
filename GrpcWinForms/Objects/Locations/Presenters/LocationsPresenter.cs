@@ -124,7 +124,7 @@ namespace GrpcWinForms.Objects.Locations.Presenters
             Location? original = _view.CurrentLocation;
             if (original == null) return;
 
-            using LocationForm form = new() { CurrentLocation = original };
+            using LocationForm form = new() { CurrentLocation = original, ViewOnly = !_view.CanEdit };
             if (form.ShowDialog(Owner) != DialogResult.OK) return;
 
             Location changed = form.CurrentLocation;

@@ -1,4 +1,5 @@
-﻿using Google.Protobuf.WellKnownTypes;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using Google.Protobuf.WellKnownTypes;
 using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.WhDocuments.Models;
 using GrpcWinForms.Objects.WhDocuments.Repositories;
@@ -8,6 +9,7 @@ using GrpcWinForms.Models;
 using GrpcWinForms.Objects.Statuses.Sources;
 using GrpcWinForms.Objects.Statuses.Views;
 using GrpcWinForms.Objects.WhStock.Models;
+using GrpcWinForms.Objects.WhStock.Repositories;
 
 namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 {
@@ -27,9 +29,22 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Идёт сохранение: повторное нажатие OK игнорируется.</summary>
         private bool saving;
 
+        /// <summary>
+        /// Права пользователя на этот документ (по его складу и организации). Перечитываются при каждом
+        /// чтении документа, смене статуса и перед сохранением шапки. До чтения — ничего нельзя.
+        /// </summary>
+        private DocumentRights rights = DocumentRights.None;
+
+        /// <summary>Право создать отгрузку по этой брони (форма брони).</summary>
+        private bool canCreateShipment;
+
         /// <summary>Пользователь выбрал склад в дереве (иначе склад документа не меняется).</summary>
         private bool placeFromChanged;
         private bool placeToChanged;
+
+        /// <summary>Склад в документе этого вида обязателен.</summary>
+        private bool needPlaceFrom;
+        private bool needPlaceTo;
 
         /// <summary>Форма заполнена: изменения полей до этого момента не считаются правкой пользователя.</summary>
         private bool loaded;
@@ -37,9 +52,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// <summary>Шапка в том виде, в каком она сохранена (для доступности OK / Отмена / Применить).</summary>
         private HeaderState? savedHeader;
 
+        /// <summary>Срок брони в новой заявке, дней; наибольший — как на сервере.</summary>
+        private const int DefaultReserveDays = 5;
+        private const int MaxReserveDays = 365;
+
         private sealed record HeaderState(string Number, DateTime? Date, DateTime? Operation,
             int SenderId, int RecipientId, int LocationFromId, int LocationToId,
-            DateTime? ReserveFrom, DateTime? ReserveTo, string Comment);
+            int ReserveDays, string Comment, int ViaId);
 
         public WhDocumentPresenter(IWhDocumentEditView view)
         {
@@ -55,11 +74,28 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             if (this.view is ICreateShipmentView shipmentView)
                 shipmentView.CreateShipmentClicked += OnCreateShipmentClicked;
 
+            this.view.LinesGrid.SelectionSource = StockSelectionOf;
             this.view.LinesGrid.AddRequested += async (s, e) =>
                 await SaveLinesAsync(() => WhDocumentsRepository.AddLinesAsync(this.view.Document.Id, e.Lines), "добавлении строк");
             this.view.LinesGrid.LineEdited += async (s, e) =>
                 await SaveLinesAsync(() => WhDocumentsRepository.UpdateLineAsync(e.Line, e.Fields), "изменении строки");
+            this.view.LinesGrid.LinesEdited += async (s, e) =>
+                await SaveLinesAsync(() => WhDocumentsRepository.UpdateLinesAsync(this.view.Document.Id, e.Lines, e.Fields), "массовом изменении строк");
             this.view.LinesGrid.DeleteRequested += async (s, e) => await DeleteLinesAsync(e.Lines);
+            this.view.LinesGrid.RefreshRequested += async (s, e) => await RefreshLinesAsync();
+        }
+
+        /// <summary>Форму закрыли, пока шёл запрос: обращаться к её элементам уже нельзя.</summary>
+        private bool Closed => view is System.Windows.Forms.Form { IsDisposed: true } or System.Windows.Forms.Form { Disposing: true };
+
+        /// <summary>
+        /// Сообщение от имени формы. Форма уже закрыта: сообщения о записи показываются без владельца
+        /// (иначе пользователь не узнает, что данные не сохранены), о чтении (reading) — не показываются.
+        /// </summary>
+        private void ShowMessage(string text, string caption, bool reading = false)
+        {
+            if (!Closed) view.ShowMessage(text, caption);
+            else if (!reading) System.Windows.Forms.MessageBox.Show(text, caption);
         }
 
         // async void обработчик: исключение закрыло бы приложение, поэтому перехватываем и показываем
@@ -72,6 +108,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 form.FormClosed += (s, a) => WhDocumentEventService.Instance.WhDocumentChanged -= OnWhDocumentChanged;
             }
 
+            view.RevertStatusEnabled = false;       // до чтения прав
             Utils.SetBusy(true, view);
             try
             {
@@ -80,7 +117,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage("Ошибка при загрузке документа: " + ex.Message, "Ошибка");
+                ShowMessage("Ошибка при загрузке документа: " + ex.Message, "Ошибка", reading: true);
             }
             finally
             {
@@ -96,6 +133,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             if (!view.IsNew && document.Id > 0)
             {
                 view.Document = document = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
+                if (Closed) return;
+            }
+
+            // У нового документа склад и организация ещё не выбраны: права — наибольшие, при записи проверяются снова
+            await LoadRightsAsync(document);
+            bool stockAllowed = await Rights.GetAsync(WhStockRepository.RightCode) >= Rights.View;
+            if (Closed) return;
+            view.LinesGrid.StockAllowed = stockAllowed;
+            if (!(view.IsNew ? rights.CanEdit : rights.CanView))
+            {
+                Utils.SetBusy(false, view);
+                ShowMessage(view.IsNew ? "Нет права создавать документы этого вида." : "Нет прав на просмотр этого документа.", "Нет доступа");
+                view.CloseWithResult(System.Windows.Forms.DialogResult.Cancel);
+                return;
             }
 
             // Строки сохраняются сразу; добавлять их можно только у созданного документа в статусе DRAFT
@@ -117,19 +168,18 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             }
             view.Sender = document.ContragentFrom;
             view.Recipient = document.ContragentTo;
+            if (view is IViaContragentView viaView)
+                viaView.ViaContragent = document.ViaContragent;
 
             if (view is ICommentView commentView)
             {
                 commentView.Comment = document.Comment ?? string.Empty;
-                commentView.CommentReadOnly = !view.IsNew && !IsDraft(document);
+                commentView.CommentReadOnly = !CanEditDraft(document);
             }
 
-            // Период брони (формы брони): у новой заявки — с сегодняшнего дня
+            // Срок брони (формы брони); период ставит сервер при бронировании
             if (view is IReserveDatesView reserve)
-            {
-                reserve.ReserveDateFrom = ToLocal(document.ReserveDateFrom)?.Date ?? (view.IsNew ? DateTime.Today : null);
-                reserve.ReserveDateTo = ToLocal(document.ReserveDateTo)?.Date;
-            }
+                reserve.ReserveDays = view.IsNew && document.ReserveDays == 0 ? DefaultReserveDays : document.ReserveDays;
 
             // Кто «своя организация»: в расходных документах — отправитель, в приходных (поступление) — получатель
             string code = (document.View ?? document.Type)?.Code ?? string.Empty;
@@ -195,15 +245,18 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
             }
 
-            // Заполняем склад / место хранения отгрузки (откуда).
+            needPlaceFrom = hasPlaceFrom;
+            needPlaceTo = hasPlaceTo;
+
+            // Свой склад — из доступных по правам на документы этого вида, другая сторона перемещения — любой.
+            // Склада по умолчанию нет; у нового документа подставляется, только если доступен один
+            string placeCode = (document.View ?? document.Type)?.Code ?? string.Empty;
             if (hasPlaceFrom)
             {
-                // Ограничение для пользователя: можно выбироать только из дерева, ограниченного данным Id
-                List<TreePlace> itemsFrom = await WhDocumentRepository.GetPlaces(new Location() { Id = 401 });
-
-                view.TbPlaceFrom.BuildTree(itemsFrom);
-                TreePlace treeItemFrom = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; // Текущее значение
-                view.TbPlaceFrom.InitialNode = treeItemFrom;
+                List<TreePlace> itemsFrom = await WhDocumentRepository.GetWarehousesAsync(
+                    placeCode == "Order_TransferIn" ? null : placeCode, document.LocationFrom);
+                if (Closed) return;
+                ShowWarehouses(view.TbPlaceFrom, itemsFrom, placeCode != "Order_TransferIn");
             }
             else
             {
@@ -213,13 +266,12 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 view.TbPlaceFrom.InitialNode = treeItemFrom;
             }
 
-            // Заполняем склад / место хранения поступления (куда).
             if (hasPlaceTo)
             {
-                List<TreePlace> itemsTo = await WhDocumentRepository.GetPlaces(new Location() { Id = 77 }); // Текущее значение
-                view.TbPlaceTo.BuildTree(itemsTo);
-                TreePlace treeItemTo = new TreePlace() { Id = 77, ParentId = 401, Name = "Кичик Бешагач 86(Центральный офис)" }; 
-                view.TbPlaceTo.InitialNode = treeItemTo;
+                List<TreePlace> itemsTo = await WhDocumentRepository.GetWarehousesAsync(
+                    placeCode == "Order_TransferOut" ? null : placeCode, document.LocationTo);
+                if (Closed) return;
+                ShowWarehouses(view.TbPlaceTo, itemsTo, placeCode != "Order_TransferOut");
             }
             else
             {
@@ -246,6 +298,41 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             await ShowStatusAsync(document);
         }
 
+        /// <summary>Список складов для выбора; единственный доступный свой склад у нового документа подставляется.</summary>
+        private void ShowWarehouses(GrpcWinForms.Controls.TreeBox.TreeBox box, List<TreePlace> places, bool own)
+        {
+            TreePlace? only = view.IsNew && own && places.Count == 1 ? places[0] : null;
+            box.Text = string.Empty;
+            box.BuildTree(places);               // добавляет корень «...» — склад не выбран
+            if (only != null) box.InitialNode = only;
+        }
+
+        /// <summary>Отбор при выборе товара: дата и склад сохранённого документа; для прихода и акта — весь каталог.</summary>
+        private StockSelection StockSelectionOf()
+        {
+            WhDocument document = view.Document;
+            string code = (document.View ?? document.Type)?.Code ?? string.Empty;
+            bool incoming = code is "Request_Input" or "Order_Input" or "Order_Surplus" or "Order_TransferIn";
+            return new StockSelection(
+                ToLocal(document.Date)?.Date ?? DateTime.Today,
+                (incoming ? document.LocationTo : document.LocationFrom)?.Id ?? 0,
+                OnlyPresent: !incoming && code != "Inventory_Act");
+        }
+
+        #region Права
+
+        private async Task LoadRightsAsync(WhDocument document)
+        {
+            rights = await Rights.OfDocumentAsync(document);
+            canCreateShipment = view is ICreateShipmentView && !view.IsNew && document.View == null
+                && (await Rights.OfDocumentAsync(document, "Request_Shipment")).CanEdit;
+        }
+
+        /// <summary>Шапку можно править: новый документ или черновик, и есть право.</summary>
+        private bool CanEditDraft(WhDocument document) => rights.CanEdit && (view.IsNew || IsDraft(document));
+
+        #endregion
+
         #region Фактическая дата (ордера на отгрузку и на поступление)
 
         /// <summary>
@@ -255,13 +342,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         private static DateTime? ActualDateOf(WhDocument document) =>
             ToLocal(document.DateFact) ?? (document.Status?.Code == "EXECUTED" ? ToLocal(document.StatusDate) : null);
 
-        private static bool CanEditActualDate(WhDocument document) =>
-            document.Id > 0 && document.Status?.Code is "CONFIRMED" or "INPROCESS";
+        private bool CanEditActualDate(WhDocument document) =>
+            rights.CanEdit && document.Id > 0 && document.Status?.Code is "CONFIRMED" or "INPROCESS";
 
         /// <summary>Показывает фактическую дату после смены статуса; прочие поля шапки не трогает.</summary>
         private void ShowActualDate(WhDocument document)
         {
-            if (view is not IActualDateView actualView) return;
+            if (Closed || view is not IActualDateView actualView) return;
             view.OperationDate = ActualDateOf(document);
             actualView.ActualDateReadOnly = !CanEditActualDate(document);
             if (savedHeader != null) savedHeader = savedHeader with { Operation = view.OperationDate };
@@ -296,7 +383,54 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage("Ошибка при сохранении фактической даты: " + ex.Message, "Сохранение документа");
+                ShowMessage("Ошибка при сохранении фактической даты: " + ex.Message, "Сохранение документа");
+                return false;
+            }
+            finally
+            {
+                saving = false;
+                Utils.SetBusy(false, view);
+                UpdateButtons();
+            }
+        }
+
+        #endregion
+
+        #region «Через кого»
+
+        /// <summary>В черновике — вместе с шапкой, у подтверждённого документа — отдельно (кладовщик, перед исполнением).</summary>
+        private bool CanEditVia(WhDocument document) =>
+            rights.CanEdit && (view.IsNew || IsDraft(document) || document.Status.Code == "CONFIRMED");
+
+        /// <summary>«Через кого» изменено у подтверждённого документа и ещё не сохранено.</summary>
+        private bool ViaChanged =>
+            view is IViaContragentView via && loaded && savedHeader != null && !view.IsNew
+            && !IsDraft(view.Document) && CanEditVia(view.Document)
+            && (via.ViaContragent?.Id ?? 0) != savedHeader.ViaId;
+
+        /// <summary>Сохраняет «Через кого» подтверждённого документа. false — не сохранено.</summary>
+        private async Task<bool> SaveViaAsync()
+        {
+            if (saving) return false;
+            saving = true;
+            view.SaveEnabled = false;
+            Utils.SetBusy(true, view);
+            try
+            {
+                WhDocument document = view.Document.Clone();
+                document.ViaContragent = ((IViaContragentView)view).ViaContragent;
+                int viaId = document.ViaContragent?.Id ?? 0;
+                WhDocument saved = await WhDocumentsRepository.SaveAsync(document, WhDocumentsRepository.ViaMask);
+
+                WhDocumentEventService.Instance.RaiseWhDocumentChanged(saved, WhDocumentChangeType.Updated);
+                view.Document = KeepTypeAndView(saved, document);
+                if (savedHeader != null) savedHeader = savedHeader with { ViaId = viaId };
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                ShowMessage("Ошибка при сохранении «Через кого»: " + ex.Message, "Сохранение документа");
                 return false;
             }
             finally
@@ -315,7 +449,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// </summary>
         private async Task ShowStatusAsync(WhDocument document)
         {
+            if (Closed) return;
+            if (view is IReserveDatesView reserveView)
+                reserveView.ShowReservePeriod(ToLocal(document.ReserveDateFrom)?.Date, ToLocal(document.ReserveDateTo)?.Date);
+            if (view is IViaContragentView viaView)
+                viaView.ViaContragentReadOnly = !CanEditVia(document);
+
             bool isSaved = !view.IsNew && document.Id > 0;
+            view.RevertStatusEnabled = isSaved && rights.Can(DocumentRights.Revert);
             string name = isSaved ? document.Status?.Name ?? string.Empty : string.Empty;
             if (isSaved && document.View != null)
             {
@@ -330,6 +471,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 }
             }
 
+            if (Closed) return;
+
             const string hint = "Изменить статус документа";
             view.ShowStatus(
                 string.IsNullOrWhiteSpace(name) ? hint : $"Статус: {name}",
@@ -338,7 +481,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                     : hint);
 
             if (view is ICreateShipmentView shipmentView)
-                shipmentView.CreateShipmentEnabled = isSaved && document.View == null && document.Status?.Code == "EXECUTED";
+                shipmentView.CreateShipmentEnabled = canCreateShipment && isSaved && document.View == null && document.Status?.Code == "EXECUTED";
         }
 
         /// <summary>Статус этого документа изменён в другой форме: обновляются статус и доступ, шапка не трогается.</summary>
@@ -355,15 +498,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 view.Document.Status = changed.Status.Clone();
                 view.Document.StatusDate = changed.StatusDate;
                 view.Document.DateFact = changed.DateFact;
+                view.Document.ReserveDateFrom = changed.ReserveDateFrom;
+                view.Document.ReserveDateTo = changed.ReserveDateTo;
+                using (Utils.Busy(view))
+                    await LoadRightsAsync(view.Document);
+                if (Closed) return;
                 ShowActualDate(view.Document);
                 ApplyLinesAccess(view.Document);
                 if (view is ICommentView commentView)
-                    commentView.CommentReadOnly = !IsDraft(view.Document);
+                    commentView.CommentReadOnly = !CanEditDraft(view.Document);
                 await ShowStatusAsync(view.Document);
             }
             catch (Exception ex)
             {
-                view.ShowMessage("Ошибка при обновлении статуса: " + ex.Message, "Статусы документа");
+                ShowMessage("Ошибка при обновлении статуса: " + ex.Message, "Статусы документа", reading: true);
             }
         }
 
@@ -386,8 +534,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                if (view is System.Windows.Forms.Form { IsDisposed: true }) return;
-                view.ShowMessage(ex.Message, "Создать отгрузку");
+                ShowMessage(ex.Message, "Создать отгрузку");
             }
             finally
             {
@@ -420,10 +567,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
                 WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                 view.Document = loaded;
+                await LoadRightsAsync(loaded);
                 ShowLines(loaded.Lines);
                 ApplyLinesAccess(loaded);
-                if (view is ICommentView commentView)
-                    commentView.CommentReadOnly = !IsDraft(loaded);
+                if (!Closed && view is ICommentView commentView)
+                    commentView.CommentReadOnly = !CanEditDraft(loaded);
                 ShowActualDate(loaded);
                 await ShowStatusAsync(loaded);
 
@@ -437,7 +585,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage("Откатить статус нельзя: " + ex.Message, "Откатить статус");
+                ShowMessage("Откатить статус нельзя: " + ex.Message, "Откатить статус");
             }
             finally
             {
@@ -454,10 +602,16 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             WhDocument document = view.Document;
             if (view.IsNew || document == null || document.Id <= 0) return;
 
+            if (ViaChanged)
+            {
+                if (!await SaveViaAsync() || Closed) return;
+                document = view.Document;
+            }
+
             // Указанную, но не сохранённую фактическую дату сохраняем до смены статуса: ею проводятся операции
             if (ActualDateChanged)
             {
-                if (!await SaveActualDateAsync()) return;
+                if (!await SaveActualDateAsync() || Closed) return;
                 document = view.Document;
             }
 
@@ -473,10 +627,12 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 {
                     WhDocument loaded = KeepTypeAndView(await WhDocumentsRepository.GetAsync(document.Id), document);
                     view.Document = loaded;
+                    await LoadRightsAsync(loaded);
+                    if (Closed) return;
                     ShowLines(loaded.Lines);
                     ApplyLinesAccess(loaded);
                     if (view is ICommentView commentView)
-                        commentView.CommentReadOnly = !IsDraft(loaded);
+                        commentView.CommentReadOnly = !CanEditDraft(loaded);
                     ShowActualDate(loaded);
                     await ShowStatusAsync(loaded);
                 }
@@ -487,7 +643,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             }
             catch (Exception ex)
             {
-                view.ShowMessage("Ошибка при обновлении документа: " + ex.Message, "Статусы документа");
+                ShowMessage("Ошибка при обновлении документа: " + ex.Message, "Статусы документа", reading: true);
             }
         }
 
@@ -498,6 +654,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         /// </summary>
         private void ApplyLinesAccess(WhDocument document)
         {
+            if (Closed) return;
             view.LinesGrid.ReadOnly = !CanEditLines(document);
 
             LinePlaceMode mode = PlaceModeOf(document);
@@ -509,9 +666,11 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             };
             view.LinesGrid.PlaceMode = mode;
             view.LinesGrid.PlacesEditable = mode != LinePlaceMode.None && warehouseId > 0
-                && !view.IsNew && document.Id > 0 && IsBeforeExecution(document);
+                && rights.CanEdit && !view.IsNew && document.Id > 0 && IsBeforeExecution(document);
 
-            if (mode != LinePlaceMode.None) LoadPlaces(warehouseId);
+            // Место приёмки обязательно: вместо пустого сервер ставит склад получателя
+            if (mode != LinePlaceMode.None)
+                LoadPlaces(warehouseId, mode == LinePlaceMode.To ? document.LocationTo : null);
         }
 
         /// <summary>Место в строках по виду документа (у ордера — по представлению).</summary>
@@ -525,7 +684,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
         private int placesWarehouseId = -1;      // склад, места которого уже загружены в грид
 
         /// <summary>Места хранения склада для колонки места (в фоне; ошибка — пустой список и сообщение).</summary>
-        private async void LoadPlaces(int warehouseId)
+        private async void LoadPlaces(int warehouseId, Location? required)
         {
             if (warehouseId == placesWarehouseId) return;
             placesWarehouseId = warehouseId;
@@ -538,27 +697,29 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 List<Location> list = await GrpcWinForms.Objects.Locations.Repositories.LocationsRepository.ListAsync(
                     LocationType.LocationStorage, null, warehouseId);
-                if (placesWarehouseId != warehouseId) return;       // уже нужен другой склад
-                view.LinesGrid.SetPlaces(list);
+                if (Closed || placesWarehouseId != warehouseId) return;       // уже нужен другой склад
+                view.LinesGrid.SetPlaces(list, required);
             }
             catch (Exception ex)
             {
                 placesWarehouseId = -1;
-                view.ShowMessage("Ошибка при получении мест хранения: " + ex.Message, "Строки документа");
+                ShowMessage("Ошибка при получении мест хранения: " + ex.Message, "Строки документа", reading: true);
             }
         }
 
         /// <summary>Строки правятся только в черновике и не в форме ордера.</summary>
         private bool CanEditLines(WhDocument document) =>
-            !view.IsNew && document.Id > 0 && document.View == null && IsDraft(document);
+            rights.CanEdit && !view.IsNew && document.Id > 0 && document.View == null && IsDraft(document);
 
         /// <summary>
         /// Показывает строки документа и сумму по документу (итог «Сумма с НДС») в блоке сумм формы.
         /// </summary>
-        private void ShowLines(IEnumerable<WhDocumentLine> lines)
+        /// <param name="full">«Обновить»: показать список заново; иначе обновляются только изменившиеся строки.</param>
+        private void ShowLines(IEnumerable<WhDocumentLine> lines, bool full = false)
         {
+            if (Closed) return;
             List<WhDocumentLine> list = lines?.ToList() ?? new List<WhDocumentLine>();
-            view.LinesGrid.SetLines(list);
+            view.LinesGrid.SetLines(list, full);
             if (view is IDocumentSumView sumView)
                 sumView.DocumentSum = list.Sum(l => new WhDocumentLineRow(l).Sum);
         }
@@ -593,14 +754,14 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             view.CddRecipient.SelectedItem?.Id ?? 0,
             SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom)?.Id ?? 0,
             SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo)?.Id ?? 0,
-            (view as IReserveDatesView)?.ReserveDateFrom,
-            (view as IReserveDatesView)?.ReserveDateTo,
-            ((view as ICommentView)?.Comment ?? string.Empty).Trim());
+            (view as IReserveDatesView)?.ReserveDays ?? 0,
+            ((view as ICommentView)?.Comment ?? string.Empty).Trim(),
+            (view as IViaContragentView)?.ViaContragent?.Id ?? 0);
 
         /// <summary>OK / Отмена / Применить: у нового документа — всегда, у сохранённого — если шапка изменена.</summary>
         private void UpdateButtons()
         {
-            if (!loaded) return;
+            if (!loaded || Closed) return;
             bool changed;
             try
             {
@@ -610,7 +771,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 changed = true;          // не удалось сравнить — сохранение не блокируем
             }
-            view.SaveEnabled = !saving && changed;
+            view.SaveEnabled = !saving && changed && rights.CanEdit;
         }
 
         /// <summary>
@@ -623,40 +784,37 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
             if (view.DocumentDate == null)
             {
-                view.ShowMessage("Укажите дату документа.", "Проверка данных");
+                ShowMessage("Укажите дату документа.", "Проверка данных");
                 return;
             }
 
-            // В ордере на отгрузку и на поступление до исполнения меняется только фактическая дата
-            if (ActualDateChanged && savedHeader != null
-                && Equals(CaptureHeader(), savedHeader with { Operation = view.OperationDate }))
+            // Вне черновика меняются только «Через кого» (у подтверждённого) и фактическая дата ордера (до исполнения)
+            if ((ActualDateChanged || ViaChanged) && savedHeader != null)
             {
-                if (await SaveActualDateAsync() && close)
-                    view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
-                return;
+                HeaderState now = CaptureHeader();
+                if (Equals(now, savedHeader with { Operation = ActualDateChanged ? now.Operation : savedHeader.Operation, ViaId = now.ViaId }))
+                {
+                    if (ViaChanged && !await SaveViaAsync()) return;
+                    if (ActualDateChanged && !await SaveActualDateAsync()) return;
+                    if (close && !Closed) view.CloseWithResult(System.Windows.Forms.DialogResult.OK);
+                    return;
+                }
             }
 
-            // Вне черновика шапку менять нельзя (позже здесь будет только «Через кого» — ViaMask)
+            // Остальную шапку вне черновика менять нельзя
             if (!view.IsNew && view.Document.Id > 0 && !IsDraft(view.Document))
             {
-                view.ShowMessage($"Документ в статусе «{view.Document.Status?.Name}»: шапку можно изменить только в черновике"
-                    + (view is IActualDateView ? ", в ордере до исполнения — только фактическую дату." : "."),
+                ShowMessage($"Документ в статусе «{view.Document.Status?.Name}»: шапку можно изменить только в черновике"
+                    + (view is IViaContragentView ? ", у подтверждённого документа — «Через кого»" : string.Empty)
+                    + (view is IActualDateView ? ", в ордере до исполнения — фактическую дату." : "."),
                     "Сохранение документа");
                 return;
             }
 
-            if (view is IReserveDatesView reserveDates)
+            if (view is IReserveDatesView { ReserveDays: < 1 or > MaxReserveDays })
             {
-                if (reserveDates.ReserveDateFrom == null || reserveDates.ReserveDateTo == null)
-                {
-                    view.ShowMessage("Укажите период брони: «Бронь с» и «по».", "Проверка данных");
-                    return;
-                }
-                if (reserveDates.ReserveDateFrom > reserveDates.ReserveDateTo)
-                {
-                    view.ShowMessage("Дата начала брони позже даты окончания.", "Проверка данных");
-                    return;
-                }
+                ShowMessage($"Укажите срок брони: от 1 до {MaxReserveDays} дней.", "Проверка данных");
+                return;
             }
 
             WhDocument document = view.Document.Clone();
@@ -665,15 +823,20 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             document.DatePlan = ToTimestamp(view.OperationDate);
             document.ContragentFrom = IsSet(view.Sender) ? view.Sender : null;
             document.ContragentTo = IsSet(view.Recipient) ? view.Recipient : null;
+            if (view is IViaContragentView viaView)
+                document.ViaContragent = viaView.ViaContragent;
             if (view is ICommentView comment)
                 document.Comment = (comment.Comment ?? string.Empty).Trim();
             if (view is IReserveDatesView reserveView)
-            {
-                document.ReserveDateFrom = ToTimestamp(reserveView.ReserveDateFrom);
-                document.ReserveDateTo = ToTimestamp(reserveView.ReserveDateTo);
-            }
+                document.ReserveDays = reserveView.ReserveDays;
             document.LocationFrom = SelectedLocation(view.TbPlaceFrom, placeFromChanged, view.Document.LocationFrom);
             document.LocationTo = SelectedLocation(view.TbPlaceTo, placeToChanged, view.Document.LocationTo);
+
+            if ((needPlaceFrom && document.LocationFrom == null) || (needPlaceTo && document.LocationTo == null))
+            {
+                ShowMessage(needPlaceFrom && needPlaceTo ? "Укажите склад отправителя и склад получателя." : "Укажите склад.", "Проверка данных");
+                return;
+            }
 
             bool isNew = view.IsNew || document.Id == 0;
             if (isNew) document.Lines.Clear();
@@ -684,14 +847,23 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             {
                 // Сервер возвращает документ, перечитанный из БД
                 WhDocument saved;
+                bool allowed;
                 Utils.SetBusy(true, view);
                 try
                 {
-                    saved = await WhDocumentsRepository.SaveAsync(document);
+                    // Склад или организация могли смениться: права — по тем, что записываются
+                    allowed = (await Rights.OfDocumentAsync(document)).CanEdit;
+                    saved = allowed ? await WhDocumentsRepository.SaveAsync(document) : document;
                 }
                 finally
                 {
                     Utils.SetBusy(false, view);
+                }
+                if (!allowed)
+                {
+                    ShowMessage("Нет права редактировать документы этого вида для выбранных склада и организации.",
+                        "Сохранение документа");
+                    return;
                 }
 
                 WhDocumentEventService.Instance.RaiseWhDocumentChanged(
@@ -699,6 +871,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
 
                 view.Document = saved = KeepTypeAndView(saved, document);
                 view.IsNew = false;
+                if (Closed) return;
 
                 if (close && !isNew)
                 {
@@ -711,13 +884,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                 view.ApplyVisible = true;
                 view.StatusesEnabled = true;
                 ShowLines(saved.Lines);
-                ApplyLinesAccess(saved);
                 savedHeader = CaptureHeader();
+                using (Utils.Busy(view))
+                    await LoadRightsAsync(saved);
+                ApplyLinesAccess(saved);
                 await ShowStatusAsync(saved);
             }
             catch (Exception ex)
             {
-                view.ShowMessage("Ошибка при сохранении документа: " + ex.Message, "Сохранение документа");
+                ShowMessage("Ошибка при сохранении документа: " + ex.Message, "Сохранение документа");
             }
             finally
             {
@@ -743,8 +918,32 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage($"Ошибка при {action}: " + ex.Message, "Строки документа");
+                ShowMessage($"Ошибка при {action}: " + ex.Message, "Строки документа");
                 ShowLines(view.Document.Lines);         // вернуть строки, как они сохранены
+            }
+            finally
+            {
+                Utils.SetBusy(false, view);
+            }
+        }
+
+        /// <summary>«Обновить» над строками: строки перечитываются с сервера. Шапка формы не трогается.</summary>
+        private async Task RefreshLinesAsync()
+        {
+            if (view.IsNew || view.Document.Id <= 0) return;
+
+            Utils.SetBusy(true, view);
+            try
+            {
+                WhDocument saved = await WhDocumentsRepository.GetAsync(view.Document.Id);
+                view.Document.Lines.Clear();
+                view.Document.Lines.AddRange(saved.Lines.Select(l => l.Clone()));
+                ShowLines(saved.Lines, full: true);
+            }
+            catch (Exception ex)
+            {
+                Utils.SetBusy(false, view);
+                ShowMessage("Ошибка при получении строк документа: " + ex.Message, "Строки документа", reading: true);
             }
             finally
             {
@@ -771,13 +970,13 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView
                         string name = line != null ? $"{line.Order}. {line.Name}" : $"Id {u.Id}";
                         return string.IsNullOrWhiteSpace(u.Reason) ? name : $"{name}: {u.Reason}";
                     });
-                    view.ShowMessage("Не удалены строки:\n" + string.Join("\n", text), "Строки документа");
+                    ShowMessage("Не удалены строки:\n" + string.Join("\n", text), "Строки документа");
                 }
             }
             catch (Exception ex)
             {
                 Utils.SetBusy(false, view);
-                view.ShowMessage("Ошибка при удалении строк: " + ex.Message, "Строки документа");
+                ShowMessage("Ошибка при удалении строк: " + ex.Message, "Строки документа");
                 ShowLines(view.Document.Lines);
             }
             finally

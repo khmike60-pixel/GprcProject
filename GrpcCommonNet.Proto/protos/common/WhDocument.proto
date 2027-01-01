@@ -62,8 +62,9 @@ message WhDocument {
 	Common.DecimalValue sum = 23;
 	google.protobuf.Timestamp status_date = 24;			// дата текущего статуса
 	Common.Contragent via_contragent = 25;				// через кого (физлицо)
-	google.protobuf.Timestamp reserve_date_from = 27;	// бронь с (дата; у брони)
+	int32 reserve_days = 30;							// срок брони, дней (у брони); 0 — не указан
+	google.protobuf.Timestamp reserve_date_from = 27;	// бронь с (дата); только чтение: ставится при бронировании
 	google.protobuf.Timestamp date_fact = 29;			// фактическая дата исполнения (отгрузка, поступление) — дата складских операций; нет — дата статуса EXECUTED
-	google.protobuf.Timestamp reserve_date_to = 28;		// бронь по (дата включительно; у брони)
+	google.protobuf.Timestamp reserve_date_to = 28;		// бронь по (дата включительно); только чтение: дата бронирования + срок
 	Common.DocumentType view = 26;						// представление, в котором документ прочитан (ордер-представление списка); нет — тип документа
 }

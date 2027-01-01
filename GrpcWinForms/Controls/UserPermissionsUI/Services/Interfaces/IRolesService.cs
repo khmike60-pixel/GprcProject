@@ -1,43 +1,34 @@
-﻿using GrpcWinForms.Controls.UserPermissionsUI.Models;
-using System;
+﻿using GrpcCommonNet.Library.Common;
+using GrpcWinForms.Controls.UserPermissionsUI.Models;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Services.Interfaces
 {
+    /// <summary>Роли и их права. Ошибка сервера приходит исключением с готовым текстом.</summary>
     public interface IRolesService
     {
-        /// <summary> Возвращает список всех ролей. </summary>
-        Task<IEnumerable<RoleModel>> Get();
+        Task<List<RoleModel>> GetAsync();
 
-        /// <summary>
-        /// Добавление новой роли с пустым именем.
-        /// </summary>
-        /// <returns>Добавленная модель, или null в случае неудачи.</returns>
-        Task<RoleModel> Add();
+        /// <summary>Новая роль с наименованием «Новая роль N».</summary>
+        Task<RoleModel> AddAsync();
 
-        /// <summary> Редактирование роли. </summary>
-        Task<RoleModel> Edit(RoleModel role);
+        /// <summary>Наименование, признак «по умолчанию» и отметки. Возвращает сохранённую роль.</summary>
+        Task<RoleModel> EditAsync(RoleModel role);
 
-        /// <summary> Удаление указанной роли. </summary>
-        Task<List<int>> Delete(RoleModel role);
+        Task DeleteAsync(int roleId);
 
-        /// <summary> Дублирование существующей роли. </summary>
-        Task<RoleModel> Duplicate(int roleId);
+        /// <summary>Копия роли со всеми правами.</summary>
+        Task<RoleModel> DuplicateAsync(int roleId);
 
-        /// <summary> Проверка имени роли на существование. </summary>
-        /// <param name="name">Имя для проверки.</param>
-        /// <param name="excludeId">ID записи для исключения. -1 для игнорирования</param>
-        /// <returns>true если существует</returns>
-        bool IsNameExists(string name, int excludeId = -1);
+        /// <summary>Уровни доступа и их наименования.</summary>
+        Task<List<RightValueValue>> GetLevelsAsync();
 
-        /// <summary> Проверка на сущетсования роли по умолчанию. </summary>
-        /// <param name="excludeId">ID записи для исключения. -1 для игнорирования</param>
-        /// <returns>true если существует.</returns>
-        bool IsDefaultRoleExists(int excludeId = -1);
+        /// <summary>Все объекты прав со значениями роли.</summary>
+        Task<List<RoleRightTreeModel>> GetRightsAsync(int roleId);
 
-        bool CanDeleteRole(int id);
+        /// <summary>Меняет право роли. Возвращает роль (отметки сняты) и права объекта с вложенными.</summary>
+        /// <param name="withNested">Тот же уровень — всем вложенным разделам.</param>
+        Task<(RoleModel Role, List<RoleRightTreeModel> Rights)> SetRightAsync(int roleId, RoleRightTreeModel right, bool withNested);
     }
 }

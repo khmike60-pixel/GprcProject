@@ -2,10 +2,12 @@
 using GrpcWinForms.Controls.UserPermissionsUI.Services.Implementaions;
 using GrpcWinForms.Controls.UserPermissionsUI.Services.Interfaces;
 using GrpcWinForms.Controls.UserPermissionsUI.Views.Interfaces;
+using GrpcWinForms.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GrpcWinForms.Controls.UserPermissionsUI.Presenters
@@ -31,62 +33,93 @@ namespace GrpcWinForms.Controls.UserPermissionsUI.Presenters
         public void ShowView() =>
             _view.Show();
 
-        private async void View_OnLoad() =>
-            View_Refresh();
+        private readonly SemaphoreSlim _queue = new(1, 1);      // запросы идут по одному, в порядке действий
 
-        private async void View_Refresh(RightObjectTreeModel selectedModel = null) =>
-            _view.Refresh(await _objectsRightService.GetAsync(), selectedModel);
+        private async void View_OnLoad() => await LoadAsync(null);
 
-        private void View_OnAdd(int parentId) =>
-            View_Refresh(_objectsRightService.Add(parentId));
+        private async void View_Refresh(RightObjectTreeModel selectedModel) => await LoadAsync(selectedModel);
 
-        private void View_OnEdit(RightObjectTreeModel model)
+        private async Task LoadAsync(RightObjectTreeModel? selectedModel)
         {
-            if (_objectsRightService.IsNameExists(model.Name, model.Id))
-                MessageBox.Show("Имя уже существует!", "Ошибка редактирования",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-            else if (_objectsRightService.IsCodeExists(model.Code, model.Id))
-                MessageBox.Show("Код уже существует!", "Ошибка редактирования",
-                    MessageBoxButtons.OK, MessageBoxIcon.Error);
-            else
-                _objectsRightService.Edit(model);
-
-            View_Refresh(model);
+            List<RightObjectTreeModel>? data = null;
+            if (await RunAsync(async () => data = await _objectsRightService.GetAsync(), "Ошибка загрузки"))
+                _view.Refresh(data!, selectedModel);
         }
 
-        private void View_OnDelete(RightObjectTreeModel model)
+        private async void View_OnAdd(int parentId)
         {
-            if (_objectsRightService.HasForeignKey(model.Id))
+            RightObjectTreeModel? added = null;
+            if (await RunAsync(async () => added = await _objectsRightService.AddAsync(parentId), "Ошибка добавления"))
+                _view.AddNode(added!);
+        }
+
+        private async void View_OnEdit(RightObjectTreeModel model)
+        {
+            if (string.IsNullOrWhiteSpace(model.Name) || string.IsNullOrWhiteSpace(model.Code))
             {
-                MessageBox.Show("У некоторых ролей установлены значения этого права!",
-                    "Ошибка удаления", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                _view.ResetNode(model.Id);
+                ShowError("Имя и код не могут быть пустыми", "Ошибка редактирования");
                 return;
             }
 
-            if (_objectsRightService.HasChilds(model.Id))
-            {
-                MessageBox.Show("Удаление подгрупп невозможно!",
-                    "Ошибка удаления", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
+            // Старые значения возвращаются до сообщения об ошибке
+            if (await RunAsync(() => _objectsRightService.EditAsync(model), "Ошибка редактирования",
+                    () => _view.ResetNode(model.Id)))
+                _view.UpdateNode(model);
+        }
 
-
-            if (MessageBox.Show("Вы действительно хотите удалить право?", "Подтвердить удаление",
+        private async void View_OnDelete(RightObjectTreeModel model)
+        {
+            if (MessageBox.Show($"Удалить объект права «{model.Name}»?", "Подтвердить удаление",
                     MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
 
-
-            _objectsRightService.Delete(model);
-            View_Refresh();
+            if (await RunAsync(() => _objectsRightService.DeleteAsync(model.Id), "Ошибка удаления"))
+                _view.RemoveNode(model.Id);
         }
 
-        private void View_OnMove(RightObjectTreeModel model, RightObjectTreeModel parentModel)
+        private async void View_OnMove(RightObjectTreeModel model, RightObjectTreeModel? parentModel)
         {
-            _objectsRightService.Move(model, parentModel);
-            View_Refresh(model);
+            int parentId = parentModel?.Id ?? 0;
+            if (await RunAsync(() => _objectsRightService.MoveAsync(model.Id, parentId), "Ошибка перемещения"))
+                model.ParentId = parentId;
+            else
+                await LoadAsync(model);     // узел в гриде уже перенесён — показываем, как в базе
         }
 
+        /// <summary>
+        /// Запрос к серверу под курсором ожидания. Ошибка показывается, когда курсор уже освобождён.
+        /// </summary>
+        /// <param name="onFail">Выполняется при ошибке до сообщения.</param>
+        /// <returns>true — запрос выполнен.</returns>
+        private async Task<bool> RunAsync(Func<Task> action, string errorCaption, Action? onFail = null)
+        {
+            string? error = null;
+            await _queue.WaitAsync();
+            try
+            {
+                using (Utils.Busy(_view)) await action();
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+            finally
+            {
+                _queue.Release();
+            }
 
+            if (error == null) return !IsClosed;
+            if (IsClosed) return false;
+            onFail?.Invoke();
+            ShowError(error, errorCaption);
+            return false;
+        }
 
+        /// <summary>Форму закрыли, пока шёл запрос.</summary>
+        private bool IsClosed => _view is Control { IsDisposed: true };
+
+        private static void ShowError(string message, string caption) =>
+            MessageBox.Show(message, caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

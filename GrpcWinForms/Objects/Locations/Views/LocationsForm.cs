@@ -1,4 +1,5 @@
-﻿using GrpcCommonNet.Library.Common;
+﻿using GrpcWinForms.Controls.PermissionManager;
+using GrpcCommonNet.Library.Common;
 using GrpcWinForms.Objects.Locations.Models;
 using GrpcWinForms.Objects.Locations.Presenters;
 using SmartLib;
@@ -24,6 +25,11 @@ namespace GrpcWinForms.Objects.Locations.Views
         /// двойной щелчок и Enter выбирают текущую строку и закрывают форму с DialogResult.OK.
         /// </summary>
         public bool DialogMode { get; set; }
+
+        /// <summary>Режим выбора только страны: регионы и города не показываются, тип не меняется. Задаётся до показа.</summary>
+        [Browsable(false)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool CountriesOnly { get; set; }
 
         /// <summary>Выбранная страна или город (в режиме выбора).</summary>
         public Location? SelectedLocation { get; private set; }
@@ -55,16 +61,27 @@ namespace GrpcWinForms.Objects.Locations.Views
 
         public string TextString => txtName.Text;
 
+        protected override string? RightCode => GlobalRights.Locations;
+
+        /// <summary>«Редактировать» остаётся: без права карточка открывается для просмотра.</summary>
+        protected override void ApplyRights(bool canEdit)
+        {
+            btnNew.Enabled = canEdit;
+            btnDouble.Enabled = canEdit;
+            btnDelete.Enabled = canEdit;
+            btnMove.Enabled = canEdit;
+        }
+
         public LocationsForm()
         {
             InitializeComponent();
             _presenter = new LocationsPresenter(this);
 
-            grid.DoubleClick += (s, e) =>
+            grid.DoubleClick += async (s, e) =>
             {
-                if (!DialogMode) return;
-                C1.Win.FlexGrid.HitTestInfo hit = grid.HitTest(grid.PointToClient(Control.MousePosition));
-                if (hit.Row >= grid.Rows.Fixed) SelectAndClose();
+                if (grid.ItemAt<object>(grid.MouseRow) == null) return;       // заголовок, итоги или пустое место
+                if (DialogMode) SelectAndClose();
+                else if (CurrentLocation != null) await _presenter.Edit_Location();
             };
             grid.KeyDown += (s, e) =>
             {
@@ -83,7 +100,12 @@ namespace GrpcWinForms.Objects.Locations.Views
                 btnNew.Visible = btnDouble.Visible = btnEdit.Visible = btnDelete.Visible = btnMove.Visible = false;
                 btnSelect.Visible = true;
                 grid.KeyActionEnter = C1.Win.FlexGrid.KeyActionEnum.None;
-                cbType.SelectedIndex = 1;                 // регионы и города (страны — их предки)
+                cbType.SelectedIndex = CountriesOnly ? 0 : 1;     // регионы и города (страны — их предки)
+                if (CountriesOnly)
+                {
+                    lType.Visible = cbType.Visible = false;
+                    Text = "Выбор страны";
+                }
             }
             await RefreshTree();
         }
@@ -98,6 +120,11 @@ namespace GrpcWinForms.Objects.Locations.Views
             if (current == null)
             {
                 MessageBox.Show(this, "Выберите страну, регион или город.", Text);
+                return;
+            }
+            if (CountriesOnly && current.Type != LocationType.LocationCountry)
+            {
+                MessageBox.Show(this, "Выберите страну.", Text);
                 return;
             }
             SelectedLocation = current;

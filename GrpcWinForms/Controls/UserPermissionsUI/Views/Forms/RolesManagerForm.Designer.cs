@@ -30,8 +30,8 @@
         {
             components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(RolesManagerForm));
-            C1.Win.FlexGrid.FooterDescription footerDescription2 = new C1.Win.FlexGrid.FooterDescription();
-            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition2 = new C1.Win.FlexGrid.AggregateDefinition();
+            C1.Win.FlexGrid.FooterDescription footerDescription1 = new C1.Win.FlexGrid.FooterDescription();
+            C1.Win.FlexGrid.AggregateDefinition aggregateDefinition1 = new C1.Win.FlexGrid.AggregateDefinition();
             tsRoles = new ToolStrip();
             AddRole = new ToolStripButton();
             DuplicateRole = new ToolStripButton();
@@ -81,7 +81,7 @@
             DuplicateRole.ImageTransparentColor = Color.Magenta;
             DuplicateRole.Name = "DuplicateRole";
             DuplicateRole.Size = new Size(28, 28);
-            DuplicateRole.Text = "toolStripButton1";
+            DuplicateRole.Text = "Дублировать вместе с правами";
             DuplicateRole.Click += DuplicateRole_Click;
             // 
             // DeleteRole
@@ -103,6 +103,7 @@
             RefreshRole.Name = "RefreshRole";
             RefreshRole.Size = new Size(89, 28);
             RefreshRole.Text = "Обновить";
+            RefreshRole.Click += RefreshRole_Click;
             // 
             // toolStripSeparator1
             // 
@@ -116,7 +117,7 @@
             ApproveRole.ImageTransparentColor = Color.Magenta;
             ApproveRole.Name = "ApproveRole";
             ApproveRole.Size = new Size(28, 28);
-            ApproveRole.Text = "Утвердить";
+            ApproveRole.Text = "Утвердить / снять утверждение";
             ApproveRole.Click += ApproveRole_Click;
             // 
             // CheckRole
@@ -126,7 +127,7 @@
             CheckRole.ImageTransparentColor = Color.Magenta;
             CheckRole.Name = "CheckRole";
             CheckRole.Size = new Size(28, 28);
-            CheckRole.Text = "Проверить";
+            CheckRole.Text = "Проверить / снять проверку";
             CheckRole.Click += CheckRole_Click;
             // 
             // c1SplitContainer1
@@ -155,8 +156,6 @@
             // 
             // RolesGrid
             // 
-            RolesGrid.AllowAddNew = true;
-            RolesGrid.AllowDelete = true;
             RolesGrid.AllowMerging = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
             RolesGrid.AllowMergingFixed = C1.Win.FlexGrid.AllowMergingEnum.FixedOnly;
             RolesGrid.AllowNodeMove = false;
@@ -164,11 +163,11 @@
             RolesGrid.ColumnInfo = resources.GetString("RolesGrid.ColumnInfo");
             RolesGrid.Dock = DockStyle.Fill;
             RolesGrid.DrawMode = C1.Win.FlexGrid.DrawModeEnum.OwnerDraw;
-            aggregateDefinition2.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
-            aggregateDefinition2.Caption = "Всего: ";
-            aggregateDefinition2.Column = 1;
-            footerDescription2.Aggregates.Add(aggregateDefinition2);
-            RolesGrid.Footers.Descriptions.Add(footerDescription2);
+            aggregateDefinition1.Aggregate = C1.Win.FlexGrid.AggregateEnum.Count;
+            aggregateDefinition1.Caption = "Всего: ";
+            aggregateDefinition1.Column = 1;
+            footerDescription1.Aggregates.Add(aggregateDefinition1);
+            RolesGrid.Footers.Descriptions.Add(footerDescription1);
             RolesGrid.Footers.Fixed = true;
             RolesGrid.IdName = null;
             RolesGrid.Location = new Point(0, 31);
@@ -180,6 +179,10 @@
             RolesGrid.SortingType = SmartLib.SortingType.Descending;
             RolesGrid.StyleInfo = resources.GetString("RolesGrid.StyleInfo");
             RolesGrid.TabIndex = 6;
+            RolesGrid.SelChange += RolesGrid_SelChange;
+            RolesGrid.BeforeEdit += RolesGrid_BeforeEdit;
+            RolesGrid.AfterEdit += RolesGrid_AfterEdit;
+            RolesGrid.DoubleClick += RolesGrid_DoubleClick;
             // 
             // c1SplitterPanel2
             // 
@@ -191,11 +194,11 @@
             c1SplitterPanel2.TabIndex = 1;
             c1SplitterPanel2.Text = "Права роли";
             // 
-            // roleRightsGrid
+            // _roleRightsGrid
             // 
             _roleRightsGrid.Dock = DockStyle.Fill;
             _roleRightsGrid.Location = new Point(0, 0);
-            _roleRightsGrid.Name = "roleRightsGrid";
+            _roleRightsGrid.Name = "_roleRightsGrid";
             _roleRightsGrid.Size = new Size(599, 429);
             _roleRightsGrid.TabIndex = 0;
             // 
@@ -207,6 +210,7 @@
             Controls.Add(c1SplitContainer1);
             Name = "RolesManagerForm";
             Text = "Роли";
+            Load += RolesManagerForm_Load;
             tsRoles.ResumeLayout(false);
             tsRoles.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)c1SplitContainer1).EndInit();

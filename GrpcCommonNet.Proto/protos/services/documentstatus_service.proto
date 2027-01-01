@@ -17,6 +17,8 @@ service DocumentStatusServices {
 	rpc GetDocumentStatusTransitions(DocumentStatusFilterRequest) returns (ListDocumentStatusTransitionResponse);
 	// Заменяет все переходы из одного статуса в форме типа или представления; возвращает его новые переходы
 	rpc SetDocumentStatusTransitions(SetDocumentStatusTransitionsRequest) returns (ListDocumentStatusTransitionResponse);
+	// Перенос статусов и переходов типа в другие типы того же вида: во все или ни в один
+	rpc TransferDocumentStatuses(TransferDocumentStatusesRequest) returns (TransferDocumentStatusesResponse);
 
 	// Статус любого документа реестра (контракт, складской документ ...) в представлении:
 	// текущий, история, переходы пользователя, статусы формы
@@ -70,4 +72,24 @@ message SetDocumentStatusTransitionsRequest {
 message ListDocumentStatusTransitionResponse {
 	Common.Result result = 1;
 	repeated Common.DocumentStatusTransition transitions = 2;
+}
+
+message TransferDocumentStatusesRequest {
+	int32 from_type_id = 1;							// Тип-источник (не представление)
+	repeated int32 to_type_ids = 2;					// Типы-получатели
+	bool with_names = 3;							// Перенести и названия статусов
+}
+
+// Что изменилось в одном типе-получателе
+message StatusTransferItem {
+	int32 document_type_id = 1;
+	string document_type_name = 2;
+	int32 created = 3;								// Создано дополнительных статусов
+	int32 deleted = 4;								// Удалено лишних статусов
+	string kept = 5;								// Лишние статусы, которые остались без переходов (есть у документов или в истории)
+}
+
+message TransferDocumentStatusesResponse {
+	Common.Result result = 1;
+	repeated StatusTransferItem items = 2;
 }

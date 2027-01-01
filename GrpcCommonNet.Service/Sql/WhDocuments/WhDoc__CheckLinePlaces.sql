@@ -7,7 +7,9 @@ begin
 -- ---------------------------------------------------------------------
 -- Служебная: проверка мест хранения строки складского документа.
 --   * Место отбора — место хранения (тип 3) склада-отправителя документа
---     (LocationFrom_Id), место приёмки — склада-получателя (LocationTo_Id).
+--     (LocationFrom_Id), место приёмки — склада-получателя (LocationTo_Id)
+--     или сам этот склад (в ордерах приёма подставляется, если место не
+--     указано).
 -- Используется: WhDocLine_Create, WhDocLine_Update
 -- ---------------------------------------------------------------------
   DECLARE v_loc_from INT;
@@ -43,7 +45,7 @@ begin
       END IF;
     END IF;
 
-    IF p_place_to_id IS NOT NULL THEN
+    IF p_place_to_id IS NOT NULL AND NOT (p_place_to_id <=> v_loc_to) THEN
       SET v_type = NULL;
       SELECT l.location_type, l.location_ids, l.location_name INTO v_type, v_ids, v_name
         FROM global_db.locations l

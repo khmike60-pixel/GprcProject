@@ -8,7 +8,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
     /// Заявка на отгрузку (тип Request_Shipment, DocumentType_Form = RequestShipmentForm).
     /// Дата операции заявки — желаемая дата отгрузки.
     /// </summary>
-    public partial class RequestShipmentForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView
+    public partial class RequestShipmentForm : Form, IWhDocumentEditView, ICommentView, IDocumentSumView, IViaContragentView
     {
         private readonly WhDocumentPresenter presenter;
 
@@ -50,7 +50,7 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
             // Любое изменение полей шапки — презентер сравнивает шапку с сохранённой и включает OK / Отмена / Применить
             HeaderFields.Watch(() => HeaderChanged?.Invoke(this, EventArgs.Empty),
-                tbNo, tbDate, tbShipmentDate, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment);
+                tbNo, tbDate, tbShipmentDate, cddSender, cddRecipient, tbStockSender, tbStockRecipient, tbComment, personViaContragent);
 
         }
 
@@ -92,6 +92,15 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
 
         public Controls.ProductsGrid LinesGrid => productsGrid1;
 
+        /// <summary>Через кого (физлицо).</summary>
+        public Contragent? ViaContragent
+        {
+            get => personViaContragent.SelectedPerson;
+            set => personViaContragent.SelectedPerson = value;
+        }
+
+        public bool ViaContragentReadOnly { set => personViaContragent.ReadOnly = value; }
+
         /// <summary>Комментарий к документу.</summary>
         public string Comment
         {
@@ -117,6 +126,8 @@ namespace GrpcWinForms.Objects.WhDocuments.WhDocumentView.Forms
         public bool ApplyVisible { set => btnApply.Visible = value; }
 
         public bool StatusesEnabled { set => btnStatusesToolStrip.Enabled = value; }
+
+        public bool RevertStatusEnabled { set => btnRevertStatus.Enabled = value; }
 
         public void ShowStatus(string text, string toolTip)
         {
